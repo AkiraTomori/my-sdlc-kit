@@ -1,6 +1,6 @@
 {
   "name": "sdlc",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Reusable SDLC workflow for Claude Code: grill, spec, design, implement, verify, diagnose, review, PR and handoff skills, four specialist agents and a loosened shell guard.",
   "author": {
     "name": "AkiraTomori"

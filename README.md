@@ -1,156 +1,177 @@
 # sdlc-kit
 
-Quy trình SDLC dùng lại được cho **Claude Code**, đóng gói thành một plugin để gắn vào mọi dự án bằng **git submodule**. Rút ra từ cách làm ở Fablewelf, AskPay, DataMate và G-Scores.
+A reusable SDLC workflow for **Claude Code**, packaged as a plugin you attach to any project as a **git submodule**. Distilled from the way of working in Fablewelf, AskPay, DataMate and G-Scores.
 
-Plugin không chứa nghiệp vụ, stack hay deadline của dự án nào. Phần riêng của từng dự án nằm ở `AGENTS.md` của chính dự án đó (có template sẵn).
+The plugin contains no business logic, stack or deadline from any project. What is specific to a project lives in that project's own `AGENTS.md` (a template is provided).
 
-## Gồm những gì
+## What is inside
 
 ```
-.claude-plugin/marketplace.json   gốc repo là một marketplace (tên: sdlc-kit)
+.claude-plugin/marketplace.json   the repo root is a marketplace (name: sdlc-kit)
 plugins/sdlc/
-  skills/        14 skill: spec design implement verify review pr
+  skills/        14 skills: spec design implement verify review pr
                  + database frontend-ui-design to-tickets tdd sign-off
                  + grill diagnose handoff
-  agents/        4 agent: repo_explorer implementation_worker test_engineer code_reviewer
-  hooks/         guard-actions.mjs + hooks.json (PreToolUse cho Bash)
-templates/       AGENTS.md, CLAUDE.md, settings.json để chép vào dự án
-.agents/skills/  bản sao nguyên văn 14 skill + README liệt kê, để xem nhanh workflow có gì
-tests/           test cho guard và test giữ bản sao không lệch (không đóng gói vào plugin)
+  agents/        4 agents: repo_explorer implementation_worker test_engineer code_reviewer
+  hooks/         guard-actions.mjs + hooks.json (PreToolUse for Bash)
+templates/       AGENTS.md, CLAUDE.md, settings.json, pull_request_template.md,
+                 test-strategy.md to copy into a project
+.agents/skills/  verbatim mirror of the 14 skills + an index README, to browse the workflow
+tests/           tests for the guard and for keeping the mirror in sync (not packaged in the plugin)
 ```
 
-Muốn biết workflow đang có những skill nào, mở [`.agents/skills/README.md`](.agents/skills/README.md). Claude Code không đọc thư mục này; nó chỉ để tham khảo.
+To see which skills the workflow has, open [`.agents/skills/README.md`](.agents/skills/README.md). Claude Code does not read that folder; it is for reference only.
 
-Quy trình gói gọn trong một câu: **chọn đúng một skill cho việc đang làm, làm xong báo đúng cái đã chạy, đề xuất đúng một lệnh kế tiếp và không tự chạy.** Lập kế hoạch không có nghĩa là được viết mã; mở PR không có nghĩa là được merge; không động vào migration, dữ liệu thật hay deploy khi owner chưa đồng ý.
+The workflow in one sentence: **pick exactly one skill for the work at hand, report what actually ran when done, suggest exactly one next command and do not run it.** Planning does not permit writing code; opening a PR does not permit merging it; migrations, real data and deployment are untouched until the owner agrees.
 
-| Khi nào | Lệnh |
+| When | Command |
 |---|---|
-| Ý tưởng còn mơ hồ, muốn bị hỏi tới cùng trước khi spec | `/sdlc:grill <ý tưởng>` |
-| Làm rõ hành vi, phạm vi, tiêu chí chấp nhận | `/sdlc:spec <phạm vi>` |
-| Thiết kế luồng, giao diện module, hành vi khi lỗi | `/sdlc:design <slice>` |
-| Dữ liệu, ràng buộc, migration | `/sdlc:database <phạm vi>` |
-| Cắt spec thành việc nhỏ demo được | `/sdlc:to-tickets <spec>` |
-| Viết mã cho slice **đã duyệt** (kèm `/sdlc:tdd`) | `/sdlc:implement <slice>` |
-| Kiểm tra hành vi, báo cáo bằng chứng thật | `/sdlc:verify <phạm vi>` |
-| Xem lại thay đổi (chỉ đọc) | `/sdlc:review <nhánh hoặc PR>` |
-| Mở PR, không merge | `/sdlc:pr <phạm vi>` |
-| Giao diện, a11y, responsive | `/sdlc:frontend-ui-design <màn hình>` |
-| Quyết định ảnh hưởng phạm vi, an toàn, chi phí | `/sdlc:sign-off <quyết định>` |
-| Bug khó, test chập chờn, chạy chậm | `/sdlc:diagnose <triệu chứng>` |
-| Hết phiên / đầy context, chuyển việc sang phiên mới | `/sdlc:handoff <việc của phiên sau>` |
+| The idea is still vague and you want to be questioned before a spec | `/sdlc:grill <idea>` |
+| Clarify behavior, scope, acceptance criteria | `/sdlc:spec <scope>` |
+| Design flows, module interfaces, failure behavior | `/sdlc:design <slice>` |
+| Data, constraints, migrations | `/sdlc:database <scope>` |
+| Cut a spec into small demoable tasks | `/sdlc:to-tickets <spec>` |
+| Write code for an **approved** slice (with `/sdlc:tdd`) | `/sdlc:implement <slice>` |
+| Check behavior and report real evidence | `/sdlc:verify <scope>` |
+| Review a change (read-only) | `/sdlc:review <branch or PR>` |
+| Open a PR, without merging | `/sdlc:pr <scope>` |
+| UI, accessibility, responsive layout | `/sdlc:frontend-ui-design <screen>` |
+| A decision affecting scope, safety or cost | `/sdlc:sign-off <decision>` |
+| Hard bug, flaky test, slowness | `/sdlc:diagnose <symptom>` |
+| Session ending or context full, move to a new session | `/sdlc:handoff <next session's focus>` |
 
-`implement`, `pr`, `sign-off`, `to-tickets`, `grill`, `handoff` chỉ chạy khi bạn gọi tay. `diagnose` có thể tự kích hoạt khi bạn báo lỗi, nhưng chỉ được sửa mã khi bạn cho phép.
+`implement`, `pr`, `sign-off`, `to-tickets`, `grill` and `handoff` run only when you call them. `diagnose` may trigger itself when you report a bug, but it changes code only when you allow it.
 
-## Workflow trông như thế nào
+## Process: lanes and gates
+
+Every task is put in a lane first. **Lane A** is a small change (docs, test fixes, small maintenance inside merged scope): do it, check proportionately, open a PR. **Lane B** is every feature, and every change touching contracts, data, security, concurrency, architecture or new behavior:
+
+requirements → design (Proposed) → design review → **owner approval** → spike if needed → implementation + TDD → verify → review (record the SHA) → PR → green CI and **owner merge**.
+
+Review findings have three classes: **Blocker**, **Should fix**, **Deferred**. The full version (exit criteria of each stage, documentation rules, design layout) is in [`templates/AGENTS.md`](templates/AGENTS.md); the project's own `AGENTS.md` is the rule, skills only say how to do one step.
+
+## What the workflow looks like
+
+The diagram below is the lane B flow.
 
 ```mermaid
 flowchart LR
-    idea([Ý tưởng / yêu cầu]) --> grill["grill<br/>hỏi tới khi hết câu"]
-    idea -. đã rõ .-> spec
-    grill -->|owner xác nhận| spec["spec<br/>phạm vi + tiêu chí"]
-    spec --> design["design<br/>+ database / frontend-ui-design"]
-    design --> tickets["to-tickets"]
-    tickets --> impl["implement<br/>+ tdd"]
-    spec -. slice nhỏ .-> impl
-    impl --> verify["verify"]
+    idea([Idea / request]) --> grill["grill<br/>ask until nothing is left"]
+    idea -. already clear .-> spec
+    grill -->|owner confirms| spec["spec<br/>scope + criteria"]
+    spec --> design["design (Proposed)<br/>+ database / frontend-ui-design"]
+    design --> dreview["design review"]
+    dreview --> approve{{"owner approval"}}
+    approve --> impl["implement<br/>+ tdd"]
+    approve -. work needs splitting .-> tickets["to-tickets"]
+    tickets --> impl
+    impl --> verify["verify<br/>record SHA"]
     verify --> review["review"]
-    review --> pr(["pr<br/>không merge"])
-    verify -->|hỏng / chập chờn| diag["diagnose<br/>loop đỏ → giả thuyết → sửa"]
-    bug([Báo lỗi]) --> diag
-    diag -->|được phép sửa| impl
-    signoff{{"sign-off<br/>quyết định lớn"}} -.-> spec
+    review --> pr(["pr<br/>no merge"])
+    pr --> merge{{"green CI + owner merge"}}
+    small([Lane A: small change]) --> impl
+    verify -->|failing / flaky| diag["diagnose<br/>red loop → hypotheses → fix"]
+    bug([Bug report]) --> diag
+    diag -->|fix allowed| impl
+    signoff{{"sign-off<br/>major decision"}} -.-> spec
     signoff -.-> design
-    handoff[/"handoff<br/>sang phiên mới"/] -.-> impl
+    handoff[/"handoff<br/>to a new session"/] -.-> impl
 ```
 
-Đọc sơ đồ:
-- **Mũi tên liền** là luồng thường gặp, **nét đứt** là đường tắt hoặc bước chỉ dùng khi cần. Không bước nào tự chạy bước kế tiếp: mỗi skill chỉ **đề xuất** một lệnh, bạn quyết định có gọi hay không.
-- **`grill` đứng trước `spec`.** Dùng khi ý tưởng còn mơ hồ: agent hỏi theo vòng, mỗi câu kèm đáp án đề xuất, tự tra cứu dữ kiện trong repo, chỉ hỏi bạn những gì là *quyết định*. Kết thúc khi hết câu và bạn xác nhận bản tóm tắt, rồi mới sang `spec`.
-- **`diagnose` là nhánh rẽ** từ `verify` hoặc từ một báo lỗi. Bắt buộc có một lệnh tái hiện lỗi (đỏ đúng triệu chứng, nhanh, ổn định) trước khi đoán nguyên nhân. Bản sửa đi qua `implement` + `tdd`, test hồi quy chính là lệnh tái hiện đã thu gọn.
-- **`handoff` dùng ở bất kỳ điểm nào** khi phiên sắp hết context: ghi trạng thái, quyết định, đường dẫn và đúng một lệnh `/sdlc:*` để phiên mới chạy đầu tiên.
+Reading the diagram:
+- **Solid arrows** are the usual flow, **dotted arrows** are shortcuts or steps used only when needed. No step runs the next one: each skill only **suggests** one command, and you decide whether to call it.
+- **`owner approval` and `owner merge` are human gates** (`sign-off` only helps frame a decision). Without an explicit owner statement a design stays a proposal. Lane A needs no design document.
+- **`grill` comes before `spec`.** Use it when the idea is vague: the agent asks in rounds, each question with a recommended answer, looks up facts in the repo itself and asks you only about *decisions*. It ends when no question is left and you confirm the summary, then moves to `spec`.
+- **`diagnose` is a branch** from `verify` or from a bug report. A command that reproduces the bug (red on the exact symptom, fast, stable) is required before guessing a cause. The fix goes through `implement` + `tdd`, and the regression test is the minimised reproduction.
+- **`handoff` can be used at any point** when the session is running out of context: it records state, decisions, paths and exactly one `/sdlc:*` command for the new session to run first.
 
-Ví dụ một vòng: `/sdlc:grill đăng nhập bằng email` → xác nhận tóm tắt → `/sdlc:spec đăng nhập bằng email` → `/sdlc:implement slice gửi magic link` → `/sdlc:verify` báo test hết hạn link chập chờn → `/sdlc:diagnose link hết hạn sớm` → được phép sửa → `/sdlc:verify` → `/sdlc:pr`.
+An example round: `/sdlc:grill email sign-in` → confirm the summary → `/sdlc:spec email sign-in` → `/sdlc:design send-magic-link slice` → `/sdlc:review <design.md>` → owner approves → `/sdlc:implement send-magic-link slice` → `/sdlc:verify` reports a flaky link-expiry test → `/sdlc:diagnose link expires early` → fix allowed → `/sdlc:verify` → `/sdlc:review` → `/sdlc:pr`.
 
-## Gắn vào một dự án
+## Attaching to a project
 
-Từ thư mục gốc của dự án (đường dẫn mẫu là `tools/sdlc-kit`):
+From the project root (the sample path is `tools/sdlc-kit`):
 
 ```bash
-# 1. Thêm submodule. Đừng đặt trong thư mục bị .gitignore (vendor/, node_modules/...).
-git submodule add <url-repo-sdlc-kit> tools/sdlc-kit
+# 1. Add the submodule. Do not put it in a folder ignored by .gitignore (vendor/, node_modules/...).
+git submodule add <sdlc-kit-repo-url> tools/sdlc-kit
 
-# 2. Chép template, rồi sửa cho dự án. Nếu đã có file thì gộp tay.
+# 2. Copy the templates, then adapt them. If a file already exists, merge by hand.
 cp tools/sdlc-kit/templates/AGENTS.md   AGENTS.md
 cp tools/sdlc-kit/templates/CLAUDE.md   CLAUDE.md
 mkdir -p .claude && cp tools/sdlc-kit/templates/settings.json .claude/settings.json
+mkdir -p .github && cp tools/sdlc-kit/templates/pull_request_template.md .github/pull_request_template.md
+mkdir -p docs && cp tools/sdlc-kit/templates/test-strategy.md docs/test-strategy.md   # put it with your conventions and fix the link in AGENTS.md
 
-# 3. Đăng ký marketplace và cài plugin (một lần mỗi máy)
+# 3. Register the marketplace and install the plugin (once per machine)
 claude plugin marketplace add ./tools/sdlc-kit
 claude plugin install sdlc@sdlc-kit --scope project
 claude plugin list
 ```
 
-Đổi đường dẫn submodule thì sửa `path` trong `extraKnownMarketplaces` của `.claude/settings.json` cho khớp. Sau khi cài, khởi động lại Claude Code rồi thử `/sdlc:spec <phạm vi>`.
+If you change the submodule path, update `path` under `extraKnownMarketplaces` in `.claude/settings.json` to match. After installing, restart Claude Code and try `/sdlc:spec <scope>`.
 
-**Clone dự án đã có submodule:**
+**Cloning a project that already has the submodule:**
 
 ```bash
-git clone --recurse-submodules <url-du-an>
-# hoặc, nếu đã clone:
+git clone --recurse-submodules <project-url>
+# or, if already cloned:
 git submodule update --init
 ```
 
-**Cập nhật quy trình:**
+**Updating the workflow:**
 
 ```bash
 git submodule update --remote tools/sdlc-kit
 git add tools/sdlc-kit && git commit -m "chore: update sdlc-kit"
 ```
 
-Mỗi dự án ghim vào một commit cụ thể, nên cập nhật ở repo này không làm vỡ dự án khác cho tới khi bạn chủ động nâng.
+Each project pins a specific commit, so updating this repo breaks no other project until you upgrade it on purpose.
 
-### Nếu dự án từng chép skill vào repo
+Upgrading the submodule updates only the skills; **templates already copied into a project do not change**. To use the new process in `AGENTS.md` or the PR template, merge them by hand.
 
-Các repo cũ (Fablewelf, AskPay, DataMate, G-Scores) có `plugins/sdlc/`, `.agents/`, `.codex/`, hook `.claude/hooks/guard-actions.cjs` và marketplace riêng kiểu `<tên>-sdlc`. Khi chuyển sang submodule, gỡ các thứ đó đi, nếu không sẽ có **hai guard cùng chạy** và **hai plugin `sdlc` cùng đăng ký** các lệnh `/sdlc:*`:
+### If a project used to copy the skills into its repo
 
-1. Xoá `plugins/sdlc/`, `.agents/skills/`, `.claude-plugin/marketplace.json` cũ (và `.codex/` nếu không dùng Codex).
-2. Xoá khối `hooks.PreToolUse` trỏ tới `guard-actions.cjs` và các mục `ask` về push/migrate/deploy trong `.claude/settings.json`. Hook trong plugin đã lo việc này. Nếu giữ `ask: ["Bash(git push *)"]` thì phần nới lỏng bên dưới không có tác dụng.
-3. `claude plugin uninstall sdlc@<tên-cũ>` và `claude plugin marketplace remove <tên-cũ>`.
-4. Giữ lại `AGENTS.md`: đó là phần riêng của dự án.
+Older repos (Fablewelf, AskPay, DataMate, G-Scores) have `plugins/sdlc/`, `.agents/`, `.codex/`, the hook `.claude/hooks/guard-actions.cjs` and their own marketplace named like `<name>-sdlc`. When moving to the submodule, remove those, or you will have **two guards running** and **two `sdlc` plugins registering** the `/sdlc:*` commands:
+
+1. Delete the old `plugins/sdlc/`, `.agents/skills/`, `.claude-plugin/marketplace.json` (and `.codex/` if you do not use Codex).
+2. Remove the `hooks.PreToolUse` block pointing at `guard-actions.cjs` and the `ask` entries for push/migrate/deploy in `.claude/settings.json`. The plugin hook covers them. If you keep `ask: ["Bash(git push *)"]`, the relaxations below have no effect.
+3. `claude plugin uninstall sdlc@<old-name>` and `claude plugin marketplace remove <old-name>`.
+4. Keep `AGENTS.md`: it is the project's own part.
 
 ## Guard (`guard-actions.mjs`)
 
-Hook đi kèm plugin nên không cần cấu hình thêm trong dự án. Nó tách lệnh thành từng lệnh thật sự được chạy (hiểu dấu nháy, `&&`, `|`, heredoc, `npx`, `pnpm exec`, `VAR=x`, `bash -c`), nên một commit message hay lệnh `grep` chỉ *nhắc tới* `git push --force` không bị chặn nhầm.
+The hook ships with the plugin, so a project needs no extra configuration. It splits a command into the commands that actually run (it understands quotes, `&&`, `|`, heredocs, `npx`, `pnpm exec`, `VAR=x`, `bash -c`), so a commit message or a `grep` that merely *mentions* `git push --force` is not blocked by mistake.
 
-| Hành động | Kết quả |
+| Action | Result |
 |---|---|
-| `git push --force`, `-f`, `+refspec` | **Chặn** |
-| Push tới nhánh bảo vệ (`main`, `master`, `develop`, `production`, `staging`, `release/*`…), `git push` trần khi đang ở nhánh bảo vệ hoặc không xác định được nhánh, `--force-with-lease`, `--delete`, `--tags`, `--mirror`, `--all`, push lên remote `heroku`/`dokku` | Hỏi |
-| Push lên nhánh thường (`git push -u origin feat/x`, `git push` khi đang ở `feat/x`) | Cho qua |
-| `gh pr merge` | Hỏi |
-| `prisma migrate reset/deploy/resolve`, `db push --accept-data-loss`, `db execute`; lệnh ORM có `drop/reset/rollback/undo/flush…` | Hỏi |
-| `prisma migrate dev/status/diff`, `generate`, `db push`, `npm run seed`, `db:migrate`, `db:seed` | Cho qua |
-| Mọi lệnh DB/seed/migrate nhắc `prod`/`production`/`staging` hoặc trỏ tới host không phải local | Hỏi |
-| `DROP DATABASE/TABLE`, `TRUNCATE`, `DELETE FROM` không có `WHERE` (qua `psql`, `mysql`, `sqlite3`…) | Hỏi |
-| Deploy/publish: `vercel`, `wrangler`, `netlify`, `firebase`, `fly`, `railway`, `render`, `heroku` (lệnh phát hành), `npm run deploy/release/publish`, `npm publish` | Hỏi |
-| `docker volume prune`, `docker system prune --volumes` | Hỏi |
-| `docker system prune` (không `--volumes`), `docker compose …` | Cho qua |
+| `git push --force`, `-f`, `+refspec` | **Deny** |
+| Push to a protected branch (`main`, `master`, `develop`, `production`, `staging`, `release/*`…), bare `git push` on a protected branch or when the branch cannot be determined, `--force-with-lease`, `--delete`, `--tags`, `--mirror`, `--all`, push to a `heroku`/`dokku` remote | Ask |
+| Push to an ordinary branch (`git push -u origin feat/x`, `git push` while on `feat/x`) | Allow |
+| `gh pr merge` | Ask |
+| `prisma migrate reset/deploy/resolve`, `db push --accept-data-loss`, `db execute`; ORM commands with `drop/reset/rollback/undo/flush…` | Ask |
+| `prisma migrate dev/status/diff`, `generate`, `db push`, `npm run seed`, `db:migrate`, `db:seed` | Allow |
+| Any DB/seed/migrate command mentioning `prod`/`production`/`staging` or pointing at a non-local host | Ask |
+| `DROP DATABASE/TABLE`, `TRUNCATE`, `DELETE FROM` without `WHERE` (through `psql`, `mysql`, `sqlite3`…) | Ask |
+| Deploy/publish: `vercel`, `wrangler`, `netlify`, `firebase`, `fly`, `railway`, `render`, `heroku` (release commands), `npm run deploy/release/publish`, `npm publish` | Ask |
+| `docker volume prune`, `docker system prune --volumes` | Ask |
+| `docker system prune` (without `--volumes`), `docker compose …` | Allow |
 
-Đổi danh sách nhánh bảo vệ bằng biến môi trường (phân cách bằng dấu phẩy, hỗ trợ đuôi `*`): `SDLC_PROTECTED_BRANCHES="main,release/*"`.
+Change the protected branch list with an environment variable (comma-separated, a trailing `*` is supported): `SDLC_PROTECTED_BRANCHES="main,release/*"`.
 
-Đây là lớp phòng thủ bổ sung, **không** phải ranh giới bảo mật: script gián tiếp, công cụ khác và lệnh gõ tay vẫn cần kiểm soát ở repo/môi trường. Việc "không commit, push, tạo PR, merge hay deploy khi owner chưa yêu cầu" vẫn là luật nằm ở `AGENTS.md`; hook chỉ là chốt chặn phụ. Hook không đọc được thư mục `.env`, nên việc cấm `Read(./.env)` nằm ở `templates/settings.json`.
+This is an extra layer of defence, **not** a security boundary: indirect scripts, other tools and hand-typed commands still need controls in the repo or environment. "Do not commit, push, create a PR, merge or deploy unless the owner asked" remains a rule in `AGENTS.md`; the hook is only a backstop. The hook cannot stop reads of `.env`, so the `Read(./.env)` ban is in `templates/settings.json`.
 
-## Phát triển repo này
+## Developing this repo
 
 ```bash
-npm test      # test cho guard (Node >= 18, không cần cài gì)
+npm test      # guard tests (Node >= 18, nothing to install)
 claude plugin validate .
 claude plugin validate ./plugins/sdlc
 ```
 
-Quy tắc:
-- Bản chuẩn của skill là `plugins/sdlc/skills/`. Sửa ở đó rồi chép sang `.agents/skills/` (`cp -R plugins/sdlc/skills/. .agents/skills/`, giữ `README.md` của mirror); `npm test` báo lỗi nếu hai bên lệch.
-- Skill và agent phải **tổng quát**: không đưa tên dự án, ID nghiệp vụ, đường dẫn, deadline hay stack cụ thể vào `plugins/sdlc/`. Những thứ đó thuộc `AGENTS.md` của dự án.
-- Đổi hành vi plugin thì tăng `version` trong `plugins/sdlc/.claude-plugin/plugin.json` và gắn tag.
-- Sửa luật trong `guard-actions.mjs` thì thêm ca vào `tests/guard-actions.test.mjs` cho cả hai hướng (cho qua và hỏi/chặn).
-- `plugins/sdlc/skills/{tdd,grill,diagnose,handoff}/` phỏng theo [mattpocock/skills](https://github.com/mattpocock/skills), giấy phép MIT (`LICENSE.mattpocock` trong từng thư mục).
+Rules:
+- Everything in this repository is written in English. A project chooses its own language in its `AGENTS.md`.
+- The canonical copy of the skills is `plugins/sdlc/skills/`. Edit there, then copy to `.agents/skills/` (`cp -R plugins/sdlc/skills/. .agents/skills/`, keeping the mirror's `README.md`); `npm test` fails if the two differ.
+- Skills and agents must stay **generic**: no project names, business IDs, paths, deadlines or specific stacks in `plugins/sdlc/`. Those belong in the project's `AGENTS.md`.
+- When plugin behavior changes, bump `version` in `plugins/sdlc/.claude-plugin/plugin.json` and tag it.
+- When a rule in `guard-actions.mjs` changes, add cases to `tests/guard-actions.test.mjs` in both directions (allow and ask/deny).
+- `plugins/sdlc/skills/{tdd,grill,diagnose,handoff}/` are adapted from [mattpocock/skills](https://github.com/mattpocock/skills), MIT license (`LICENSE.mattpocock` in each folder).

@@ -1,62 +1,165 @@
-# <Tên dự án> — Agent Context
+# <Project name> — Agent Instructions
 
-<!-- Chép file này vào gốc dự án rồi thay mọi <...>. Xoá mục nào không dùng và mọi chú thích dạng này. -->
+<!-- Copy this file to the project root, then replace every <...>. Delete unused sections and comments like this one.
+     This file holds only working rules and pointers to canonical documents. Do not write project status or history here. -->
 
-**Trạng thái (<dd/mm/yyyy>): <ĐANG LÀM | CHỜ DUYỆT | BẢO TRÌ>.** <Một đến hai câu: đã có gì, đang làm gì, chưa được phép làm gì.> **Hạn: <thời điểm>** (nếu có). Mục tiêu: <dự án làm gì cho ai, một câu>.
+## 1. Project rules
 
-## Đọc trước khi làm bất cứ việc gì
-1. <Tài liệu cao nhất về phạm vi/hành vi, vd. spec đã duyệt hoặc đề bài>. **Tài liệu này là quyền cao nhất.**
-2. <Kiến trúc / thiết kế đã duyệt>.
-3. <Convention của mã>.
-4. <Kế hoạch / lộ trình>.
-- Hai tài liệu mâu thuẫn nhau thì **dừng và báo owner**, không tự chọn.
+<What the project does for whom, in one or two sentences.> Preserve <what must never be traded away: user authority, data integrity, safety>.
 
-## Luật cứng
-- **Chỉ viết mã ứng dụng** (`<thư mục mã>`) **cho slice đã được owner duyệt.** Spec/design chưa duyệt thì chỉ được sửa tài liệu.
-- Giữ phạm vi đã chốt. Việc ngoài phạm vi ghi vào đề xuất, không làm.
-- Không commit, push, tạo PR, merge hay deploy nếu owner chưa yêu cầu. Hỏi trước khi chạy migration/seed lên CSDL đã có dữ liệu, dùng dịch vụ ngoài, hoặc làm việc huỷ dữ liệu.
-- Secret (khoá, chuỗi kết nối) chỉ ở `.env` (đã gitignore), không bao giờ xuất hiện trong mã, commit, log, chat hay dòng lệnh.
-- <Nguồn sự thật duy nhất: vd. hợp đồng API ở đâu, file nào sinh tự động và không sửa tay.>
-- <Luật riêng của dự án.>
+## 2. Canonical documents
 
-## Quy trình: dùng skill `sdlc`
+Every piece of information has exactly one owner. Others link to it, never restate it.
 
-Skill nằm trong plugin `sdlc` (submodule `<đường dẫn>`). Chưa cài plugin thì gọi skill theo tên.
+| Owner | Responsibility |
+|---|---|
+| `AGENTS.md` | Working rules, approval and scope boundaries, workflow, context loading |
+| `<docs/product>` | Product goals, normative requirements, product-wide invariants |
+| `<docs/architecture>` | Engineering principles, ADRs, foundation design, deployment conditions |
+| `<docs/conventions>` | Cross-system contracts, conventions, [test strategy](<docs/test-strategy.md>) |
+| `<docs/features/<id>/>` | `spec.md` (requirements, acceptance criterion IDs) and `design.md` (slice design; its header holds the owner approval; §2 is the scope boundary) |
+| `<where the API contract lives in code>` | The API contract. Generated files are not edited by hand |
+| Code and tests | Implemented and verified behavior. Existing code never implies approval |
+| PRs, commits, issues | Progress, history, deviations, verification and CI evidence, review findings, owner waivers; open defects and deferred findings are **issues** |
 
-| Khi nào | Skill | Đầu ra trong repo này |
+**Authority when sources disagree:** <owner-signed spec> > <rest of the spec> > <ADR> > <conventions> > <target schema> > <prototype>. When sources conflict, **stop and report**, naming both; never invent a resolution, never rewrite a requirement to match code. If agent memory disagrees with the repository documents, the documents win.
+
+## 3. Implementation scope
+
+- **Default deny:** application code (`<code folders>`) is written only for a slice whose `design.md` header records an **explicit owner approval** (with date). Read that header before touching code.
+- Follow the approved scope in §2 of `design.md`.
+- A proposed or drafted document is not approval, and earlier implementation never implies approval.
+- Do not introduce functionality from later slices or unrelated refactoring.
+- If approval, scope or requirements are unclear, stop before changing code and ask the owner.
+
+## 4. Mandatory invariants
+
+- <Accepted engineering principles and ADRs.>
+- <Business invariants, e.g. public identifiers, ownership, no inferred data.>
+- Secrets live only in `.env` (gitignored) and never appear in code, commits, logs, chat or command lines.
+- Tests live in `<test folders>`, not mixed into source.
+
+## 5. Development workflow
+
+Skills of the `sdlc` plugin (submodule `<path>`) say *how* to do a step; this section says *when* and *what must exist at the end*. Environment setup: `<command>`.
+
+### 5.1 Stage 0: classify
+
+Pick a lane first. If unsure, lane B.
+
+- **Lane A, small change:** docs-only fixes (typos, links, stale text, clarifications that change no rule); test-only corrections that change no application behavior; small process-doc adjustments; small maintenance inside an approved and merged scope that the owner asked for. No design document: the PR body is the record and names the lane and why. Verification is proportionate: docs only, link check; test or code maintenance, focused tests then `<verify command>` once before the PR. A change under `<code folders>` needs one `/sdlc:review`.
+- **Lane B, slice:** feature work, cross-feature changes, and **always** any API/contract change, database or migration, security or authentication, ownership or persistence semantics, concurrency/locking/versioning, architecture (new module, new dependency, new infrastructure) or new product behavior, however small. Follows stages 1–10.
+
+### 5.2 Stages
+
+| # | Stage | Exit criteria | Human gate | Skill |
+|---|---|---|---|---|
+| 0 | Classify | Lane stated | — | — |
+| 1 | Requirements | Only if behavior is new or changes: update the owning `spec.md` (keep criterion/rule IDs, never a second spec file); a change of product direction is proposed to the owner | owner confirms the spec change | `/sdlc:spec` (`/sdlc:grill` if vague) |
+| 2 | Design | `design.md` in **Proposed** with the [layout](#54-designmd-layout), including non-goals, acceptance criteria mapping and test budget. System-wide change: ADR; cross-system contract: conventions. Run the slice-size check (§5.5) | — | `/sdlc:design` (+ `database`, `frontend-ui-design`) |
+| 3 | Design review | Findings classified (§5.3) and folded into the design; round count in its header. Check testability of criteria, test budget, conflicts with spec/ADR (stop and report), data integrity, ownership, concurrency, failures, contracts, architecture, scope creep. Aim for **two rounds**; a third is a signal to discuss splitting or missing requirements with the owner | — | `/sdlc:review <doc>` |
+| 4 | Approval | Only an explicit owner statement. Record date, D-list and chosen options in the design header; this is the only place approval is recorded. The design is frozen | **owner** | `/sdlc:sign-off` if a choice needs framing |
+| 5 | Spike (optional) | Only for a question that could change the design: question, method, evidence, result, consequence in design §9; the owner accepts consequences before code depends on them. Scripts only in `<scripts/spikes>`, never product behavior | **owner** if a decision changes | `/sdlc:verify`, `/sdlc:diagnose` |
+| 6 | Implementation + TDD | Design §11 done in order, inside §2; focused tests green | — | `/sdlc:implement` + `/sdlc:tdd` |
+| 7 | Verification | `<verify command>` green once at a recorded HEAD (SHA, clean/dirty tree, result, duration, test counts) | — | `/sdlc:verify` |
+| 8 | Review | Independent read-only `/sdlc:review` against the approved design and criterion IDs: correctness, data integrity, ownership, authorization, security, contracts, concurrency, recovery, architecture, test gaps and redundant tests, scope deviations. Findings classified; Blockers fixed; **reviewed SHA recorded**. Later commits get a **delta review** (`/sdlc:review <reviewed-sha>..HEAD`) or an owner waiver in the PR (unreviewed commit range + residual risk + issue) | owner (waiver only) | `/sdlc:review` |
+| 9 | PR | Documents named in design §12 updated when their owned content really changed, never to record progress; deferred and unverified items listed in the PR, issues opened when the owner authorizes; PR body per the [template](.github/pull_request_template.md). Every claim has evidence; what did not run is written as not run | owner asks for the PR | `/sdlc:pr` |
+| 10 | Merge and closure | CI green on the PR's last commit, **or** an owner waiver in the PR naming the failing check and test, run ID, reason, tracking issue and accepted risk. The owner merges. No document is updated to record the merge; close or update related issues | **owner merges** | — |
+
+Outside the table, when needed: `/sdlc:diagnose <symptom>` (hard bug, flaky test; diagnosing is not permission to fix), `/sdlc:to-tickets <spec>` (split work; publish to a tracker only when the owner agrees), `/sdlc:handoff <next focus>` (switch sessions).
+
+### 5.3 Finding classes
+
+Used by every design review, code review and PR body.
+
+| Class | Meaning | Before merge |
 |---|---|---|
-| Ý tưởng còn mơ hồ, cần hỏi kỹ trước | `/sdlc:grill <ý tưởng>` | Tóm tắt quyết định đã chốt (ghi vào spec khi owner yêu cầu) |
-| Làm rõ hành vi, phạm vi, tiêu chí chấp nhận | `/sdlc:spec <phạm vi>` | `<docs/spec/>` |
-| Slice có luồng, giao diện module hoặc cấu trúc mới | `/sdlc:design <slice>` | `<docs/design/>` |
-| Dữ liệu, ràng buộc, migration | `/sdlc:database <phạm vi>` | Mô hình dữ liệu + kế hoạch migrate |
-| Cắt spec thành việc nhỏ demo được | `/sdlc:to-tickets <spec>` | Danh sách ticket (chỉ đăng lên tracker khi owner đồng ý) |
-| Viết mã cho một slice **đã duyệt** | `/sdlc:implement <slice>` (kèm `/sdlc:tdd` nếu có ranh giới hành vi rõ) | Mã + test trên nhánh `<feat/…>` |
-| Giao diện, a11y, responsive | `/sdlc:frontend-ui-design <màn hình>` | Trạng thái UI |
-| Kiểm tra hành vi với bằng chứng thật | `/sdlc:verify <phạm vi>` | Báo cáo: đã chạy gì, đạt, hỏng, chưa kiểm |
-| Xem lại thay đổi trước khi mở PR | `/sdlc:review <nhánh hoặc PR>` | Danh sách phát hiện theo mức độ |
-| Mở PR | `/sdlc:pr <phạm vi>` | PR nháp hoặc PR, không merge |
-| Quyết định ảnh hưởng phạm vi, an toàn, chi phí | `/sdlc:sign-off <quyết định>` | Ghi quyết định vào spec |
-| Bug khó, test chập chờn, chạy chậm | `/sdlc:diagnose <triệu chứng>` | Lệnh tái hiện + nguyên nhân; sửa khi owner cho phép |
-| Chuyển việc sang phiên mới | `/sdlc:handoff <việc phiên sau>` | Tài liệu bàn giao ở thư mục tạm |
+| **Blocker** | Wrong behavior, data loss or integrity risk, security/ownership hole, violated invariant, approved decision not implemented | Must be fixed |
+| **Should fix** | Real defect or missing test with limited impact | Fixed, unless the owner accepts deferral in the PR; then it is Deferred |
+| **Deferred** | Accepted as open work, with a reason | Listed in the PR with origin and reason; tracked as an issue when the owner authorizes (never in a document) |
 
-**Luồng gợi ý:**
-- Ý tưởng mơ hồ: `grill` → `spec` → …
-- Sửa bug: `diagnose` → `implement` (+`tdd`) → `verify` → `pr`.
-- Slice lớn: `spec` → `design` (+`database`) → `implement` (+`tdd`) → `verify` → `review` → `pr`.
-- Sửa nhỏ: `implement` → `verify` → `pr`.
-- Không bắt buộc đi đủ chuỗi. Chọn skill phù hợp với việc đang làm.
+Reviews do not report what CI checks deterministically (format, lint, types, generated-file drift…).
 
-**Bàn giao:** Cuối mỗi bước, nêu kết quả, những gì chưa kiểm, rủi ro còn lại, và đưa **đúng một** lệnh `/sdlc:<skill> <phạm vi>` kế tiếp. Không tự chạy lệnh đó.
+### 5.4 `design.md` layout
 
-**Subagent** (`sdlc:repo_explorer`, `implementation_worker`, `test_engineer`, `code_reviewer`): chỉ dùng khi việc đủ lớn.
-- Không cho hai agent sửa cùng một file.
-- Agent chính giữ quyền về git, PR và deploy.
+Header: slice name, state (**Proposed**, or **APPROVED <date>** with the chosen D items), design review round count.
 
-## Định nghĩa xong
-- <Lệnh kiểm tra tổng, vd. `npm run verify`> chạy xanh: <format, lint, typecheck, test…>.
-- Mỗi tiêu chí chấp nhận của slice có test hoặc bước kiểm tay có bằng chứng.
-- Báo đúng những gì **thật sự đã chạy**; tách rõ phần đã kiểm và chưa kiểm.
+| § | Content |
+|---|---|
+| 1 | Objective, gate behavior |
+| 2 | Scope, **non-goals**, requirement mapping (IDs), dependencies, affected modules — **the implementation boundary** |
+| 3 | Decisions for the owner (D-list: recommendation and the cost of saying no) |
+| 4 | Data, invariants, ownership, concurrency, migration |
+| 5 | Contract changes |
+| 6 | States, failures, recovery, security responses |
+| 7 | Backend structure |
+| 8 | Frontend structure |
+| 9 | Spike questions (or "none") |
+| 10 | Test strategy mapped to criterion IDs and the **test budget** |
+| 11 | Order of work |
+| 12 | Documents to update with the PR |
 
-## Ngôn ngữ
-- Tài liệu, spec, mô tả PR: <tiếng Việt>.
-- Mã, comment, commit (`type(scope): description`): <tiếng Anh>.
+Write "None" in a section that does not apply instead of removing it, so section numbers stay stable. After approval the design is **frozen**: only link/typo fixes, or what the owner explicitly asks for (marked "Changed after approval <date> (owner)"). Choices the design did not cover and deviations go in the PR.
+
+### 5.5 Slice size
+
+One approved slice = one PR, unless the owner approves otherwise. These signs are reasons to **discuss with the owner** whether to split (they are not hard limits; file or line counts alone are not a reason): several features plus new infrastructure; independent domains without one shared gate behavior; more than two design review rounds; a spike result that changes the original decision; cross-feature fixes folded into a small slice; a scope that is hard to review in one pass.
+
+### 5.6 Always-on rules
+
+- **Inner loop:** after each step run only the affected tests (`<command for one file/project>`), plus typecheck/lint when types or imports changed. Never the whole suite after a small change. One heavy run at a time per machine.
+- **Final gate:** `<verify command>` once when implementation is complete; again only if a later fix touched shared code (`<shared folders, contracts, migrations>`) or several modules. Review and PR reuse that evidence while HEAD is unchanged or only docs changed.
+- **Local vs CI:** state what CI runs differently from a local machine. A local green is never reported as CI green; red CI is never called green, or "flaky" without a tracking issue. If a PR touches only paths CI ignores, say CI did not run.
+- **Processes:** note the PID of every long-running process you start (dev servers, watchers, tests, background shells) and stop exactly those. Never kill by name or pattern without verifying the process is yours.
+- Report only checks that actually ran and their real results.
+
+## 6. Tests
+
+The test policy is in the [test strategy](<docs/test-strategy.md>). In short: search existing tests, fixtures and helpers first; prefer an extra assertion or a table row in an existing test; a new test needs an incremental benefit (critical behavior, integrity, ownership, security, contract, concurrency, a real regression); cover a behavior at the lowest layer that observes it; TDD does not mean a new test per requirement or step; never weaken a gate or move a critical test to nightly for speed.
+
+## 7. Documentation rules
+
+Documents hold **durable knowledge only**: intent and approved requirements, intended behavior and acceptance criteria, durable design and decisions, architecture, shared contracts, and these working rules.
+
+1. **No status or progress in documents** (unless the owner explicitly asks): progress, completion reports, remaining work, Done/Blocked, bugs, technical debt, review findings, results of individual test/CI/performance runs, commit/PR/merge history, session notes. The one exception is the owner's approval line in a design header.
+2. **Report, don't persist.** Defects, findings, verification outcomes and unfinished work go in the response and the PR. Long-term tracking is an issue, only when authorized, never mirrored in a document.
+3. **Change a document only when its owned content changes:** an approved requirement changes; documented behavior or a contract was wrong and the correction is authorized; an architectural decision changes; or a durable clarification is needed for future work. A defect does not by itself change a requirement.
+4. **<Documents only the owner edits>:** agents read and cite them; propose any inconsistency in the response.
+5. **One owner per fact.** Find the owner and extend it; link instead of restating.
+6. **No journals or trackers.** No progress logs, review registers, status dashboards, deferred-finding registers, or new files just because something needs reporting.
+7. **Open owner questions** live in the document they would change (e.g. an undecided D item in design §3), or in the response when no document owns them.
+8. **Be concise.** A proposal never counts as approval.
+
+## 8. Context loading
+
+Load only what the task needs; expand when the last column holds.
+
+| Task | Read | Inspect | Normally skip | Expand when |
+|---|---|---|---|---|
+| Bug fix, flaky test | The failing test; the related `design.md` §4, §6; conventions; the issue | Failing code path, log or trace | Product documents, other features | The fix changes behavior, a contract or the schema (then lane B) |
+| UI change | <UI design document>; frontend conventions; `design.md` §6, §8 | Feature folder, tests, locales | Backend conventions | New screen or flow: read `spec.md` |
+| Backend change | Backend conventions; `design.md` §4–§7; invariants | Module, contracts, migrations, tests | UI documents | Data semantics change: ADRs and target schema |
+| Design or design review | `spec.md`; invariants; ADRs; cited earlier designs; §5 | Code of the modules touched | Unrelated features | Sources conflict: stop and report |
+| Slice implementation | Approved `design.md` §1–§12; conventions; §5 | Code and tests named in §7, §8, §10 | Other features | The design has a gap or contradiction: ask the owner |
+| Writing or changing tests | Test strategy; test conventions | Existing tests (grep criterion ID, error code), helpers, fixtures | Other features' designs | New file, helper or E2E step: justify it against the test budget |
+| PR preparation | `design.md` §1, §2, §12; §5.2 stages 8–10; PR template | `git diff <base>...HEAD`, verify evidence, review output | Product documents | — |
+
+## 9. Permission boundaries
+
+- Do not commit, push, create PRs, merge, deploy or modify databases that hold data without explicit owner authorization. Implementation approval is not deployment approval.
+- Ask before running migrations or seeds on a database with data, using external services, or doing anything destructive.
+- No production deployment before <deployment conditions> are met.
+- Merging is the owner's. Agents never merge.
+
+## 10. Task completion
+
+At the end of each phase report: implemented scope and changed areas; verification results and outstanding issues; **exactly one** next `/sdlc:<skill> <scope>` command. Do not run it automatically.
+
+**Subagents** (`sdlc:repo_explorer`, `implementation_worker`, `test_engineer`, `code_reviewer`): use only when the work is large enough. Never let two agents edit the same file; the main agent keeps authority over git, PRs and deployment.
+
+Progress and outcomes are reported in the response and the PR, never written into documents (§7).
+
+## Language
+
+- Documents, specs, PR descriptions: <language>.
+- Code, comments, commits (`type(scope): description`): <language>.
