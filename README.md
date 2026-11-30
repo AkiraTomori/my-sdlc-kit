@@ -80,7 +80,7 @@ flowchart LR
 
 Đọc sơ đồ:
 - **Mũi tên liền** là luồng thường gặp, **nét đứt** là đường tắt hoặc bước chỉ dùng khi cần. Không bước nào tự chạy bước kế tiếp: mỗi skill chỉ **đề xuất** một lệnh, bạn quyết định có gọi hay không.
-- **Hình lục giác là cổng người.** Không có phát biểu rõ ràng của owner thì thiết kế vẫn là đề xuất. Làn A không cần tài liệu thiết kế.
+- **`owner duyệt` và `owner merge` là cổng người** (`sign-off` chỉ hỗ trợ dựng quyết định). Không có phát biểu rõ ràng của owner thì thiết kế vẫn là đề xuất. Làn A không cần tài liệu thiết kế.
 - **`grill` đứng trước `spec`.** Dùng khi ý tưởng còn mơ hồ: agent hỏi theo vòng, mỗi câu kèm đáp án đề xuất, tự tra cứu dữ kiện trong repo, chỉ hỏi bạn những gì là *quyết định*. Kết thúc khi hết câu và bạn xác nhận bản tóm tắt, rồi mới sang `spec`.
 - **`diagnose` là nhánh rẽ** từ `verify` hoặc từ một báo lỗi. Bắt buộc có một lệnh tái hiện lỗi (đỏ đúng triệu chứng, nhanh, ổn định) trước khi đoán nguyên nhân. Bản sửa đi qua `implement` + `tdd`, test hồi quy chính là lệnh tái hiện đã thu gọn.
 - **`handoff` dùng ở bất kỳ điểm nào** khi phiên sắp hết context: ghi trạng thái, quyết định, đường dẫn và đúng một lệnh `/sdlc:*` để phiên mới chạy đầu tiên.
