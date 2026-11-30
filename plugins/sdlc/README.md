@@ -36,6 +36,7 @@ Installation is required before the namespaced slash commands exist. See the rep
 
 - Read actual project context and approvals, not another product's stack.
 - Choose one bounded result, then the relevant skills.
+- Follow the project's lanes, approval gates and finding classes; the skills describe a step, the project's `AGENTS.md` decides when it applies.
 - Verify the real state and label checks passed / failed / skipped / not run.
 - Propose at most one next exact command and never auto-execute it.
 - Keep branch strategy and business rules in the host project, not in this package.

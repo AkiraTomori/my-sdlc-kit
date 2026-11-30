@@ -13,6 +13,7 @@ argument-hint: "[feature-or-problem]"
 3. Describe the user's problem, desired result, included/excluded behavior, observable acceptance examples and relevant constraints.
 4. Explain UI journeys, domain responsibility and data/API implications at the level the task requires; avoid imposing a framework, folder layout or provider.
 5. Record approved decisions in the project's designated owner document when requested; keep unresolved choices explicit.
+6. Change a spec only when behavior is new or changes. Update the document that already owns the feature (never a second spec for it), keep existing acceptance and rule IDs stable because tests and reviews cite them, and ask the owner to confirm the change. Keep progress, bugs and test results out of the spec.
 
 Specifying work is not, by itself, authorization to modify code, persistent data or deployment. Do not invent numerical gates or reports unless the project needs them.
 

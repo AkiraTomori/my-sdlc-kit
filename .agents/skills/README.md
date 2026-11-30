@@ -32,6 +32,7 @@ Lệnh sau khi cài plugin: `/sdlc:<skill> <phạm vi>`. Ví dụ `/sdlc:spec đ
 5. Theo stack, convention, chiến lược nhánh và ranh giới duyệt của repo. Hỏi trước khi migrate dữ liệu có sẵn, đụng production, tạo tài nguyên ngoài, làm việc huỷ dữ liệu hoặc merge.
 6. Báo cái đã chạy và cái chưa kiểm. Có tài liệu không có nghĩa là sẵn sàng triển khai.
 7. **Bàn giao:** đề xuất tối đa **một** skill kế tiếp kèm phạm vi cụ thể, không tự chạy.
+8. Dự án có làn, cổng duyệt hay phân loại phát hiện riêng thì theo `AGENTS.md`; mẫu đầy đủ ở [`templates/AGENTS.md`](../../templates/AGENTS.md). Tiến độ và kết quả nằm trong phản hồi, PR và issue, không ghi vào tài liệu.
 
 ## Agent đi kèm (ở `plugins/sdlc/agents/`)
 

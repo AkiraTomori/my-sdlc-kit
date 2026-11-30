@@ -13,8 +13,9 @@ disallowed-tools: Edit, Write, NotebookEdit
 1. Identify expected behavior from the confirmed feature specification.
 2. Choose checks suited to the actual change; prefer user-visible behavior over internal implementation details.
 3. Run only authorized checks in the intended environment.
-4. Report what actually ran, passed, failed or remains unverified. Distinguish local observations from remote checks.
-5. Preserve failing evidence and explain the next bounded action.
+4. Report what actually ran, passed, failed or remains unverified. Distinguish local observations from remote checks: a local pass is never reported as a CI pass, and checks the project has turned off are never reported as run.
+5. When running the project's full gate, run it once and record the commit SHA, whether the tree was clean, the result, duration and test counts. Reuse that evidence while the SHA is unchanged or only documentation changed; run the gate again only if a later fix touched shared code or several modules.
+6. Preserve failing evidence and explain the next bounded action. Report results in the response or PR, not in project documents.
 
 A draft classification or design never triggers tests. Do not invent metrics, claim unrun checks passed or create redundant evidence reports.
 

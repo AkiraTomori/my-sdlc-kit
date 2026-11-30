@@ -12,7 +12,7 @@ argument-hint: "[decision]"
 1. Name the concrete question, alternatives, trade-offs and affected feature.
 2. Distinguish what the owner has confirmed from what remains proposed.
 3. Ask for a specific decision at the moment it is needed, without creating a gate for routine steps.
-4. Record the result in the active feature spec, issue or PR, wherever that decision belongs.
+4. Record the result in the active feature spec, issue or PR, wherever that decision belongs. For a design approval, record the date, the decisions and the chosen options where the project keeps approvals (usually the design header), in that one place only.
 
 Only the human owner may approve a material choice. This skill never marks a decision approved on their behalf or requires a ledger for every small change.
 

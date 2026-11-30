@@ -14,7 +14,8 @@ plugins/sdlc/
                  + grill diagnose handoff
   agents/        4 agent: repo_explorer implementation_worker test_engineer code_reviewer
   hooks/         guard-actions.mjs + hooks.json (PreToolUse cho Bash)
-templates/       AGENTS.md, CLAUDE.md, settings.json để chép vào dự án
+templates/       AGENTS.md, CLAUDE.md, settings.json, pull_request_template.md,
+                 test-strategy.md để chép vào dự án
 .agents/skills/  bản sao nguyên văn 14 skill + README liệt kê, để xem nhanh workflow có gì
 tests/           test cho guard và test giữ bản sao không lệch (không đóng gói vào plugin)
 ```
@@ -41,20 +42,34 @@ Quy trình gói gọn trong một câu: **chọn đúng một skill cho việc �
 
 `implement`, `pr`, `sign-off`, `to-tickets`, `grill`, `handoff` chỉ chạy khi bạn gọi tay. `diagnose` có thể tự kích hoạt khi bạn báo lỗi, nhưng chỉ được sửa mã khi bạn cho phép.
 
+## Quy trình: làn và cổng
+
+Mỗi việc được phân làn trước. **Làn A** là thay đổi nhỏ (tài liệu, sửa test, bảo trì nhỏ trong phạm vi đã merge): làm, kiểm tương xứng, mở PR. **Làn B** là mọi tính năng, và mọi thay đổi chạm hợp đồng, dữ liệu, bảo mật, đồng thời, kiến trúc hay hành vi mới:
+
+yêu cầu → thiết kế (Đề xuất) → review thiết kế → **owner duyệt** → spike nếu cần → cài đặt + TDD → verify → review (ghi SHA) → PR → CI xanh và **owner merge**.
+
+Phát hiện review chia ba loại: **Blocker**, **Should fix**, **Deferred**. Bản đầy đủ (điều kiện ra của từng giai đoạn, luật tài liệu, layout thiết kế) nằm ở [`templates/AGENTS.md`](templates/AGENTS.md); chính `AGENTS.md` của dự án mới là luật, skill chỉ nói cách làm một bước.
+
 ## Workflow trông như thế nào
+
+Sơ đồ dưới là luồng làn B.
 
 ```mermaid
 flowchart LR
     idea([Ý tưởng / yêu cầu]) --> grill["grill<br/>hỏi tới khi hết câu"]
     idea -. đã rõ .-> spec
     grill -->|owner xác nhận| spec["spec<br/>phạm vi + tiêu chí"]
-    spec --> design["design<br/>+ database / frontend-ui-design"]
-    design --> tickets["to-tickets"]
-    tickets --> impl["implement<br/>+ tdd"]
-    spec -. slice nhỏ .-> impl
-    impl --> verify["verify"]
+    spec --> design["design (Đề xuất)<br/>+ database / frontend-ui-design"]
+    design --> dreview["review thiết kế"]
+    dreview --> approve{{"owner duyệt"}}
+    approve --> impl["implement<br/>+ tdd"]
+    approve -. cần chia việc .-> tickets["to-tickets"]
+    tickets --> impl
+    impl --> verify["verify<br/>ghi SHA"]
     verify --> review["review"]
     review --> pr(["pr<br/>không merge"])
+    pr --> merge{{"CI xanh + owner merge"}}
+    small([Làn A: thay đổi nhỏ]) --> impl
     verify -->|hỏng / chập chờn| diag["diagnose<br/>loop đỏ → giả thuyết → sửa"]
     bug([Báo lỗi]) --> diag
     diag -->|được phép sửa| impl
@@ -65,11 +80,12 @@ flowchart LR
 
 Đọc sơ đồ:
 - **Mũi tên liền** là luồng thường gặp, **nét đứt** là đường tắt hoặc bước chỉ dùng khi cần. Không bước nào tự chạy bước kế tiếp: mỗi skill chỉ **đề xuất** một lệnh, bạn quyết định có gọi hay không.
+- **Hình lục giác là cổng người.** Không có phát biểu rõ ràng của owner thì thiết kế vẫn là đề xuất. Làn A không cần tài liệu thiết kế.
 - **`grill` đứng trước `spec`.** Dùng khi ý tưởng còn mơ hồ: agent hỏi theo vòng, mỗi câu kèm đáp án đề xuất, tự tra cứu dữ kiện trong repo, chỉ hỏi bạn những gì là *quyết định*. Kết thúc khi hết câu và bạn xác nhận bản tóm tắt, rồi mới sang `spec`.
 - **`diagnose` là nhánh rẽ** từ `verify` hoặc từ một báo lỗi. Bắt buộc có một lệnh tái hiện lỗi (đỏ đúng triệu chứng, nhanh, ổn định) trước khi đoán nguyên nhân. Bản sửa đi qua `implement` + `tdd`, test hồi quy chính là lệnh tái hiện đã thu gọn.
 - **`handoff` dùng ở bất kỳ điểm nào** khi phiên sắp hết context: ghi trạng thái, quyết định, đường dẫn và đúng một lệnh `/sdlc:*` để phiên mới chạy đầu tiên.
 
-Ví dụ một vòng: `/sdlc:grill đăng nhập bằng email` → xác nhận tóm tắt → `/sdlc:spec đăng nhập bằng email` → `/sdlc:implement slice gửi magic link` → `/sdlc:verify` báo test hết hạn link chập chờn → `/sdlc:diagnose link hết hạn sớm` → được phép sửa → `/sdlc:verify` → `/sdlc:pr`.
+Ví dụ một vòng: `/sdlc:grill đăng nhập bằng email` → xác nhận tóm tắt → `/sdlc:spec đăng nhập bằng email` → `/sdlc:design slice gửi magic link` → `/sdlc:review <design.md>` → owner duyệt → `/sdlc:implement slice gửi magic link` → `/sdlc:verify` báo test hết hạn link chập chờn → `/sdlc:diagnose link hết hạn sớm` → được phép sửa → `/sdlc:verify` → `/sdlc:review` → `/sdlc:pr`.
 
 ## Gắn vào một dự án
 
@@ -83,6 +99,8 @@ git submodule add <url-repo-sdlc-kit> tools/sdlc-kit
 cp tools/sdlc-kit/templates/AGENTS.md   AGENTS.md
 cp tools/sdlc-kit/templates/CLAUDE.md   CLAUDE.md
 mkdir -p .claude && cp tools/sdlc-kit/templates/settings.json .claude/settings.json
+mkdir -p .github && cp tools/sdlc-kit/templates/pull_request_template.md .github/pull_request_template.md
+mkdir -p docs && cp tools/sdlc-kit/templates/test-strategy.md docs/test-strategy.md   # đặt ở nơi giữ convention, sửa link trong AGENTS.md
 
 # 3. Đăng ký marketplace và cài plugin (một lần mỗi máy)
 claude plugin marketplace add ./tools/sdlc-kit
@@ -108,6 +126,8 @@ git add tools/sdlc-kit && git commit -m "chore: update sdlc-kit"
 ```
 
 Mỗi dự án ghim vào một commit cụ thể, nên cập nhật ở repo này không làm vỡ dự án khác cho tới khi bạn chủ động nâng.
+
+Nâng submodule chỉ cập nhật skill; **template đã chép vào dự án không tự đổi**. Muốn dùng quy trình mới trong `AGENTS.md` hay template PR thì gộp tay.
 
 ### Nếu dự án từng chép skill vào repo
 
