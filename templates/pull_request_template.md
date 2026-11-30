@@ -1,34 +1,34 @@
-<!-- Quy trình: AGENTS.md §5.2 (giai đoạn 9). Mục nào không áp dụng thì ghi "Không có", đừng xoá. Chỉ ghi điều có bằng chứng. -->
+<!-- Process: AGENTS.md §5.2 (stage 9). Write "None" in a section that does not apply; do not delete it. Write only what has evidence. -->
 
-## 1. Tóm tắt
-<!-- Người dùng thấy gì khác. Làn: A (thay đổi nhỏ) hoặc B (slice). -->
+## 1. Summary
+<!-- What the user sees differently. Lane: A (small change) or B (slice). -->
 
-## 2. Phạm vi đã duyệt
-<!-- Tài liệu thiết kế, ngày owner duyệt, các quyết định D liên quan. Làn A: lý do thuộc làn A. -->
+## 2. Approved scope
+<!-- Design document, date of owner approval, related D decisions. Lane A: why it is lane A. -->
 
-## 3. Thay đổi
-<!-- Dữ liệu/migration, hợp đồng, API, giao diện, test cổng, tài liệu. -->
+## 3. Changes
+<!-- Data/migration, contracts, API, UI, gate tests, documents. -->
 
-## 4. Điểm khác tài liệu đã duyệt
-<!-- Chỗ cài đặt lệch hoặc tài liệu không nói, và ai chọn. -->
+## 4. Deviations from the approved documents
+<!-- Where the implementation differs or the documents are silent, and who chose. -->
 
-## 5. Ngoài phạm vi nằm trong PR này
-<!-- Mỗi mục: vì sao, owner yêu cầu ngày nào. -->
+## 5. Out of scope but included in this PR
+<!-- Each item: why, and the date the owner asked for it. -->
 
-## 6. Đã chạy
-<!-- Lệnh, HEAD, cây sạch hay không, kết quả, thời gian, số test. Tách cục bộ và CI remote; CI chưa có kết quả thì ghi vậy. -->
+## 6. What ran
+<!-- Command, HEAD, clean tree or not, result, duration, test counts. Keep local and remote CI separate; if CI has no result yet, say so. -->
 
-## 7. Phát hiện review
-<!-- Lượt review, SHA đã review. Blocker / Should fix / Deferred, mỗi mục một dòng và cách xử lý. -->
+## 7. Review findings
+<!-- Review rounds, reviewed SHA. Blocker / Should fix / Deferred, one line each with how it was handled. -->
 
-## 8. Commit sau review
-<!-- `<sha đã review>..HEAD`: đã review lại (kết quả) hoặc owner chấp nhận chưa review lại (rủi ro). -->
+## 8. Commits after review
+<!-- `<reviewed sha>..HEAD`: reviewed again (result), or the owner accepts them unreviewed (risk). -->
 
-## 9. Phát hiện để lại
-<!-- Mỗi mục: lý do để lại; số issue khi owner cho phép mở. Không ghi vào tài liệu. -->
+## 9. Deferred findings
+<!-- Each item: why it is deferred; issue number when the owner allows opening one. Not written into documents. -->
 
-## 10. Rủi ro và giới hạn
-<!-- Gồm lưu ý khi merge/triển khai (migration, reindex). CI đỏ: owner waiver gồm check, run ID, lý do, ID theo dõi, rủi ro chấp nhận. -->
+## 10. Risks and limits
+<!-- Include merge/deploy notes (migration, reindex). Red CI: owner waiver with check, run ID, reason, tracking ID, accepted risk. -->
 
-## 11. Số liệu quy trình
-<!-- Lượt review thiết kế; ngày đề xuất / duyệt; +/- dòng, số file; số phát hiện theo loại; có review lại commit sau review hay không. -->
+## 11. Process metrics
+<!-- Design review rounds; proposed / approved dates; lines +/-, file count; findings per class; whether post-review commits were reviewed. -->

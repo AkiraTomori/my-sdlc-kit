@@ -1,44 +1,44 @@
-# Danh mục skill của workflow SDLC
+# SDLC workflow skill index
 
-Bản sao nguyên văn của [`plugins/sdlc/skills/`](../../plugins/sdlc/skills/) để xem nhanh workflow đang có những skill nào. **Không sửa ở đây**: sửa ở `plugins/sdlc/skills/` rồi chép lại (`npm test` sẽ báo nếu hai bên lệch nhau).
+A verbatim mirror of [`plugins/sdlc/skills/`](../../plugins/sdlc/skills/) for a quick view of the skills the workflow has. **Do not edit here**: edit `plugins/sdlc/skills/` and copy again (`npm test` fails if the two differ).
 
-Mỗi skill là một phương pháp làm việc, không gắn với sản phẩm, framework, CSDL, nhánh hay giai đoạn nào. Thông tin dự án lấy từ `AGENTS.md` của dự án đang dùng.
+Each skill is a way of working, not tied to a product, framework, database, branch or phase. Project information comes from the `AGENTS.md` of the project in use.
 
-| Nhóm | Skill | Dùng để | Gọi |
+| Group | Skill | Purpose | Invocation |
 | --- | --- | --- | --- |
-| Tuỳ chọn | [grill](grill/SKILL.md) | Hỏi theo cây quyết định tới khi không còn gì bị ngầm định, trước khi spec | **Chỉ gọi tay** |
-| Lõi | [spec](spec/SKILL.md) | Làm rõ mục đích, phạm vi, tiêu chí chấp nhận, quyết định còn mở | Tự động hoặc tay |
-| Lõi | [design](design/SKILL.md) | Thiết kế luồng người dùng, giao diện module, hành vi dữ liệu và khi lỗi | Tự động hoặc tay |
-| Lõi | [implement](implement/SKILL.md) | Làm một slice đã được duyệt, đi dọc từ hành vi tới các tầng cần thiết | **Chỉ gọi tay** |
-| Lõi | [verify](verify/SKILL.md) | Kiểm tra hành vi quan sát được, báo đúng cái đã chạy (chỉ đọc) | Tự động hoặc tay |
-| Lõi | [review](review/SKILL.md) | Xem lại thay đổi thật so với ý định đã chốt (fork Explore, chỉ đọc) | Tự động hoặc tay |
-| Lõi | [pr](pr/SKILL.md) | Chuẩn bị PR gọn, dễ review; không merge | **Chỉ gọi tay** |
-| Tuỳ chọn | [frontend-ui-design](frontend-ui-design/SKILL.md) | Chi tiết UI: trạng thái, a11y, responsive, ngôn ngữ | Tự động hoặc tay |
-| Tuỳ chọn | [database](database/SKILL.md) | Dữ liệu bền vững, ràng buộc, migration, tương thích dữ liệu cũ | Tự động hoặc tay |
-| Tuỳ chọn | [to-tickets](to-tickets/SKILL.md) | Cắt việc đã chốt thành ticket nhỏ, demo được | **Chỉ gọi tay** |
-| Tuỳ chọn | [tdd](tdd/SKILL.md) | Vòng Red → Green → Refactor tại ranh giới hành vi hữu ích | Tự động hoặc tay |
-| Tuỳ chọn | [sign-off](sign-off/SKILL.md) | Chuẩn bị một quyết định của owner khi lựa chọn ảnh hưởng lớn | **Chỉ gọi tay** |
-| Tuỳ chọn | [diagnose](diagnose/SKILL.md) | Debug bug khó: dựng loop tái hiện đỏ trước, rồi giả thuyết, đo, sửa khi được phép | Tự động hoặc tay |
-| Tuỳ chọn | [handoff](handoff/SKILL.md) | Gói phiên hiện tại thành tài liệu bàn giao cho phiên mới | **Chỉ gọi tay** |
+| Optional | [grill](grill/SKILL.md) | Walk the decision tree until nothing is silently assumed, before a spec | **Manual only** |
+| Core | [spec](spec/SKILL.md) | Clarify purpose, scope, acceptance criteria and open decisions | Automatic or manual |
+| Core | [design](design/SKILL.md) | Design user flows, module interfaces, data and failure behavior | Automatic or manual |
+| Core | [implement](implement/SKILL.md) | Build one approved slice, vertically from behavior through the layers it needs | **Manual only** |
+| Core | [verify](verify/SKILL.md) | Check observable behavior and report what actually ran (read-only) | Automatic or manual |
+| Core | [review](review/SKILL.md) | Review the real change against the agreed intent (forks Explore, read-only) | Automatic or manual |
+| Core | [pr](pr/SKILL.md) | Prepare a small, reviewable PR; never merge | **Manual only** |
+| Optional | [frontend-ui-design](frontend-ui-design/SKILL.md) | UI detail: states, accessibility, responsive layout, language | Automatic or manual |
+| Optional | [database](database/SKILL.md) | Persistent data, constraints, migrations, compatibility with existing data | Automatic or manual |
+| Optional | [to-tickets](to-tickets/SKILL.md) | Cut agreed work into small, demoable tickets | **Manual only** |
+| Optional | [tdd](tdd/SKILL.md) | Red → Green → Refactor at a useful behavioral boundary | Automatic or manual |
+| Optional | [sign-off](sign-off/SKILL.md) | Prepare an owner decision when the choice matters | **Manual only** |
+| Optional | [diagnose](diagnose/SKILL.md) | Debug hard bugs: build a red reproduction loop first, then hypothesise, measure, fix when allowed | Automatic or manual |
+| Optional | [handoff](handoff/SKILL.md) | Pack the current session into a handoff document for a new one | **Manual only** |
 
-Lệnh sau khi cài plugin: `/sdlc:<skill> <phạm vi>`. Ví dụ `/sdlc:spec đăng nhập bằng email`.
+Command after installing the plugin: `/sdlc:<skill> <scope>`. For example `/sdlc:spec email sign-in`.
 
-## Nguyên tắc chung của mọi skill
+## Principles shared by all skills
 
-1. Đọc `AGENTS.md`, spec đang áp dụng, mã và công cụ của **dự án hiện tại**; không lấy nguồn sự thật từ chính các file skill.
-2. Chọn đúng một skill hợp với việc; chỉ thêm skill tuỳ chọn khi việc cần. Không có bộ định tuyến hay chuỗi tự chạy.
-3. Xác định chế độ thật của dự án (khám phá, thiết kế, triển khai, bảo trì, vận hành) từ bằng chứng và yêu cầu hiện tại.
-4. Trước khi viết mã: có kết quả được chọn rõ, ví dụ chấp nhận, phụ thuộc chính. Bắt đầu bằng một lát cắt đầu-cuối; một việc nền móng chạy được là hợp lệ khi ứng dụng chưa tồn tại.
-5. Theo stack, convention, chiến lược nhánh và ranh giới duyệt của repo. Hỏi trước khi migrate dữ liệu có sẵn, đụng production, tạo tài nguyên ngoài, làm việc huỷ dữ liệu hoặc merge.
-6. Báo cái đã chạy và cái chưa kiểm. Có tài liệu không có nghĩa là sẵn sàng triển khai.
-7. **Bàn giao:** đề xuất tối đa **một** skill kế tiếp kèm phạm vi cụ thể, không tự chạy.
-8. Dự án có làn, cổng duyệt hay phân loại phát hiện riêng thì theo `AGENTS.md`; mẫu đầy đủ ở [`templates/AGENTS.md`](../../templates/AGENTS.md). Tiến độ và kết quả nằm trong phản hồi, PR và issue, không ghi vào tài liệu.
+1. Read `AGENTS.md`, the applicable spec, the code and tooling of the **current project**; never treat the skill files themselves as a source of truth.
+2. Pick the one skill that fits the work; add an optional skill only when needed. There is no router and no self-running chain.
+3. Determine the project's real mode (discovery, design, implementation, maintenance, operations) from evidence and the current request.
+4. Before writing code: a clearly chosen outcome, acceptance examples, main dependencies. Start with an end-to-end slice; a runnable foundation task is valid when no application exists yet.
+5. Follow the repo's stack, conventions, branch strategy and approval boundaries. Ask before migrating existing data, touching production, creating external resources, destructive work or merging.
+6. Report what ran and what was not checked. Having documents does not mean being ready to deploy.
+7. **Handoff:** suggest at most **one** next skill with a concrete scope, and do not run it.
+8. Where a project has its own lanes, approval gates or finding classes, follow its `AGENTS.md`; the full template is [`templates/AGENTS.md`](../../templates/AGENTS.md). Progress and outcomes live in the response, PR and issues, not in documents.
 
-## Agent đi kèm (ở `plugins/sdlc/agents/`)
+## Bundled agents (in `plugins/sdlc/agents/`)
 
-| Agent | Quyền | Việc |
+| Agent | Access | Work |
 | --- | --- | --- |
-| `repo_explorer` | Đọc | Vẽ bản đồ mã, phụ thuộc, tác động của thay đổi |
-| `implementation_worker` | Đọc, sửa, chạy lệnh | Làm một kết quả đã được duyệt |
-| `test_engineer` | Đọc, sửa, chạy lệnh | Viết và chạy test hành vi trên dữ liệu dùng một lần |
-| `code_reviewer` | Chỉ đọc | Review độc lập: đúng sai, bảo mật, hồi quy |
+| `repo_explorer` | Read | Map code, dependencies and the impact of a change |
+| `implementation_worker` | Read, edit, run commands | Deliver one approved result |
+| `test_engineer` | Read, edit, run commands | Write and run behavior tests on disposable data |
+| `code_reviewer` | Read only | Independent review: correctness, security, regressions |

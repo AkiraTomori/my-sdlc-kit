@@ -1,75 +1,75 @@
-# <Tên dự án> — Chiến lược test
+# <Project name> — Test strategy
 
-<!-- Chép vào nơi giữ convention của dự án rồi thay <...>. File này quyết định viết test nào, ở tầng nào, chạy khi nào.
-     Cơ chế (harness, công cụ) ở convention của từng phần. Không ghi số đo hay kết quả của từng lượt chạy vào đây. -->
+<!-- Copy to where the project keeps its conventions, then replace <...>. This file decides which tests to write, at which layer and when to run them.
+     Mechanics (harness, tooling) belong in each part's conventions. Do not write measurements or results of individual runs here. -->
 
-Mục tiêu là bộ test gọn, tín hiệu cao, không phải nhiều test. Giảm và tái dùng test là mục tiêu kỹ thuật như mọi mục tiêu khác.
+The goal is a compact, high-signal suite, not a high test count. Test minimisation and test reuse are engineering objectives like any other.
 
-## 1. Cái gì đáng có test
+## 1. What deserves a test
 
-Theo thứ tự ưu tiên:
-1. Hành vi trọng yếu người dùng thấy (cổng của slice và các tiêu chí chấp nhận).
-2. Toàn vẹn và lưu trữ dữ liệu: không mất gì, bị từ chối thì không ghi gì.
-3. Phân quyền và sở hữu.
-4. Bảo mật và rò rỉ thông tin.
-5. Bất biến kiến trúc và hợp đồng.
-6. Đường lỗi và khôi phục quan trọng (xung đột, dữ liệu cũ, phục hồi).
-7. Hành vi nhạy với đồng thời (hai kết nối thật ở chỗ thiết kế nêu race).
-8. Hồi quy của lỗi đã thật sự gặp (một phát hiện hoặc issue thành một test).
+In priority order:
+1. Critical user-visible behavior (the slice gate and the acceptance criteria).
+2. Data integrity and persistence: nothing lost, nothing written on refusal.
+3. Authorization and ownership.
+4. Security and information leakage.
+5. Architectural and contract invariants.
+6. Important failure and recovery paths (conflict, stale data, restore).
+7. Concurrency-sensitive behavior (two real connections where the design names a race).
+8. Regressions of defects actually found (a review finding or issue becomes one test).
 
-Những lý do sau **không** đủ để thêm test: yêu cầu có thêm một câu; hàm có thêm một nhánh đã được test hiện có chạy qua; tính năng tái dùng mẫu sẵn có; test sinh ra được mà không cân nhắc giá trị; đầu vào đổi được một cách tầm thường.
+These do **not** justify a new test on their own: a requirement has another sentence; a function has another branch that an existing test already exercises; a feature reuses an existing pattern; a test can be generated without weighing its value; an input can be varied trivially.
 
-Test theo ranh giới hành vi và kiểu lỗi, không theo số yêu cầu, hàm hay nhánh. Không assert helper riêng tư, số lần gọi hay cấu trúc nội bộ, trừ khi cấu trúc đó *chính là* bất biến.
+Tests follow behavioral boundaries and failure modes, not the number of requirements, functions or branches. No assertions on private helpers, call counts or internal structure, unless that structure *is* the invariant.
 
-## 2. Tầng và trùng lặp
+## 2. Layers and duplication
 
-| Tầng | Dùng cho | Tránh |
+| Layer | Use for | Avoid |
 |---|---|---|
-| Unit | Luật nhiều trường hợp, không I/O | Soi từng dòng; test thứ trình kiểm type đã chặn |
-| Tích hợp API | Lưu trữ, sở hữu, phiên bản, idempotency, đồng thời, lỗi, trên CSDL thật | Lặp cơ chế dùng chung cho từng route quá mức nối dây |
-| Component | Trạng thái màn hình (tải, rỗng, lỗi, chỉ đọc, xung đột), dữ liệu gửi đi, focus, a11y | Diễn lại hành trình cổng bằng mock |
-| E2E cổng (CI của PR) | Hành trình chính của slice, đầu-cuối trên bản build thật | Mọi nhánh đã chứng minh ở tầng thấp hơn |
-| Nightly | Kịch bản đắt hoặc lặp, hồi quy rộng, stress | Đẩy test trọng yếu vào đây để PR nhanh hơn |
+| Unit | Rules with many cases and no I/O | Mirroring every line; testing what the type checker already rejects |
+| API integration | Persistence, ownership, versions, idempotency, concurrency, errors, on a real database | Re-asserting shared mechanics per route beyond wiring |
+| Component | Screen states (loading, empty, error, read-only, conflict), what is sent, focus, accessibility | Replaying the gate journey with mocks |
+| Gate E2E (PR CI) | The slice's main journey, end to end on the real build | Every branch already proven at a lower layer |
+| Nightly | Expensive or repeated scenarios, broad regression, stress | Moving a critical test here to make PRs faster |
 
-**Luật:** phủ một hành vi ở tầng thấp nhất quan sát được nó. Thêm tầng cao hơn chỉ vì phần nó thêm vào (nối dây thật, trình duyệt thật, nhiều tiến trình). Một hành vi được chứng minh ở ba tầng cần lý do cho từng tầng.
+**Rule:** cover a behavior at the lowest layer that can observe it. Add a higher layer only for what it adds (real wiring, a real browser, several processes). A behavior proven at three layers needs a reason for each.
 
-## 3. Tái dùng trước
+## 3. Reuse first
 
-Trước khi tạo file test, fixture, helper, factory, setup hay bước E2E:
-1. Tìm hành vi (ID tiêu chí, tên route, mã lỗi) và setup tương tự trong bộ test: `<lệnh grep>`.
-2. Dùng harness và helper sẵn có: `<liệt kê>`.
-3. Ưu tiên theo thứ tự: thêm assertion vào test cùng hành vi; thêm một dòng vào test dạng bảng; thêm một test vào file tự nhiên đang có; tạo file mới chỉ khi không cách nào diễn đạt rõ.
-4. Tham số hoá khi các ca chỉ khác đầu vào/đầu ra mà vẫn dễ đọc.
+Before creating a test file, fixture, helper, factory, setup or E2E step:
+1. Search the suite for the behavior (criterion ID, route name, error code) and for similar setup: `<grep command>`.
+2. Use the existing harnesses and helpers: `<list them>`.
+3. Prefer, in order: an assertion in a test of the same behavior; a row in a table-driven test; a test in the natural existing file; a new file only when nothing else expresses it clearly.
+4. Parameterise when cases differ only in input and expected output and stay readable.
 
-Tránh helper chỉ tiết kiệm vài dòng, fixture chung chung che mất ý định, helper chép giữa các workspace.
+Avoid helpers that save only a few lines, generic fixtures that hide intent, and helpers copied between workspaces.
 
-## 4. Cơ chế dùng chung
+## 4. Shared mechanics
 
-Cơ chế cắt ngang (vd. xác thực, idempotency, kiểm phiên bản, phân trang, khuôn lỗi) được chứng minh một lần ở test dùng chung. Theo từng module chỉ test **nối dây**, ưu tiên một test dạng bảng cho mỗi mối quan tâm trên các route ghi (ref lạ → không ghi gì; phiên bản cũ → không ghi gì). Hành vi riêng của một route vẫn có test đặt tên riêng.
+Cross-cutting mechanics (e.g. authentication, idempotency, version checks, pagination, error envelopes) are proven once in shared tests. Per module, test only the **wiring**, preferably one table-driven test per concern across the write routes (unknown ref → nothing written; stale version → nothing written). Behavior specific to one route still gets its own named test.
 
-## 5. Ngân sách test trong thiết kế (§10)
+## 5. Test budget in the design (§10)
 
-Bảng ở §10 ghi mỗi dòng: hành vi (ID), tầng, **test sẵn có sẽ mở rộng** hoặc "mới", và bước cổng nếu là E2E.
+Each row of the §10 table states: the behavior (ID), the layer, the **existing test to extend** or "new", and the gate step for E2E.
 
-Dưới bảng, nêu mọi mở rộng cần lý do: file hoặc helper test mới; bước E2E ngoài cổng; nhiều hơn một tầng cho cùng một dòng; test dự kiến chạy lâu hoặc lặp (ứng viên nightly).
+Below the table, name every expansion that needs a reason: a new test file or helper; an E2E step outside the gate; more than one layer for the same row; a test expected to be slow or to loop (nightly candidate).
 
-Không có trần số lượng. Test mới phải cho thấy lợi ích tăng thêm theo §1. Review thiết kế kiểm ngân sách như mọi phần khác.
+There is no numeric cap. A new test must show an incremental benefit under §1. Design review checks the budget like any other part of the design.
 
-## 6. Vòng TDD (mỗi bước của thiết kế §11)
+## 6. TDD loop (each step of design §11)
 
-- **A. Hành vi:** nêu hành vi hoặc bất biến quan sát được nhỏ nhất.
-- **B. Tìm:** tìm test, fixture, helper sẵn có (§3).
-- **C. Chọn:** test hiệu quả nhỏ nhất. Test đỏ có thể là một assertion hoặc một ca mới trong test đang có, không nhất thiết là test mới.
-- **D. Cài đặt:** thay đổi nhỏ nhất trong phạm vi đã duyệt.
-- **E. Chạy hẹp:** chạy file hoặc project, không chạy cả bộ.
-- **F. Gộp lại:** test mới có cần không, có trùng không, gộp được vào bảng/test sẵn có không, có tái dùng fixture không, có lặp setup không. Cái gì trượt thì bỏ hoặc gộp.
+- **A. Behavior:** name the smallest observable behavior or invariant.
+- **B. Locate:** search existing tests, fixtures and helpers (§3).
+- **C. Select:** the smallest effective test. The failing test may be a new assertion or case in an existing test; it need not be a new test.
+- **D. Implement:** the smallest change inside the approved scope.
+- **E. Run targeted:** run the file or project, not the suite.
+- **F. Consolidate:** is the new test necessary, is it redundant, can it join an existing table or test, does it reuse fixtures, does it repeat setup? Remove or merge what fails.
 
-## 7. Khi nào chạy gì
+## 7. When to run what
 
-| Lúc | Chạy | Đừng |
+| Moment | Run | Do not |
 |---|---|---|
-| Vòng trong | File hoặc project bị ảnh hưởng; typecheck/lint khi type hoặc import đổi | Chạy cả bộ sau thay đổi nhỏ; chạy hai tiến trình test cùng lúc |
-| Sửa lỗi test | Test hỏng, rồi file chứa nó | Chạy lại bộ không liên quan |
-| Cổng cuối | `<lệnh verify>` một lần; ghi HEAD, kết quả, thời gian | Bỏ qua một check bắt buộc |
-| Sau cổng | Test hẹp cho từng thay đổi sau đó; verify lại chỉ khi đổi mã dùng chung hoặc nhiều module | — |
-| Review, review phần chênh, PR | Không chạy gì mới nếu HEAD đúng SHA đã verify hoặc chỉ tài liệu đổi: dùng lại bằng chứng, dẫn SHA | Chạy lại cả bộ chỉ vì sang giai đoạn mới |
+| Inner loop | The affected file or project; typecheck/lint when types or imports change | Run the whole suite after a small change; run two test processes at once |
+| Fixing a test failure | The failing test, then its file | Re-run unrelated suites |
+| Final gate | `<verify command>` once; record HEAD, result, duration | Skip a mandatory check |
+| After the gate | Focused tests for each later change; verify again only if shared code or several modules changed | — |
+| Review, delta review, PR | Nothing new if HEAD equals the verified SHA or only docs changed: reuse the evidence and cite the SHA | Re-run the full suite just because a new stage started |
