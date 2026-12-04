@@ -8,6 +8,8 @@ argument-hint: "[feature-or-change]"
 
 **Invocation scope:** $ARGUMENTS. If absent, use only the explicitly requested task; ask when a material boundary is unclear.
 
+In the workflow this skill runs as `/sdlc:plan <FEAT> design`, which adds the entry check and closes the step; it can also be called directly.
+
 1. Start with the intended user or system outcome and confirmed scope; discover missing decisions that change behavior. When the feature has an approved specification set (`spec.md`, and `api.md`, `data-impact.md`, `ui.md` where they apply, checked by `/sdlc:spec <FEAT> check`), design **from** it: link those artifacts in the data, contract and frontend sections instead of restating them, and treat any gap or contradiction as an amendment to the owning spec step, not a design decision.
 2. Describe meaningful states (initial, loading, empty, success, validation failure, stale/conflict, denied access or recovery) where relevant.
 3. Identify data concepts, ownership, invariants, concurrent operations and boundaries without assuming a physical schema too early.

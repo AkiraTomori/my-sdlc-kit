@@ -13,6 +13,8 @@ background: false
 
 **Invocation scope:** $ARGUMENTS. If absent, use only the explicitly requested task; ask when a material boundary is unclear.
 
+In the workflow this skill runs as `/sdlc:plan <FEAT> review` (design review) and `/sdlc:ship <ID> review` (code review); it can also be called directly.
+
 The approved spec set is the yardstick. A review answers, with evidence: **does this change do exactly what was approved, prove it with tests, and do nothing it should not?** Reviewer taste is not a finding.
 
 ## 1. Fix the scope and sources

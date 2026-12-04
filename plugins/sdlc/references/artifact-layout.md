@@ -36,7 +36,8 @@ docs/
       data-impact.md              baseline, changes, migration intent, checks      (owner: spec data)
       ui.md                       screens, state matrix, AC→screen coverage        (owner: spec ui)
       ui-prototype/               optional HTML/CSS/JS demonstration               (owner: spec ui)
-      design.md                   slice design, D-list, test budget, work order    (owner: design)
+      design.md                   slice design, D-list, test budget, work order    (owner: plan design/review)
+      tickets.md                  FEAT-NNN-TNN tickets, when the work is split     (owner: plan tickets)
 ```
 
 Rules:
