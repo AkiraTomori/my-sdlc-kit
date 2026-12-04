@@ -52,7 +52,7 @@ Run [simplify](../simplify/SKILL.md) over the slice's diff, tests green before a
 
 ## 7. Self-check against the spec
 
-Before handing over, build the same **requirement matrix** that review uses ([spec-compliance.md](../review/references/spec-compliance.md)): every AC, FR and BR in scope → code location → test that proves it. Every row must be *Implemented* with a test, or explained. Check the API, data and UI conformance tables in the same reference for the layers this slice touched.
+Before handing over, build the same **requirement matrix** that code review uses ([spec-compliance.md](../code-review/references/spec-compliance.md)): every AC, FR and BR in scope → code location → test that proves it. Every row must be *Implemented* with a test, or explained. Check the API, data and UI conformance tables in the same reference for the layers this slice touched.
 
 ## 8. Verify and report
 
@@ -60,4 +60,4 @@ Run the project's final gate once (`/sdlc:verify` rules: record SHA, clean tree,
 
 Ask before: migrations against existing data, new external resources or dependencies that need an ADR, production writes, destructive actions, broad refactors, merges.
 
-**Handoff:** suggest exactly one next command, normally `/sdlc:ship <ID> review` (lane B) or `/sdlc:review <branch>` (lane A). Never auto-run it or infer permission to merge, deploy or change persistent data.
+**Handoff:** suggest exactly one next command, normally `/sdlc:review <ID> assess` (lane B) or `/sdlc:review <branch> assess` (lane A). Never auto-run it or infer permission to merge, deploy or change persistent data.

@@ -6,11 +6,11 @@ The plugin contains no business logic, stack or deadline from any project. What 
 
 ## Why sdlc-kit?
 
-- **One command grammar.** Six workflow phases, each run one step at a time: `/sdlc:<phase> [<ID>] <step>`.
+- **One command grammar.** Seven workflow phases, each run one step at a time: `/sdlc:<phase> [<ID>] <step>`.
 - **Gated, not automatic.** Every step checks its prerequisites, does one job, self-checks, and stops for the owner. It suggests exactly one next command and never runs it.
 - **Traceable.** Stable IDs link the chosen option to goals, requirements, features, drivers, ADRs, acceptance criteria, contracts, data changes, screens, tests and review findings. Two validators check the links.
 - **Spec-driven to the end.** Code is planned test-first from the spec, written reuse-first, and reviewed against the spec with a requirement matrix.
-- **Methods stay reusable.** Workflow steps run named parts of focused capability skills (`tdd`, `review`, `api-contract-design`…), which you can also call on their own.
+- **Methods stay reusable.** Workflow steps run named parts of focused capability skills (`tdd`, `code-review`, `api-contract-design`…), which you can also call on their own.
 - **Safe by default.** A shell guard asks before protected pushes, merges, destructive database commands and deploys.
 
 ## Get started
@@ -84,7 +84,7 @@ flowchart TD
     B --> C[Spec<br/>behavior → API → data → UI → check]
     C --> D[Plan<br/>design → review → tickets]
     D --> E[Build<br/>prepare → run → check]
-    E --> F[Ship: review]
+    E --> F[Review<br/>assess]
     F -- Blockers --> E
     F --> G[Ship: PR<br/>owner merges]
     G -- next ticket --> E
@@ -100,7 +100,8 @@ flowchart TD
 | **Spec** | A feature's behavior and acceptance criteria, then its API, data and UI contracts, then a consistency check. | `/sdlc:spec <FEAT-ID> <behavior\|api\|data\|ui\|check>` |
 | **Plan** | The slice design, its review and owner approval, and tickets when the work must be split. | `/sdlc:plan <FEAT-ID> <design\|review\|tickets>` |
 | **Build** | Reuse inventory and test plan, test-first increments with a simplify pass, self-check against the spec and verification. | `/sdlc:build <FEAT-ID\|TICKET-ID> <prepare\|run\|check>` |
-| **Ship** | Spec-based review, the pull request (never merged by the agent), and feature acceptance once merged. | `/sdlc:ship <FEAT-ID\|TICKET-ID\|branch> <review\|pr\|accept>` |
+| **Review** | Assess the built change against its spec set and design: requirement matrix with code and test evidence, layer conformance, findings, reviewed SHA, verdict. Read-only. | `/sdlc:review <FEAT-ID\|TICKET-ID\|branch> assess` |
+| **Ship** | Open the pull request (never merged by the agent), and accept the feature once all its work is merged. | `/sdlc:ship <FEAT-ID\|TICKET-ID\|branch> <pr\|accept>` |
 
 These are skill invocations in Claude Code, not shell commands. A feature ID looks like `FEAT-001`, a ticket ID `FEAT-001-T01`; use the IDs allocated in your project. Steps recorded as *Not applicable* (architect's Blueprint set, spec's Specification set, plan's slice-size check) are skipped.
 
@@ -113,7 +114,8 @@ These are skill invocations in Claude Code, not shell commands. A feature ID loo
 | Spec | `behavior`: `BR-`, `FR-`, `NFR-`, Gherkin `AC-` with layer tags `@api @data @ui` · `api`: AC → operation → status and error type · `data`: AC → entity, invariants, concurrency, rollout · `ui`: AC → screen and state, state matrix, copy, accessibility · `check` |
 | Plan | `design`: `design.md` Proposed, linked to the spec set, with test budget · `review`: design review rounds, **owner approval** · `tickets`: `FEAT-NNN-TNN` vertical slices |
 | Build | `prepare`: reuse inventory, test plan, **owner confirms** · `run`: Red → Green → Refactor per plan item, layer conformance, `simplify` · `check`: requirement matrix, sensitivity review, final gate at a recorded SHA |
-| Ship | `review`: requirement matrix with code and test evidence, API/data/UI conformance, findings by class, reviewed SHA · `pr`: PR with evidence; **owner merges** · `accept`: every AC → merged code → passing test on main |
+| Review | `assess`: requirement matrix with code and test evidence, API/data/UI conformance, findings by class, reviewed SHA, verdict; again as a delta after each fix |
+| Ship | `pr`: PR with evidence, findings and reviewed SHA; **owner merges** · `accept`: every AC → merged code → passing test on main |
 
 ### Working with a step
 
@@ -129,7 +131,7 @@ The step contract, gate format and amendment rules are in [`workflow-control.md`
 Every task is put in a lane first (`AGENTS.md` §5.1).
 
 - **Lane B**: features and any change to contracts, data, security, concurrency, architecture or behavior. It goes through the workflow above.
-- **Lane A**: a small change inside merged scope (docs, test fixes, small maintenance). Call the capability skills directly: `/sdlc:implement <change>` → `/sdlc:verify` → `/sdlc:ship <branch> pr`. A bug starts with `/sdlc:diagnose <symptom>`.
+- **Lane A**: a small change inside merged scope (docs, test fixes, small maintenance). Call the capability skills directly: `/sdlc:implement <change>` → `/sdlc:verify` → `/sdlc:review <branch> assess` (optional for docs-only changes) → `/sdlc:ship <branch> pr`. A bug starts with `/sdlc:diagnose <symptom>`.
 
 Review findings have three classes: **Blocker**, **Should fix**, **Deferred**. The project's `AGENTS.md` is the rule; skills say how to do one step.
 
@@ -156,7 +158,7 @@ Workflow steps run named parts of these skills. Each can also be called on its o
 | `simplify` | clean up touched code without changing behavior | implement, build run |
 | `verify` | run checks and report real evidence with the SHA | build check, ship accept |
 | `diagnose` | reproduce and fix a hard bug, flaky test or slowness | lane A, build run |
-| `review` | review a change or document against the spec set (read-only) | plan review, ship review |
+| `code-review` | review a change or document against the spec set (read-only) | plan review, review assess |
 | `pr` | open or update a PR without merging | ship pr, lane A |
 | `handoff` | carry state to a new session | any time |
 
@@ -205,10 +207,10 @@ This is an extra layer of defence, **not** a security boundary: indirect scripts
 ```
 .claude-plugin/marketplace.json   the repo root is a marketplace (name: sdlc-kit)
 plugins/sdlc/
-  skills/        workflow: guide product architect spec plan build ship
+  skills/        workflow: guide product architect spec plan build review ship
                  capability: grill sign-off domain-modeling api-contract-design database data-impact
                    frontend-ui-design design to-tickets implement clean-code tdd simplify verify
-                   diagnose review pr handoff
+                   diagnose code-review pr handoff
                  imported: ui-ux-pro-max ui-styling (see Imported skills)
   references/    shared rules: workflow control, IDs and traceability, artifact layout, writing AGENTS.md
   scripts/       check-foundation.mjs, check-spec.mjs

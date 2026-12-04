@@ -1,6 +1,6 @@
 # Spec Compliance
 
-How to check a change against the approved spec set. Used by `review` and by `implement` §7 as a self-check.
+How to check a change against the approved spec set. Used by `code-review` and by `implement` §7 as a self-check.
 
 ## 1. Requirement matrix
 

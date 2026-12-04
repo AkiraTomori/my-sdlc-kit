@@ -19,7 +19,7 @@ Shared rules: [Workflow Control](../../references/workflow-control.md), the proj
 |---|---|---|---|---|
 | `/sdlc:build <ID> prepare` | [implement](../implement/SKILL.md) §1–§4: entry check, read, **reuse inventory** ([clean-code](../clean-code/SKILL.md) §1), **test plan** ([tdd](../tdd/SKILL.md) Phases 0–1) | reuse inventory, test plan, increments in order | design **Approved** (and the ticket approved, if `<ID>` is a ticket) | **owner** confirms the plan |
 | `/sdlc:build <ID> run` | [implement](../implement/SKILL.md) §5–§6: increments with [tdd](../tdd/SKILL.md) Phases 2–4, [clean-code](../clean-code/SKILL.md) §2, layer conformance (UI via [frontend-ui-design](../frontend-ui-design/SKILL.md), [ui-styling](../ui-styling/SKILL.md) when the stack uses Tailwind/shadcn), then [simplify](../simplify/SKILL.md) | code and tests on the slice branch; cycle record | `prepare` confirmed | none: next is check |
-| `/sdlc:build <ID> check` | [implement](../implement/SKILL.md) §7–§8: requirement matrix ([spec-compliance](../review/references/spec-compliance.md)), [tdd](../tdd/SKILL.md) Phase 5, [verify](../verify/SKILL.md) final gate | matrix, TDD summary, verification at a recorded SHA | `run` finished | none: next is `/sdlc:ship <ID> review` |
+| `/sdlc:build <ID> check` | [implement](../implement/SKILL.md) §7–§8: requirement matrix ([spec-compliance](../code-review/references/spec-compliance.md)), [tdd](../tdd/SKILL.md) Phase 5, [verify](../verify/SKILL.md) final gate | matrix, TDD summary, verification at a recorded SHA | `run` finished | none: next is `/sdlc:review <ID> assess` |
 
 `<ID>` is a feature ID (the whole approved design is one slice) or a ticket ID `FEAT-NNN-TNN`.
 

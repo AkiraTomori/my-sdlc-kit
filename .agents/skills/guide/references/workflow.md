@@ -7,18 +7,17 @@
 /sdlc:<skill> <scope>              a capability skill, called on its own
 ```
 
-- `<phase>` is one of `product`, `architect`, `spec`, `plan`, `build`, `ship`. `guide` takes a question.
-- `<ID>` is a feature `FEAT-NNN`, a ticket `FEAT-NNN-TNN`, or (ship, lane A) a branch. `product` and `architect` take no ID.
+- `<phase>` is one of `product`, `architect`, `spec`, `plan`, `build`, `review`, `ship`. `guide` takes a question.
+- `<ID>` is a feature `FEAT-NNN`, a ticket `FEAT-NNN-TNN`, or (review and ship, lane A) a branch. `product` and `architect` take no ID.
 - One invocation runs one step. Every step ends with an exit report whose `Next` line names exactly one command, which is **not** run for you.
 
 ## 2. Phases
 
 ```
-product ──► architect ──► spec ──► plan ──► build ──► ship
-(once per project)        (per feature, in catalog order)    ▲ │
-                                                    review ──┘ │ Blockers return to build run
-                                                               ▼
-                                                    accept ──► next feature's spec
+product ──► architect ──► spec ──► plan ──► build ──► review ──► ship pr ──► (owner merges)
+(once per project)        (per feature, in catalog order)  ▲         │                   │
+                                                           └─────────┘                   ▼
+                                                     Blockers: build run      ship accept ──► next feature's spec
 ```
 
 | Phase | Invocation | Steps, in order | Main result |
@@ -28,7 +27,8 @@ product ──► architect ──► spec ──► plan ──► build ──
 | Spec | `/sdlc:spec <FEAT> <step>` | `behavior` → `api`* → `data`* → `ui`* → `check` | spec set with traceable IDs |
 | Plan | `/sdlc:plan <FEAT> <step>` | `design` → `review` → `tickets`* | approved design (+ tickets) |
 | Build | `/sdlc:build <FEAT\|TICKET> <step>` | `prepare` → `run` → `check` | reuse inventory, test plan, test-first code, verification |
-| Ship | `/sdlc:ship <FEAT\|TICKET\|branch> <step>` | `review` → `pr`; per feature `accept` | reviewed PR (owner merges); accepted feature |
+| Review | `/sdlc:review <FEAT\|TICKET\|branch> assess` | `assess` (again after every fix, as a delta) | requirement matrix, findings, reviewed SHA, verdict |
+| Ship | `/sdlc:ship <FEAT\|TICKET\|branch> <step>` | `pr`; per feature `accept` | PR (owner merges); accepted feature |
 
 \* applies only when recorded as Required (architect: Blueprint set; spec: Specification set; plan: slice-size check).
 
@@ -39,7 +39,7 @@ Every workflow step follows the same contract ([Workflow Control](../../../refer
 ## 4. Lanes
 
 - **Lane B** (features, contracts, data, security, concurrency, architecture, new behavior): the phases above.
-- **Lane A** (small change inside merged scope: docs, test fixes, small maintenance): call capability skills directly, e.g. `/sdlc:implement <change>` → `/sdlc:verify` → `/sdlc:ship <branch> pr` (or `/sdlc:pr`). Bugs start with `/sdlc:diagnose <symptom>`.
+- **Lane A** (small change inside merged scope: docs, test fixes, small maintenance): call capability skills directly, e.g. `/sdlc:implement <change>` → `/sdlc:verify` → `/sdlc:review <branch> assess` (optional for docs-only) → `/sdlc:ship <branch> pr` (or `/sdlc:pr`). Bugs start with `/sdlc:diagnose <symptom>`.
 
 ## 5. Capability skills (callable on their own)
 
@@ -62,7 +62,7 @@ Every workflow step follows the same contract ([Workflow Control](../../../refer
 | `simplify` | behavior-preserving clean-up of touched code | implement, build run |
 | `verify` | run checks and report real evidence | build check, ship accept |
 | `diagnose` | hard bug, flaky test, slowness | build run, lane A |
-| `review` | a read-only review against the spec set | plan review, ship review |
+| `code-review` | a read-only review of a change or document against the spec set | plan review, review assess |
 | `pr` | open or update a PR without merging | ship pr, lane A |
 | `handoff` | the session is ending; carry state to a new one | any time |
 
@@ -74,7 +74,8 @@ Every workflow step follows the same contract ([Workflow Control](../../../refer
 /sdlc:spec FEAT-001 behavior → api → data → ui → check
 /sdlc:plan FEAT-001 design → review
 /sdlc:build FEAT-001 prepare → run → check
-/sdlc:ship FEAT-001 review → pr        (owner merges)
+/sdlc:review FEAT-001 assess
+/sdlc:ship FEAT-001 pr                 (owner merges)
 /sdlc:ship FEAT-001 accept
 /sdlc:spec FEAT-002 behavior …
 ```

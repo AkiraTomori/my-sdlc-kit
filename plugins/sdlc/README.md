@@ -14,7 +14,8 @@ A project-agnostic plugin of scoped skills, four optional agents and a shell gua
 | /sdlc:spec <FEAT-ID> <step> | behavior → api → data → ui → check |
 | /sdlc:plan <FEAT-ID> <step> | design → review → tickets |
 | /sdlc:build <FEAT-ID\|TICKET-ID> <step> | prepare → run → check |
-| /sdlc:ship <FEAT-ID\|TICKET-ID\|branch> <step> | review → pr; accept (feature) |
+| /sdlc:review <FEAT-ID\|TICKET-ID\|branch> assess | Spec-based code review: matrix, findings, reviewed SHA, verdict |
+| /sdlc:ship <FEAT-ID\|TICKET-ID\|branch> <step> | pr; accept (feature) |
 
 **Capability** (callable on their own, and run by workflow steps): `/sdlc:<skill> <scope>`
 
@@ -37,7 +38,7 @@ A project-agnostic plugin of scoped skills, four optional agents and a shell gua
 | /sdlc:simplify <paths> | Behavior-preserving simplification of touched code |
 | /sdlc:verify <scope> | Run checks and report evidence |
 | /sdlc:diagnose <symptom> | Loop-first bug diagnosis |
-| /sdlc:review <change> | Read-only review against the spec set |
+| /sdlc:code-review <change> | Read-only review against the spec set |
 | /sdlc:pr <scope> | Open or update a PR without merging (manual) |
 | /sdlc:handoff <next-focus> | Session handoff document (manual) |
 
@@ -46,7 +47,7 @@ Workflow steps check prerequisites, run named parts of capability skills and sto
 ## Package structure
 
 - `.claude-plugin/plugin.json`: Claude Code metadata.
-- `skills/<name>/SKILL.md`: seven workflow skills (`guide`, `product`, `architect`, `spec`, `plan`, `build`, `ship`), twenty capability skills (two imported, with `UPSTREAM.md`); some carry `references/` and `assets/` they load on demand.
+- `skills/<name>/SKILL.md`: eight workflow skills (`guide`, `product`, `architect`, `spec`, `plan`, `build`, `review`, `ship`), twenty capability skills (two imported, with `UPSTREAM.md`); some carry `references/` and `assets/` they load on demand.
 - `references/`: shared rules for workflow skills (step contract, IDs and traceability, artifact layout, writing `AGENTS.md`).
 - `scripts/check-foundation.mjs` and `scripts/check-spec.mjs`: validators for the product/architecture documents and for a feature's specification set (Node >= 18, no dependencies).
 - `agents/*.md`: four optional agents — `repo_explorer` (read-only), `implementation_worker` (scoped writes), `test_engineer` (approved tests), `code_reviewer` (read-only). Manual choices, never automatic routes.

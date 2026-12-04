@@ -1,6 +1,6 @@
 ---
 name: plan
-description: Plan one specified feature's delivery in gated steps (design, review, tickets), producing an approved design.md and optionally tickets, by running the design, review and to-tickets skills with entry checks; use only when the owner invokes a plan step for a feature ID.
+description: Plan one specified feature's delivery in gated steps (design, review, tickets), producing an approved design.md and optionally tickets, by running the design, code-review and to-tickets skills with entry checks; use only when the owner invokes a plan step for a feature ID.
 argument-hint: "<FEAT-ID> <design|review|tickets>"
 disable-model-invocation: true
 ---
@@ -18,7 +18,7 @@ Shared rules: [Workflow Control](../../references/workflow-control.md), [IDs and
 | Invocation | Runs | Produces | Requires | Gate |
 |---|---|---|---|---|
 | `/sdlc:plan <FEAT> design` | [design](../design/SKILL.md) (all), with [database](../database/SKILL.md) / [frontend-ui-design](../frontend-ui-design/SKILL.md) only for choices the spec set leaves open | `docs/features/FEAT-NNN-<slug>/design.md` in **Proposed** | `/sdlc:spec <FEAT> check` passed | none: next is review |
-| `/sdlc:plan <FEAT> review` | [review](../review/SKILL.md) *Design review*, then fold findings into the design | design with review round in its header; **owner approval** recorded | `design.md` Proposed | **owner** approves the design |
+| `/sdlc:plan <FEAT> review` | [code-review](../code-review/SKILL.md) *Design review*, then fold findings into the design | design with review round in its header; **owner approval** recorded | `design.md` Proposed | **owner** approves the design |
 | `/sdlc:plan <FEAT> tickets` | [to-tickets](../to-tickets/SKILL.md) | `tickets.md` in the feature folder (or the owner's tracker) with `FEAT-NNN-TNN` IDs | design **Approved**; slice-size check says split | **owner** approves the breakdown |
 
 Order: **design → review → (tickets)**. `tickets` is skipped when one slice delivers the feature; then `Next` is `/sdlc:build <FEAT> prepare`.
@@ -36,7 +36,7 @@ Order: **design → review → (tickets)**. `tickets` is skipped when one slice 
 ### review
 
 1. **Entry check:** `design.md` is Proposed.
-2. **Work:** run [review](../review/SKILL.md) as a *design review* (read-only). Classify findings (Blocker / Should fix / Deferred), fold accepted ones into the design, increase the round count in the header. Repeat while Blockers remain; a third round is a signal to discuss splitting or missing requirements with the owner.
+2. **Work:** run [code-review](../code-review/SKILL.md) as a *design review* (read-only). Classify findings (Blocker / Should fix / Deferred), fold accepted ones into the design, increase the round count in the header. Repeat while Blockers remain; a third round is a signal to discuss splitting or missing requirements with the owner.
 3. **Gate:** present the final design, the findings and how each was handled, and the decisions the owner must choose. Only the owner's explicit statement approves; record `APPROVED <date>` and the chosen D-items in the header. The design is then frozen.
 
 ### tickets
