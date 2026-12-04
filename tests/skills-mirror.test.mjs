@@ -31,6 +31,20 @@ test('.agents/skills mirrors plugins/sdlc/skills (plus README.md only)', () => {
   }
 });
 
+test('.agents/references mirrors plugins/sdlc/references', () => {
+  const canonicalRefs = join(root, 'plugins/sdlc/references');
+  const mirrorRefs = join(root, '.agents/references');
+  const want = files(canonicalRefs);
+  assert.deepEqual(files(mirrorRefs), want, 'file lists differ; copy plugins/sdlc/references into .agents/references');
+  for (const f of want) {
+    assert.equal(
+      readFileSync(join(mirrorRefs, f), 'utf8'),
+      readFileSync(join(canonicalRefs, f), 'utf8'),
+      `references/${f} differs from the canonical copy`,
+    );
+  }
+});
+
 test('every skill appears in the mirror README index', () => {
   const readme = readFileSync(join(mirror, 'README.md'), 'utf8');
   for (const name of readdirSync(canonical).filter((n) => statSync(join(canonical, n)).isDirectory())) {

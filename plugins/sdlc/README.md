@@ -7,13 +7,16 @@ A project-agnostic plugin of scoped skills, four optional agents and a shell gua
 | Command | Purpose |
 | --- | --- |
 | /sdlc:grill <idea> | Optional interview until every decision is settled (manual) |
-| /sdlc:spec <scope> | Confirm observable outcome and acceptance examples |
+| /sdlc:spec <FEAT-ID> <behavior\|api\|data\|ui\|check> | Specify one feature in gated steps with traceable IDs (manual) |
 | /sdlc:design <scope> | Design interfaces, semantics and failure behavior |
 | /sdlc:implement <approved-slice> | Deliver one authorized change |
 | /sdlc:verify <scope> | Run appropriate checks and report evidence |
 | /sdlc:review <change> | Review a diff or planning change |
 | /sdlc:pr <scope> | Prepare a bounded reviewable PR |
 | /sdlc:database <scope> | Optional data design and integrity |
+| /sdlc:api-contract-design <interface> | Contract shape, errors, compatibility |
+| /sdlc:data-impact <change> | Change against a pinned schema baseline |
+| /sdlc:domain-modeling <question> | Terms, lifecycles, invariants, ownership |
 | /sdlc:frontend-ui-design <scope> | Optional user interface design |
 | /sdlc:to-tickets <scope> | Optional ticket decomposition |
 | /sdlc:tdd <scope> | Optional Red–Green–Refactor loop |
@@ -26,7 +29,9 @@ Use any relevant skill directly. No mandatory orchestrator or automatic progress
 ## Package structure
 
 - `.claude-plugin/plugin.json`: Claude Code metadata.
-- `skills/<name>/SKILL.md`: fourteen portable skills (`implement`, `pr`, `sign-off`, `to-tickets`, `grill`, `handoff` are manual-only).
+- `skills/<name>/SKILL.md`: seventeen portable skills (`spec`, `implement`, `pr`, `sign-off`, `to-tickets`, `grill`, `handoff` are manual-only); some carry `references/` and `assets/` they load on demand.
+- `references/`: shared rules for multi-step workflow skills (step contract, IDs and traceability, artifact layout, writing `AGENTS.md`).
+- `scripts/check-spec.mjs`: validator for a feature's specification set (Node >= 18, no dependencies).
 - `agents/*.md`: four optional agents — `repo_explorer` (read-only), `implementation_worker` (scoped writes), `test_engineer` (approved tests), `code_reviewer` (read-only). Manual choices, never automatic routes.
 - `hooks/hooks.json` + `hooks/guard-actions.mjs`: a `PreToolUse` guard for Bash, active whenever the plugin is enabled. Needs Node.js. It is a best-effort backstop, not a security boundary.
 

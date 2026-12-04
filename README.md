@@ -9,15 +9,20 @@ The plugin contains no business logic, stack or deadline from any project. What 
 ```
 .claude-plugin/marketplace.json   the repo root is a marketplace (name: sdlc-kit)
 plugins/sdlc/
-  skills/        14 skills: spec design implement verify review pr
+  skills/        17 skills: spec design implement verify review pr
                  + database frontend-ui-design to-tickets tdd sign-off
                  + grill diagnose handoff
+                 + api-contract-design data-impact domain-modeling
+  references/    shared workflow rules: step contract and gates, IDs and traceability,
+                 artifact layout, how to write AGENTS.md
+  scripts/       check-spec.mjs: validates a feature's specification set
   agents/        4 agents: repo_explorer implementation_worker test_engineer code_reviewer
   hooks/         guard-actions.mjs + hooks.json (PreToolUse for Bash)
-templates/       AGENTS.md, CLAUDE.md, settings.json, pull_request_template.md,
-                 test-strategy.md to copy into a project
-.agents/skills/  verbatim mirror of the 14 skills + an index README, to browse the workflow
-tests/           tests for the guard and for keeping the mirror in sync (not packaged in the plugin)
+templates/       AGENTS.md, AGENTS.scoped.md, CLAUDE.md, settings.json,
+                 pull_request_template.md, test-strategy.md to copy into a project
+.agents/         verbatim mirror of the skills (+ index README) and references, to browse the workflow
+tests/           tests for the guard, the spec validator (with a worked example feature
+                 in tests/fixtures/) and the mirror (not packaged in the plugin)
 ```
 
 To see which skills the workflow has, open [`.agents/skills/README.md`](.agents/skills/README.md). Claude Code does not read that folder; it is for reference only.
@@ -27,7 +32,7 @@ The workflow in one sentence: **pick exactly one skill for the work at hand, rep
 | When | Command |
 |---|---|
 | The idea is still vague and you want to be questioned before a spec | `/sdlc:grill <idea>` |
-| Clarify behavior, scope, acceptance criteria | `/sdlc:spec <scope>` |
+| Specify a feature: behavior, then API, data, UI, then a consistency check | `/sdlc:spec <FEAT-ID> <behavior\|api\|data\|ui\|check>` |
 | Design flows, module interfaces, failure behavior | `/sdlc:design <slice>` |
 | Data, constraints, migrations | `/sdlc:database <scope>` |
 | Cut a spec into small demoable tasks | `/sdlc:to-tickets <spec>` |
@@ -40,13 +45,34 @@ The workflow in one sentence: **pick exactly one skill for the work at hand, rep
 | Hard bug, flaky test, slowness | `/sdlc:diagnose <symptom>` |
 | Session ending or context full, move to a new session | `/sdlc:handoff <next session's focus>` |
 
-`implement`, `pr`, `sign-off`, `to-tickets`, `grill` and `handoff` run only when you call them. `diagnose` may trigger itself when you report a bug, but it changes code only when you allow it.
+`spec`, `implement`, `pr`, `sign-off`, `to-tickets`, `grill` and `handoff` run only when you call them. `diagnose` may trigger itself when you report a bug, but it changes code only when you allow it.
+
+## Specification phase
+
+`/sdlc:spec` runs one step per call, in a fixed order, each with its own owner gate:
+
+| Step | Writes | Must cover | Uses |
+|---|---|---|---|
+| `behavior` | `spec.md` | rules (BR), requirements (FR, NFR), acceptance criteria (AC) as Gherkin with `@FR-/@BR-` and layer tags `@api @data @ui`; the Specification Set says which later steps apply | `grill`, `domain-modeling`, `sign-off` |
+| `api` | `api.md` + the contract | every `@api` AC → operation, success, each refusal → status and error type; compatibility of changes | `api-contract-design` |
+| `data` | `data-impact.md` | every `@data` AC → entity and operation; where each invariant is enforced; concurrency; existing rows and rollout | `data-impact`, `database` |
+| `ui` | `ui.md` (+ optional prototype) | every `@ui` AC → screen and state; full state matrix; copy keys; accessibility | `frontend-ui-design` |
+| `check` | nothing | `check-spec.mjs --complete` plus cross-artifact consistency | — |
+
+Each step follows the same contract (entry check → read set → applicability → work → self-check → gate) from [`plugins/sdlc/references/workflow-control.md`](plugins/sdlc/references/workflow-control.md). IDs and coverage rules are in [`ids-and-traceability.md`](plugins/sdlc/references/ids-and-traceability.md). A worked example is in [`tests/fixtures/features/FEAT-001-password-reset/`](tests/fixtures/features/FEAT-001-password-reset/).
+
+Run the validator in a project (adjust the submodule path):
+
+```bash
+node tools/sdlc-kit/plugins/sdlc/scripts/check-spec.mjs docs/features            # while drafting
+node tools/sdlc-kit/plugins/sdlc/scripts/check-spec.mjs --complete docs/features/FEAT-003-x   # spec check step
+```
 
 ## Process: lanes and gates
 
 Every task is put in a lane first. **Lane A** is a small change (docs, test fixes, small maintenance inside merged scope): do it, check proportionately, open a PR. **Lane B** is every feature, and every change touching contracts, data, security, concurrency, architecture or new behavior:
 
-requirements → design (Proposed) → design review → **owner approval** → spike if needed → implementation + TDD → verify → review (record the SHA) → PR → green CI and **owner merge**.
+requirements (spec: behavior → api → data → ui → check) → design (Proposed) → design review → **owner approval** → spike if needed → implementation + TDD → verify → review (record the SHA) → PR → green CI and **owner merge**.
 
 Review findings have three classes: **Blocker**, **Should fix**, **Deferred**. The full version (exit criteria of each stage, documentation rules, design layout) is in [`templates/AGENTS.md`](templates/AGENTS.md); the project's own `AGENTS.md` is the rule, skills only say how to do one step.
 
@@ -58,7 +84,7 @@ The diagram below is the lane B flow.
 flowchart LR
     idea([Idea / request]) --> grill["grill<br/>ask until nothing is left"]
     idea -. already clear .-> spec
-    grill -->|owner confirms| spec["spec<br/>scope + criteria"]
+    grill -->|owner confirms| spec["spec<br/>behavior → api → data → ui → check"]
     spec --> design["design (Proposed)<br/>+ database / frontend-ui-design"]
     design --> dreview["design review"]
     dreview --> approve{{"owner approval"}}
@@ -85,7 +111,7 @@ Reading the diagram:
 - **`diagnose` is a branch** from `verify` or from a bug report. A command that reproduces the bug (red on the exact symptom, fast, stable) is required before guessing a cause. The fix goes through `implement` + `tdd`, and the regression test is the minimised reproduction.
 - **`handoff` can be used at any point** when the session is running out of context: it records state, decisions, paths and exactly one `/sdlc:*` command for the new session to run first.
 
-An example round: `/sdlc:grill email sign-in` → confirm the summary → `/sdlc:spec email sign-in` → `/sdlc:design send-magic-link slice` → `/sdlc:review <design.md>` → owner approves → `/sdlc:implement send-magic-link slice` → `/sdlc:verify` reports a flaky link-expiry test → `/sdlc:diagnose link expires early` → fix allowed → `/sdlc:verify` → `/sdlc:review` → `/sdlc:pr`.
+An example round: `/sdlc:grill email sign-in` → confirm the summary → `/sdlc:spec new: email sign-in behavior` (allocates FEAT-004) → `/sdlc:spec FEAT-004 api` → `/sdlc:spec FEAT-004 data` → `/sdlc:spec FEAT-004 ui` → `/sdlc:spec FEAT-004 check` → `/sdlc:design send-magic-link slice` → `/sdlc:review <design.md>` → owner approves → `/sdlc:implement send-magic-link slice` → `/sdlc:verify` reports a flaky link-expiry test → `/sdlc:diagnose link expires early` → fix allowed → `/sdlc:verify` → `/sdlc:review` → `/sdlc:pr`.
 
 ## Attaching to a project
 
@@ -98,6 +124,8 @@ git submodule add <sdlc-kit-repo-url> tools/sdlc-kit
 # 2. Copy the templates, then adapt them. If a file already exists, merge by hand.
 cp tools/sdlc-kit/templates/AGENTS.md   AGENTS.md
 cp tools/sdlc-kit/templates/CLAUDE.md   CLAUDE.md
+# for each module that needs its own rules (see plugins/sdlc/references/instructions-authoring.md):
+#   cp tools/sdlc-kit/templates/AGENTS.scoped.md apps/api/AGENTS.md && cp tools/sdlc-kit/templates/CLAUDE.md apps/api/CLAUDE.md
 mkdir -p .claude && cp tools/sdlc-kit/templates/settings.json .claude/settings.json
 mkdir -p .github && cp tools/sdlc-kit/templates/pull_request_template.md .github/pull_request_template.md
 mkdir -p docs && cp tools/sdlc-kit/templates/test-strategy.md docs/test-strategy.md   # put it with your conventions and fix the link in AGENTS.md
@@ -170,7 +198,8 @@ claude plugin validate ./plugins/sdlc
 
 Rules:
 - Everything in this repository is written in English. A project chooses its own language in its `AGENTS.md`.
-- The canonical copy of the skills is `plugins/sdlc/skills/`. Edit there, then copy to `.agents/skills/` (`cp -R plugins/sdlc/skills/. .agents/skills/`, keeping the mirror's `README.md`); `npm test` fails if the two differ.
+- The canonical copy of the skills is `plugins/sdlc/skills/` and of the shared references `plugins/sdlc/references/`. Edit there, then copy (`cp -R plugins/sdlc/skills/. .agents/skills/ && cp -R plugins/sdlc/references/. .agents/references/`, keeping the mirror's `README.md`); `npm test` fails if they differ.
+- When the spec artifact format changes, update the templates in `skills/spec/assets/`, the validator, its tests and the example fixture together.
 - Skills and agents must stay **generic**: no project names, business IDs, paths, deadlines or specific stacks in `plugins/sdlc/`. Those belong in the project's `AGENTS.md`.
 - When plugin behavior changes, bump `version` in `plugins/sdlc/.claude-plugin/plugin.json` and tag it.
 - When a rule in `guard-actions.mjs` changes, add cases to `tests/guard-actions.test.mjs` in both directions (allow and ask/deny).

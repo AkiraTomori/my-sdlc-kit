@@ -9,8 +9,8 @@ argument-hint: "[screen-or-flow]"
 **Invocation scope:** $ARGUMENTS. If absent, use only the explicitly requested task; ask when a material boundary is unclear.
 
 1. Identify the end user's task, current screen context and vocabulary from this product.
-2. Describe navigation, forms, feedback, focus behavior and meaningful empty/loading/success/error/disabled/conflict states.
-3. Check keyboard access, readable contrast, long labels, required locales and responsive layouts based on the project's actual audiences.
+2. Describe navigation, forms, feedback, focus behavior and every reachable state of each screen using the [state matrix](references/state-matrix.md). A state that cannot occur is marked `n/a` with the reason.
+3. Check keyboard access, readable contrast, long labels, required locales and responsive layouts based on the project's actual audiences, using the [accessibility checklist](references/accessibility.md). Report automated and manual checks separately.
 4. Reuse established design tokens and components where available. Treat global theme, library or layout changes as explicit decisions when they affect scope.
 5. Define the smallest cohesive component/interaction contract, including acceptance examples and unresolved choices.
 
