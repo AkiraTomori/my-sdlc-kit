@@ -19,6 +19,8 @@
 - [frontend-ui-design](../../frontend-ui-design/SKILL.md), [state-matrix.md](../../frontend-ui-design/references/state-matrix.md) and [accessibility.md](../../frontend-ui-design/references/accessibility.md).
 
 **Read when**
+- A flow, state or component question is not answered by the global UI document → a focused [ui-ux-pro-max](../../ui-ux-pro-max/SKILL.md) search (`--domain ux` or the component's domain, 2–5 terms). Apply only what fits the approved global rules; cite the guideline in `ui.md`.
+- The prototype uses the project's Tailwind/shadcn setup → [ui-styling](../../ui-styling/SKILL.md) references, to match tokens and components.
 - A flow enters or leaves a screen owned by another feature → that feature's `ui.md`. Link it; do not redefine it.
 - The project has no global UI document → stop and record an `OD`: global foundations are not decided inside one feature.
 - A prototype is required (§4 step 7) → the project's frontend tooling, only to match tokens.

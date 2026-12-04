@@ -1,7 +1,7 @@
 ---
 name: review
-description: Review an actual product or code change against the agreed intent, relevant constraints and available evidence.
-argument-hint: "[change-or-PR]"
+description: Review a code change, design or spec artifact against the approved spec set (spec.md acceptance criteria and rules, api.md and the contract, data-impact.md, ui.md) and design, building a requirement matrix with evidence, then checking correctness, security, data, tests and conventions; read-only.
+argument-hint: "[branch, PR, range or document]"
 allowed-tools: Read, Glob, Grep
 disallowed-tools: Edit, Write, NotebookEdit
 context: fork
@@ -13,22 +13,41 @@ background: false
 
 **Invocation scope:** $ARGUMENTS. If absent, use only the explicitly requested task; ask when a material boundary is unclear.
 
-1. Read the active repository's AGENTS.md and local instructions explicitly (Explore forks do not preload them). Fix the reviewed scope and compare the actual change with the agreed user result.
-2. Inspect the actual diff or changed paths against the requested base. Ask the parent for a diff if read-only tools cannot access it. Look for incorrect behavior, missing states, unintended data effects, security/privacy risks and unnecessary complexity.
-3. Check only the evidence that actually exists; state missing verification honestly.
-4. Classify each concrete finding with the project's classes, or these by default, and show the smallest correction:
-   - **Blocker:** wrong behavior, data loss or integrity risk, security or ownership hole, violated invariant, or an approved decision not implemented. Must be fixed before merge.
-   - **Should fix:** a real defect or missing test with limited impact. Fixed unless the owner accepts deferring it.
-   - **Deferred:** accepted open work, with a reason.
-5. Do not report what CI checks deterministically (format, lint, types, generated-file drift).
-6. Return a concise decision-ready review with unresolved risks. State the commit SHA reviewed (ask the parent for it), or that it is unknown.
+The approved spec set is the yardstick. A review answers, with evidence: **does this change do exactly what was approved, prove it with tests, and do nothing it should not?** Reviewer taste is not a finding.
 
-**Design review** (the scope is a design document): check that acceptance criteria are testable, the test budget, conflicts with higher-authority sources (stop and report, naming both), data integrity, ownership, concurrency, failure behavior, contracts, architecture fit and scope creep. State the review round; if this is a third or later round, suggest discussing a split or missing requirements with the owner.
+## 1. Fix the scope and sources
 
-**Code review**: compare against the approved design and acceptance IDs, including missing and redundant tests and deviations from scope.
+1. Read the project's `AGENTS.md` and the scoped `AGENTS.md` of touched folders (Explore forks do not preload them).
+2. Identify the change: base and head (ask the parent for the diff and the head SHA if read-only tools cannot get them), and the lane.
+3. Collect the **sources of truth** for the change, in authority order from `AGENTS.md` §2: `spec.md`, `api.md` and the contract, `data-impact.md`, `ui.md`, the approved `design.md` (§2 is the scope boundary, §10 the test budget), ADRs, `docs/conventions/*.md`, `test-strategy.md`. Lane A: the PR's stated intent and the existing behavior.
+4. A source that is Draft, missing or contradicts another: stop that part of the review and report it (naming both sources). Never invent the missing requirement.
 
-**Delta review** (the scope is a range such as `<reviewed-sha>..HEAD`): review only those commits and their effect on what was already reviewed.
+## 2. Spec compliance (always first)
 
-For a planning-only change, review clarity, duplication and feature classification; do not demand runtime metrics or application tests.
+Follow [spec-compliance.md](references/spec-compliance.md):
+
+1. **Requirement matrix.** Every AC, FR and BR in `design.md` §2 scope → status (*Implemented*, *Partial*, *Missing*, *Incorrect*, *Not verifiable*) → code evidence (`path:line`) → test evidence (the test that proves it, at the planned level).
+2. **Layer conformance** for each layer the change touches: API (operations, status codes, error types, auth, schemas vs contract and `api.md`), data (structures, constraints, concurrency mechanisms, migration intent vs `data-impact.md`), UI (screens, every state, copy keys, tokens, accessibility vs `ui.md` and `docs/ui/`).
+3. **Scope.** Behavior beyond `design.md` §2 or the ACs is listed; it is a finding when it contradicts a non-goal or adds unapproved surface (endpoint, field, screen, dependency).
+
+## 3. Engineering axes
+
+Then apply [axes.md](references/axes.md) to the diff: correctness, security and privacy, data integrity and concurrency, tests (missing, redundant, weak), maintainability and reuse (duplicated helpers, ignored existing code, unreadable code), conventions (`CV-` rules), performance where a `QR-` or `QS-` applies, compatibility and operability. Do not report what CI checks deterministically (format, lint, types, generated-file drift).
+
+## 4. Findings and result
+
+Write findings with [findings.md](references/findings.md): class (**Blocker**, **Should fix**, **Deferred**, or the project's classes), the source it violates, `path:line` evidence, impact, and the smallest correction. Separate confirmed findings from questions. Then return:
+
+- the requirement matrix and conformance tables;
+- the findings, Blockers first;
+- what could not be verified and why;
+- **the reviewed SHA** (or "unknown");
+- a verdict: *ready for PR* (no Blocker), or *changes required*.
+
+## Other review kinds
+
+- **Design review** (scope is `design.md`): every AC in scope is mapped and testable; the test budget follows `test-strategy.md`; the design links and does not restate the spec set; data integrity, ownership, concurrency, failures and contracts are handled; no conflict with an ADR; slice size. State the review round; a third round suggests discussing a split with the owner.
+- **Spec artifact review** (scope is `spec.md`, `api.md`, `data-impact.md` or `ui.md`): run that step's self-check from the spec skill and report each item; run `check-spec.mjs` output if the parent provides it.
+- **Delta review** (scope `<reviewed-sha>..HEAD`): only those commits, and whether they change any row of the previous matrix.
 
 **Handoff:** When a useful next step exists, suggest at most one matching skill with its concrete scope; in a host supporting namespaced plugin slash commands, show the exact command. Never auto-run the next skill or infer permission to merge, deploy or change persistent data.

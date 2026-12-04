@@ -1,6 +1,6 @@
 # Workflow Control
 
-Shared rules for every multi-step workflow skill in this plugin (currently `spec`). A skill's own `SKILL.md` and step files say **what** a step produces; this file says **how any step runs**. When a step file and this file disagree, stop and report it: do not pick one silently.
+Shared rules for every multi-step workflow skill in this plugin: `product`, `architect` and `spec`. A skill's own `SKILL.md` and step files say **what** a step produces; this file says **how any step runs**. When a step file and this file disagree, stop and report it: do not pick one silently.
 
 The project's `AGENTS.md` remains the authority for lanes, approval owners and permissions. This file never grants authority that `AGENTS.md` does not.
 
@@ -9,10 +9,11 @@ The project's `AGENTS.md` remains the authority for lanes, approval owners and p
 A workflow step is invoked as:
 
 ```
-/sdlc:<skill> <ITEM-ID> <step>
+/sdlc:<skill> [<ITEM-ID>] <step>
 ```
 
-- `<ITEM-ID>` is a stable work-item ID ([IDs and Traceability](ids-and-traceability.md)). `spec` takes a feature ID such as `FEAT-003`.
+- `<ITEM-ID>` is a stable work-item ID ([IDs and Traceability](ids-and-traceability.md)). `spec` takes a feature ID such as `FEAT-003`. `product` and `architect` work on the whole project and take no item ID.
+- The phases run in this order: `product` (proposal → prd → catalog) → `architect` (domain → system → stack → data → ui → conventions → tests) → `spec` per feature (behavior → api → data → ui → check). A later phase never starts before the earlier one is approved, except that an approved later artifact may be amended after an earlier amendment (§7).
 - `<step>` is one of the steps listed in the skill's **Steps** table.
 - One invocation runs **one** step. Never run a second step, even when it looks obvious.
 - If the input does not match the accepted form, print the accepted form and the list of steps, change nothing, and stop.
@@ -61,12 +62,12 @@ Then wait. Requested changes are applied, affected checks are rerun, and a new g
 End every step, approved or not, with:
 
 ```
-Step: /sdlc:<skill> <ITEM-ID> <step>
+Step: /sdlc:<skill> [<ITEM-ID>] <step>
 Result: approved | awaiting approval | blocked | not applicable
 Artifacts: <paths and their status>
 Checks: <passed / failed / skipped / not run>
 Open decisions: <OD IDs or "none">
-Next: /sdlc:<skill> <ITEM-ID> <next step>   (exactly one; do not run it)
+Next: /sdlc:<skill> [<ITEM-ID>] <next step>   (exactly one; do not run it)
 ```
 
 When the result is *blocked*, `Next` is the command that resolves the blocker, or "owner decision: <OD-ID>".

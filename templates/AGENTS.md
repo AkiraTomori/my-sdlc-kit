@@ -17,12 +17,13 @@ Every piece of information has exactly one owner. Others link to it, never resta
 | Owner | Responsibility |
 |---|---|
 | `AGENTS.md` | Working rules, approval and scope boundaries, workflow, context loading |
-| `<docs/product>` | Product goals, normative requirements, product-wide invariants |
-| `<docs/architecture>` | Engineering principles, ADRs, foundation design, deployment conditions |
-| `<docs/conventions>` | Cross-system contracts, conventions, [test strategy](<docs/test-strategy.md>) |
+| `docs/product/` | `proposal.md` (chosen direction, OPT-) and `PRD.md` (G-, UJ-, REQ-, QR-, CON-, SC-), written by `/sdlc:product` (§5.8) |
+| `docs/features/catalog.md` | Feature list, coverage of REQ/UJ, dependencies and delivery order |
+| `docs/architecture/` | `README.md` (Blueprint set), domain model (INV-), system design (DRV-, QS-, FF-), tech stack (STK-), database design, `decisions/ADR-NNN-*.md`, written by `/sdlc:architect` (§5.8) |
+| `docs/conventions/` | Engineering rules (CV-) and the [test strategy](docs/conventions/test-strategy.md) (CHK-) |
 | `<docs/features>/FEAT-NNN-<slug>/` | The feature's specification set, written by `/sdlc:spec` (§5.7): `spec.md` (behavior, BR/FR/NFR/AC IDs, specification set), `api.md` (AC → operation coverage, errors, compatibility), `data-impact.md` (baseline, changes, invariants, rollout), `ui.md` (screens, state matrix, AC → screen coverage); and `design.md` (slice design; its header holds the owner approval; §2 is the scope boundary) |
 | `<docs/contracts>/` | The editable API contract (`<openapi.yaml>`) and its `README.md` (layout, validate/lint commands). Generated files are not edited by hand |
-| `<docs/ui>/README.md` | Global UI rules, tokens and shared components. Features link to it and never redefine it |
+| `docs/ui/` | Global UI rules (`README.md`), `tokens.css` and the browser-checked `prototype/`. Features link to it and never redefine it |
 | Code and tests | Implemented and verified behavior. Existing code never implies approval |
 | PRs, commits, issues | Progress, history, deviations, verification and CI evidence, review findings, owner waivers; open defects and deferred findings are **issues** |
 
@@ -51,6 +52,8 @@ Skills of the `sdlc` plugin (submodule `<path>`) say *how* to do a step; this se
 
 ### 5.1 Stage 0: classify
 
+A project without an approved PRD, catalog and blueprint starts with the foundation phase (§5.8) before any lane B work.
+
 Pick a lane first. If unsure, lane B.
 
 - **Lane A, small change:** docs-only fixes (typos, links, stale text, clarifications that change no rule); test-only corrections that change no application behavior; small process-doc adjustments; small maintenance inside an approved and merged scope that the owner asked for. No design document: the PR body is the record and names the lane and why. Verification is proportionate: docs only, link check; test or code maintenance, focused tests then `<verify command>` once before the PR. A change under `<code folders>` needs one `/sdlc:review`.
@@ -70,9 +73,9 @@ Pick a lane first. If unsure, lane B.
 | 3 | Design review | Findings classified (§5.3) and folded into the design; round count in its header. Check testability of criteria, test budget, conflicts with spec/ADR (stop and report), data integrity, ownership, concurrency, failures, contracts, architecture, scope creep. Aim for **two rounds**; a third is a signal to discuss splitting or missing requirements with the owner | — | `/sdlc:review <doc>` |
 | 4 | Approval | Only an explicit owner statement. Record date, D-list and chosen options in the design header; this is the only place design approval is recorded. The design is frozen | **owner** | `/sdlc:sign-off` if a choice needs framing |
 | 5 | Spike (optional) | Only for a question that could change the design: question, method, evidence, result, consequence in design §9; the owner accepts consequences before code depends on them. Scripts only in `<scripts/spikes>`, never product behavior | **owner** if a decision changes | `/sdlc:verify`, `/sdlc:diagnose` |
-| 6 | Implementation + TDD | Design §11 done in order, inside §2; focused tests green | — | `/sdlc:implement` + `/sdlc:tdd` |
+| 6 | Implementation + TDD | Reuse inventory and test plan presented before the first production edit; design §11 done in order, inside §2, test-first; `simplify` pass; self-check requirement matrix all Implemented with tests; focused tests green | — | `/sdlc:implement` (uses `clean-code`, `tdd`, `simplify`; UI: `frontend-ui-design`, `ui-styling`) |
 | 7 | Verification | `<verify command>` green once at a recorded HEAD (SHA, clean/dirty tree, result, duration, test counts) | — | `/sdlc:verify` |
-| 8 | Review | Independent read-only `/sdlc:review` against the approved design and criterion IDs: correctness, data integrity, ownership, authorization, security, contracts, concurrency, recovery, architecture, test gaps and redundant tests, scope deviations. Findings classified; Blockers fixed; **reviewed SHA recorded**. Later commits get a **delta review** (`/sdlc:review <reviewed-sha>..HEAD`) or an owner waiver in the PR (unreviewed commit range + residual risk + issue) | owner (waiver only) | `/sdlc:review` |
+| 8 | Review | Independent read-only `/sdlc:review` against the approved **spec set** (spec.md, api.md + contract, data-impact.md, ui.md) and design: requirement matrix with code and test evidence for every AC/FR/BR in scope, layer conformance, then correctness, data integrity, ownership, authorization, security, contracts, concurrency, recovery, architecture, test gaps and redundant tests, scope deviations. Findings classified; Blockers fixed; **reviewed SHA recorded**. Later commits get a **delta review** (`/sdlc:review <reviewed-sha>..HEAD`) or an owner waiver in the PR (unreviewed commit range + residual risk + issue) | owner (waiver only) | `/sdlc:review` |
 | 9 | PR | Documents named in design §12 updated when their owned content really changed, never to record progress; deferred and unverified items listed in the PR, issues opened when the owner authorizes; PR body per the [template](.github/pull_request_template.md). Every claim has evidence; what did not run is written as not run | owner asks for the PR | `/sdlc:pr` |
 | 10 | Merge and closure | CI green on the PR's last commit, **or** an owner waiver in the PR naming the failing check and test, run ID, reason, tracking issue and accepted risk. The owner merges. No document is updated to record the merge; close or update related issues | **owner merges** | — |
 
@@ -134,9 +137,26 @@ The `spec` skill and its shared references own the procedure (`<path>/plugins/sd
 - **Validator:** `node <path>/plugins/sdlc/scripts/check-spec.mjs <docs/features>` before every spec gate; `--complete` at 1e. <Optional: also run in CI.>
 - **UI prototype:** <required for new screens | only when the owner asks>.
 
+### 5.8 Foundation phase (once per project; amended as needed)
+
+| # | Stage | Exit criteria | Human gate | Skill |
+|---|---|---|---|---|
+| F1 | Proposal | Problem with evidence; at least two options screened against hard constraints and compared; one chosen | **owner** chooses and approves | `/sdlc:product proposal` |
+| F2 | PRD | Every goal has a metric with an owner-set target; every journey has requirements; every requirement has support; no open decision | **owner** | `/sdlc:product prd` |
+| F3 | Catalog | Every REQ/UJ covered by an outcome-shaped feature; dependencies justified, acyclic; order set | **owner** | `/sdlc:product catalog` |
+| F4 | Domain | Language, areas, invariants with owners, scenario walks; Blueprint set decided | **owner** | `/sdlc:architect domain` |
+| F5 | System | Every QR in a driver; every driver addressed (ADR or section) and verified (QS/FF) | **owner** (+ each ADR) | `/sdlc:architect system` |
+| F6 | Stack | Every choice compared (≥ 2 candidates or reason), facts checked with source and date | **owner** (+ ADRs) | `/sdlc:architect stack` |
+| F7 | Data | Entities mapped, invariants enforced, indexes from access patterns, lifecycle stated | **owner** | `/sdlc:architect data` |
+| F8 | UI | Direction chosen; tokens with contrast; component states; prototype checked in a browser at each viewport | **owner** reviews the rendered prototype | `/sdlc:architect ui` |
+| F9 | Conventions | Every rule has scope and enforcement | **owner** | `/sdlc:architect conventions` |
+| F10 | Tests | Risk → check catalogue; every QS/FF has a check; final blueprint check with no Blocker | **owner** | `/sdlc:architect tests` |
+
+F5, F7 and F8 run only when the Blueprint set marks them Required. Validator: `node <path>/plugins/sdlc/scripts/check-foundation.mjs .` before every foundation gate; `--complete` at F10. Changing an approved foundation document is an amendment at its owning stage; every document that cites a changed ID returns to Draft. Scaffolding the codebase after F10 is a separate, owner-approved task.
+
 ## 6. Tests
 
-The test policy is in the [test strategy](<docs/test-strategy.md>). In short: search existing tests, fixtures and helpers first; prefer an extra assertion or a table row in an existing test; a new test needs an incremental benefit (critical behavior, integrity, ownership, security, contract, concurrency, a real regression); cover a behavior at the lowest layer that observes it; TDD does not mean a new test per requirement or step; never weaken a gate or move a critical test to nightly for speed.
+The test policy is in the [test strategy](docs/conventions/test-strategy.md). In short: search existing tests, fixtures and helpers first; prefer an extra assertion or a table row in an existing test; a new test needs an incremental benefit (critical behavior, integrity, ownership, security, contract, concurrency, a real regression); cover a behavior at the lowest layer that observes it; TDD does not mean a new test per requirement or step; never weaken a gate or move a critical test to nightly for speed.
 
 ## 7. Documentation rules
 
@@ -157,6 +177,8 @@ Load only what the task needs; expand when the last column holds.
 
 | Task | Read | Inspect | Normally skip | Expand when |
 |---|---|---|---|---|
+| Foundation: product | Everything the owner supplied; earlier approved product documents | Existing product docs and README | Code | A direction or target is undecided: `/sdlc:grill` |
+| Foundation: architect | `PRD.md`, `catalog.md`, every approved earlier blueprint document and ADR | Existing toolchain and code, as *observed* | Feature specs | A product gap: stop, amend via `/sdlc:product` |
 | Spec: behavior | Product requirements claimed; glossary; §4 invariants; adjacent features' `spec.md` §4–§6 | Current code path only to record observed behavior | Contracts, schema, UI | A term or lifecycle is unclear: domain model or `/sdlc:grill` |
 | Spec: api / data / ui | Approved upstream artifacts of the feature; `<docs/contracts>/README.md` / schema source / `<docs/ui>/README.md` | Existing operations, schema and screens the feature touches | Unrelated features | An upstream artifact is wrong: stop, amend the owning step |
 | Bug fix, flaky test | The failing test; the related `design.md` §4, §6; conventions; the issue | Failing code path, log or trace | Product documents, other features | The fix changes behavior, a contract or the schema (then lane B) |

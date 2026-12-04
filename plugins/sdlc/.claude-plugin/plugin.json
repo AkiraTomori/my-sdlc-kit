@@ -1,7 +1,7 @@
 {
   "name": "sdlc",
-  "version": "1.3.0",
-  "description": "Reusable SDLC workflow for Claude Code: a gated four-step feature specification (behavior, api, data, ui) with traceable IDs and a validator, plus grill, design, implement, verify, diagnose, review, PR and handoff skills, four specialist agents and a shell guard.",
+  "version": "1.5.0",
+  "description": "Reusable SDLC workflow for Claude Code: gated foundation phases (product proposal, PRD, feature catalog; architecture with ADRs, stack comparison and a UI prototype) and a gated four-step feature specification, with traceable IDs and validators, plus grill, design, implement, verify, diagnose, review, PR and handoff skills, four agents and a shell guard.",
   "author": {
     "name": "AkiraTomori"
   }

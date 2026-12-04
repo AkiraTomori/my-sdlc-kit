@@ -6,6 +6,8 @@ A project-agnostic plugin of scoped skills, four optional agents and a shell gua
 
 | Command | Purpose |
 | --- | --- |
+| /sdlc:product <proposal\|prd\|catalog\|check> | Product direction, PRD and feature catalog, gated (manual) |
+| /sdlc:architect <domain\|system\|stack\|data\|ui\|conventions\|tests> | Project blueprint with ADRs and a UI prototype, gated (manual) |
 | /sdlc:grill <idea> | Optional interview until every decision is settled (manual) |
 | /sdlc:spec <FEAT-ID> <behavior\|api\|data\|ui\|check> | Specify one feature in gated steps with traceable IDs (manual) |
 | /sdlc:design <scope> | Design interfaces, semantics and failure behavior |
@@ -19,7 +21,11 @@ A project-agnostic plugin of scoped skills, four optional agents and a shell gua
 | /sdlc:domain-modeling <question> | Terms, lifecycles, invariants, ownership |
 | /sdlc:frontend-ui-design <scope> | Optional user interface design |
 | /sdlc:to-tickets <scope> | Optional ticket decomposition |
-| /sdlc:tdd <scope> | Optional Red–Green–Refactor loop |
+| /sdlc:tdd <scope> | Test plan first, then Red–Green–Refactor per item |
+| /sdlc:clean-code <change> | Reuse-first survey and readability rules while writing code |
+| /sdlc:simplify <paths> | Behavior-preserving simplification of touched code |
+| /sdlc:ui-ux-pro-max <query> | Imported: UI/UX design research |
+| /sdlc:ui-styling <component> | Imported: Tailwind CSS / shadcn/ui implementation |
 | /sdlc:sign-off <decision> | Optional human decision support |
 | /sdlc:diagnose <symptom> | Optional loop-first bug diagnosis |
 | /sdlc:handoff <next-focus> | Optional session handoff document (manual) |
@@ -29,9 +35,9 @@ Use any relevant skill directly. No mandatory orchestrator or automatic progress
 ## Package structure
 
 - `.claude-plugin/plugin.json`: Claude Code metadata.
-- `skills/<name>/SKILL.md`: seventeen portable skills (`spec`, `implement`, `pr`, `sign-off`, `to-tickets`, `grill`, `handoff` are manual-only); some carry `references/` and `assets/` they load on demand.
+- `skills/<name>/SKILL.md`: twenty-three skills (two imported, with `UPSTREAM.md`) (`product`, `architect`, `spec`, `implement`, `pr`, `sign-off`, `to-tickets`, `grill`, `handoff` are manual-only); some carry `references/` and `assets/` they load on demand.
 - `references/`: shared rules for multi-step workflow skills (step contract, IDs and traceability, artifact layout, writing `AGENTS.md`).
-- `scripts/check-spec.mjs`: validator for a feature's specification set (Node >= 18, no dependencies).
+- `scripts/check-foundation.mjs` and `scripts/check-spec.mjs`: validators for the product/architecture documents and for a feature's specification set (Node >= 18, no dependencies).
 - `agents/*.md`: four optional agents — `repo_explorer` (read-only), `implementation_worker` (scoped writes), `test_engineer` (approved tests), `code_reviewer` (read-only). Manual choices, never automatic routes.
 - `hooks/hooks.json` + `hooks/guard-actions.mjs`: a `PreToolUse` guard for Bash, active whenever the plugin is enabled. Needs Node.js. It is a best-effort backstop, not a security boundary.
 

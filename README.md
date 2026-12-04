@@ -9,20 +9,22 @@ The plugin contains no business logic, stack or deadline from any project. What 
 ```
 .claude-plugin/marketplace.json   the repo root is a marketplace (name: sdlc-kit)
 plugins/sdlc/
-  skills/        17 skills: spec design implement verify review pr
+  skills/        23 skills: product architect spec design implement verify review pr
                  + database frontend-ui-design to-tickets tdd sign-off
                  + grill diagnose handoff
-                 + api-contract-design data-impact domain-modeling
+                 + api-contract-design data-impact domain-modeling clean-code simplify
+                 + imported: ui-ux-pro-max ui-styling (see Imported skills)
   references/    shared workflow rules: step contract and gates, IDs and traceability,
                  artifact layout, how to write AGENTS.md
-  scripts/       check-spec.mjs: validates a feature's specification set
+  scripts/       check-foundation.mjs: validates product and architecture documents
+                 check-spec.mjs: validates a feature's specification set
   agents/        4 agents: repo_explorer implementation_worker test_engineer code_reviewer
   hooks/         guard-actions.mjs + hooks.json (PreToolUse for Bash)
 templates/       AGENTS.md, AGENTS.scoped.md, CLAUDE.md, settings.json,
                  pull_request_template.md, test-strategy.md to copy into a project
 .agents/         verbatim mirror of the skills (+ index README) and references, to browse the workflow
-tests/           tests for the guard, the spec validator (with a worked example feature
-                 in tests/fixtures/) and the mirror (not packaged in the plugin)
+tests/           tests for the guard, both validators (with a worked example project and
+                 feature in tests/fixtures/) and the mirror (not packaged in the plugin)
 ```
 
 To see which skills the workflow has, open [`.agents/skills/README.md`](.agents/skills/README.md). Claude Code does not read that folder; it is for reference only.
@@ -32,11 +34,15 @@ The workflow in one sentence: **pick exactly one skill for the work at hand, rep
 | When | Command |
 |---|---|
 | The idea is still vague and you want to be questioned before a spec | `/sdlc:grill <idea>` |
+| Settle the product: proposal (options → one direction), PRD, feature catalog | `/sdlc:product <proposal\|prd\|catalog\|check>` |
+| Build the blueprint: domain, system + ADRs, stack, data, global UI + prototype, conventions, test strategy | `/sdlc:architect <domain\|system\|stack\|data\|ui\|conventions\|tests>` |
 | Specify a feature: behavior, then API, data, UI, then a consistency check | `/sdlc:spec <FEAT-ID> <behavior\|api\|data\|ui\|check>` |
 | Design flows, module interfaces, failure behavior | `/sdlc:design <slice>` |
 | Data, constraints, migrations | `/sdlc:database <scope>` |
 | Cut a spec into small demoable tasks | `/sdlc:to-tickets <spec>` |
-| Write code for an **approved** slice (with `/sdlc:tdd`) | `/sdlc:implement <slice>` |
+| Write code for an **approved** slice: reuse inventory → test plan → test-first increments → simplify → self-check against the spec | `/sdlc:implement <slice>` |
+| Drive one behavior test-first from a written test plan | `/sdlc:tdd <behavior>` |
+| Make touched code easier to read without changing behavior | `/sdlc:simplify <paths or range>` |
 | Check behavior and report real evidence | `/sdlc:verify <scope>` |
 | Review a change (read-only) | `/sdlc:review <branch or PR>` |
 | Open a PR, without merging | `/sdlc:pr <scope>` |
@@ -45,7 +51,31 @@ The workflow in one sentence: **pick exactly one skill for the work at hand, rep
 | Hard bug, flaky test, slowness | `/sdlc:diagnose <symptom>` |
 | Session ending or context full, move to a new session | `/sdlc:handoff <next session's focus>` |
 
-`spec`, `implement`, `pr`, `sign-off`, `to-tickets`, `grill` and `handoff` run only when you call them. `diagnose` may trigger itself when you report a bug, but it changes code only when you allow it.
+`product`, `architect`, `spec`, `implement`, `pr`, `sign-off`, `to-tickets`, `grill` and `handoff` run only when you call them. `diagnose` may trigger itself when you report a bug, but it changes code only when you allow it.
+
+## Foundation phase
+
+A new project first settles **what** to build and **on what**, once, before any feature is specified. Every step has its own owner gate.
+
+| Command | Writes | Must hold before the gate |
+|---|---|---|
+| `/sdlc:product proposal` | `docs/product/proposal.md` | problem with evidence; ≥ 2 genuinely different options (`OPT-`) screened against hard constraints and compared; one chosen by the owner |
+| `/sdlc:product prd` | `docs/product/PRD.md` | goals (`G-`) each with a metric (`SC-`) and owner-set target; journeys (`UJ-`) each covered by requirements (`REQ-`); quality requirements (`QR-`) measurable; constraints (`CON-`) with authority |
+| `/sdlc:product catalog` | `docs/features/catalog.md` | outcome-shaped features (`FEAT-`) covering every REQ and UJ; justified, acyclic dependencies; delivery order |
+| `/sdlc:architect domain` | domain model + Blueprint set | language, areas, invariants (`INV-`), scenario walks; which of system/data/ui apply |
+| `/sdlc:architect system` | system design + ADRs | every QR in a driver (`DRV-`); each driver addressed by an ADR or section and verified by a quality scenario (`QS-`) or fitness function (`FF-`) |
+| `/sdlc:architect stack` | tech stack + ADRs | each choice (`STK-`) compares ≥ 2 candidates against hard constraints; versions and support checked with sources |
+| `/sdlc:architect data` | database design | entities, integrity, indexes from access patterns, concurrency, lifecycle |
+| `/sdlc:architect ui` | `docs/ui/` README, `tokens.css`, `prototype/` | chosen direction, tokens with contrast, component states, prototype checked in a real browser at each viewport |
+| `/sdlc:architect conventions` | `docs/conventions/*.md` | each rule (`CV-`) has scope and enforcement |
+| `/sdlc:architect tests` | `docs/conventions/test-strategy.md` | risk → check (`CHK-`) catalogue covering every QS and FF; final blueprint check |
+
+The chain **OPT → G/UJ/REQ/QR/CON → FEAT → DRV → ADR/STK → QS/FF → CHK** is checked by `check-foundation.mjs`. A worked example is in [`tests/fixtures/project/`](tests/fixtures/project/). Then each feature from the catalog goes through the specification phase below.
+
+```bash
+node tools/sdlc-kit/plugins/sdlc/scripts/check-foundation.mjs .              # before every foundation gate
+node tools/sdlc-kit/plugins/sdlc/scripts/check-foundation.mjs --complete .   # at /sdlc:architect tests
+```
 
 ## Specification phase
 
@@ -72,7 +102,7 @@ node tools/sdlc-kit/plugins/sdlc/scripts/check-spec.mjs --complete docs/features
 
 Every task is put in a lane first. **Lane A** is a small change (docs, test fixes, small maintenance inside merged scope): do it, check proportionately, open a PR. **Lane B** is every feature, and every change touching contracts, data, security, concurrency, architecture or new behavior:
 
-requirements (spec: behavior → api → data → ui → check) → design (Proposed) → design review → **owner approval** → spike if needed → implementation + TDD → verify → review (record the SHA) → PR → green CI and **owner merge**.
+(once per project: product → architect) → requirements (spec: behavior → api → data → ui → check) → design (Proposed) → design review → **owner approval** → spike if needed → implementation + TDD → verify → review (record the SHA) → PR → green CI and **owner merge**.
 
 Review findings have three classes: **Blocker**, **Should fix**, **Deferred**. The full version (exit criteria of each stage, documentation rules, design layout) is in [`templates/AGENTS.md`](templates/AGENTS.md); the project's own `AGENTS.md` is the rule, skills only say how to do one step.
 
@@ -128,7 +158,7 @@ cp tools/sdlc-kit/templates/CLAUDE.md   CLAUDE.md
 #   cp tools/sdlc-kit/templates/AGENTS.scoped.md apps/api/AGENTS.md && cp tools/sdlc-kit/templates/CLAUDE.md apps/api/CLAUDE.md
 mkdir -p .claude && cp tools/sdlc-kit/templates/settings.json .claude/settings.json
 mkdir -p .github && cp tools/sdlc-kit/templates/pull_request_template.md .github/pull_request_template.md
-mkdir -p docs && cp tools/sdlc-kit/templates/test-strategy.md docs/test-strategy.md   # put it with your conventions and fix the link in AGENTS.md
+mkdir -p docs/conventions && cp tools/sdlc-kit/templates/test-strategy.md docs/conventions/test-strategy.md   # /sdlc:architect tests fills its §8
 
 # 3. Register the marketplace and install the plugin (once per machine)
 claude plugin marketplace add ./tools/sdlc-kit
@@ -199,8 +229,18 @@ claude plugin validate ./plugins/sdlc
 Rules:
 - Everything in this repository is written in English. A project chooses its own language in its `AGENTS.md`.
 - The canonical copy of the skills is `plugins/sdlc/skills/` and of the shared references `plugins/sdlc/references/`. Edit there, then copy (`cp -R plugins/sdlc/skills/. .agents/skills/ && cp -R plugins/sdlc/references/. .agents/references/`, keeping the mirror's `README.md`); `npm test` fails if they differ.
-- When the spec artifact format changes, update the templates in `skills/spec/assets/`, the validator, its tests and the example fixture together.
+- When an artifact format changes, update its template (`skills/*/assets/`), the validator that parses it, its tests and the example fixture (`tests/fixtures/`) together.
 - Skills and agents must stay **generic**: no project names, business IDs, paths, deadlines or specific stacks in `plugins/sdlc/`. Those belong in the project's `AGENTS.md`.
 - When plugin behavior changes, bump `version` in `plugins/sdlc/.claude-plugin/plugin.json` and tag it.
 - When a rule in `guard-actions.mjs` changes, add cases to `tests/guard-actions.test.mjs` in both directions (allow and ask/deny).
 - `plugins/sdlc/skills/{tdd,grill,diagnose,handoff}/` are adapted from [mattpocock/skills](https://github.com/mattpocock/skills), MIT license (`LICENSE.mattpocock` in each folder).
+- Imported skills keep an `UPSTREAM.md` (source, pinned revision, licence, local changes). Do not edit them beyond the listed local changes; update by re-importing a newer pinned revision.
+
+## Imported skills
+
+| Skill | Upstream | Revision | Licence | Used for |
+|---|---|---|---|---|
+| [ui-ux-pro-max](plugins/sdlc/skills/ui-ux-pro-max/UPSTREAM.md) | nextlevelbuilder/ui-ux-pro-max-skill | `2de1134` | MIT | design research: styles, palettes, type, UX guidelines, stack practices (candidates checked against the project's UI rules) |
+| [ui-styling](plugins/sdlc/skills/ui-styling/UPSTREAM.md) | nextlevelbuilder/ui-ux-pro-max-skill | `2de1134` | Apache-2.0 | implementing tokens, theming and accessible components when the stack uses Tailwind CSS / shadcn/ui |
+
+Their scripts need Python 3 (standard library only); `ui-styling`'s scripts call `npx` and change the project, so they run only inside an approved implementation slice.

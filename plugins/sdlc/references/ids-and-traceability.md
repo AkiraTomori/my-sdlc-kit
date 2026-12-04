@@ -1,20 +1,37 @@
 # IDs and Traceability
 
-Stable IDs let a test, a contract, a migration or a review finding point at the exact obligation it serves. The validator (`scripts/check-spec.mjs`) enforces the rules marked **[checked]**.
+Stable IDs let a test, a contract, a migration or a review finding point at the exact obligation it serves. The validators enforce the rules marked **[checked]**: `scripts/check-foundation.mjs` for product and architecture documents, `scripts/check-spec.mjs` for feature specifications.
 
 ## 1. ID formats
 
 | ID | Scope | Format | Defined in | Example |
 |---|---|---|---|---|
-| Product requirement | project | `REQ-NNN` | product document (PRD), when the project has one | `REQ-014` |
-| User journey | project | `J-NN` | product document | `J-03` |
-| Feature | project | `FEAT-NNN` | feature folder name and `spec.md` title | `FEAT-003` |
+| Product option | project | `OPT-NN` | `docs/product/proposal.md` | `OPT-02` |
+| Goal | project | `G-NN` | `PRD.md` §3 | `G-01` |
+| User journey | project | `UJ-NN` | `PRD.md` §5 | `UJ-03` |
+| Product requirement | project | `REQ-NNN` | `PRD.md` §7 | `REQ-014` |
+| Quality requirement | project | `QR-NN` | `PRD.md` §8 | `QR-02` |
+| Constraint | project | `CON-NN` | `PRD.md` §9 | `CON-01` |
+| Success metric | project | `SC-NN` | `PRD.md` §11 | `SC-01` |
+| Assumption | document | `A-NN` | `proposal.md` §6, `PRD.md` §12 | `A-03` |
+| Dependency | project | `DEP-NN` | `PRD.md` §13 | `DEP-01` |
+| Feature | project | `FEAT-NNN` | `docs/features/catalog.md`, then the feature folder and `spec.md` title | `FEAT-003` |
+| Invariant | project | `INV-NN` | `domain-model.md` §5 | `INV-04` |
+| Architectural driver | project | `DRV-NN` | `system-design.md` §1 | `DRV-02` |
+| Quality scenario | project | `QS-NN` | `system-design.md` §8 | `QS-01` |
+| Fitness function | project | `FF-NN` | `system-design.md` §8 | `FF-01` |
+| Decision record | project | `ADR-NNN` | `docs/architecture/decisions/ADR-NNN-<slug>.md` | `ADR-005` |
+| Stack choice | project | `STK-NN` | `tech-stack.md` §2 | `STK-03` |
+| Convention rule | project | `CV-<AREA>-NN` | `docs/conventions/<concern>.md` | `CV-BE-02` |
+| Test check | project | `CHK-NNN` | `test-strategy.md` §8 | `CHK-012` |
 | Business rule | feature | `BR-NNN` | `spec.md` §4 | `BR-002` |
 | Functional requirement | feature | `FR-NNN` | `spec.md` §5 | `FR-007` |
 | Quality requirement | feature | `NFR-NNN` | `spec.md` §7 | `NFR-001` |
 | Acceptance criterion | feature | `AC-NNN` | `spec.md` §9, as a Gherkin tag | `@AC-012` |
 | Open decision | artifact | `OD-NN` | the artifact's *Open Decisions* section | `OD-03` |
 | Design decision | slice | `D-NN` | `design.md` §3 | `D-02` |
+
+Product-level `REQ-`/`QR-` and feature-level `FR-`/`NFR-` are different IDs on purpose: a feature requirement cites the product requirement it serves in its `Source:`.
 
 - Numbers are zero-padded to the width shown and grow past it when needed (`AC-999`, then `AC-1000`).
 - Allocate the next number after the highest one ever used in that scope, including withdrawn IDs. **[checked: duplicates]**
@@ -27,16 +44,33 @@ A feature lives in `docs/features/FEAT-NNN-<kebab-slug>/` (the project's `AGENTS
 
 ## 3. The traceability chain
 
+Product and architecture (once per project, amended as needed):
+
 ```
-REQ / J  ──►  FR / BR / NFR  ──►  AC  ──►  contract operation / data change / UI screen  ──►  test
-(product)        (spec.md)       (spec.md)        (api.md / data-impact.md / ui.md)          (code)
+OPT (chosen) ──► G ◄── SC          QR / CON ──► DRV ──► ADR / section ──► QS / FF ──► CHK
+                 ▲                                         │
+                 UJ ◄── REQ ──► FEAT (catalog)             └──► STK (stack choices)
+```
+
+Per feature:
+
+```
+REQ / UJ  ──►  FR / BR / NFR  ──►  AC  ──►  contract operation / data change / UI screen  ──►  test
+(PRD)            (spec.md)       (spec.md)        (api.md / data-impact.md / ui.md)          (code)
 ```
 
 Each link is recorded by the artifact on its **right**, citing IDs on its left:
 
 | Link | Recorded where | Rule |
 |---|---|---|
-| REQ/J → FR, BR | the `Source:` note under each FR and BR | Every FR and BR names its source. When the project has a PRD, every REQ the feature claims appears in at least one source. **[checked: FR has Source]** |
+| UJ → G | `Supports:` under each journey | Every journey supports an existing goal. **[checked]** |
+| G → SC | `Measures:` under each metric | Every goal has at least one metric. **[checked]** |
+| REQ, QR → UJ, G, CON | `Supports:` under each requirement | Every requirement cites existing IDs; every journey is covered by a REQ. **[checked]** |
+| REQ, UJ → FEAT | `Covers:` in the catalog | Every REQ and UJ is covered by a feature; dependencies exist and form no cycle. **[checked]** |
+| QR, CON → DRV | `Source:` under each driver | Every QR appears in the system design (as a driver source or with a reason). **[checked]** |
+| DRV → ADR, QS, FF | `Addressed by:`, `Verified by:` | Cited ADRs exist; ADRs list at least two options. **[checked]** |
+| STK | `Candidates:` | At least two candidates or `Only:` with a reason. **[checked]** |
+| REQ/UJ → FR, BR | the `Source:` note under each FR and BR, and `Claims:` in `spec.md` | Every FR and BR names its source. Every claimed REQ/UJ exists in the PRD. **[checked]** |
 | FR, BR → AC | the Gherkin tags of each scenario (`@AC-004 @FR-002`) | Every FR is covered by at least one AC. Every AC cites at least one FR or BR. **[checked]** |
 | AC → layer | layer tags on the scenario: `@api`, `@data`, `@ui` | Set in the behavior step. They declare which downstream artifacts must cover the AC. |
 | AC → API | Coverage table in `api.md` | Every AC tagged `@api` appears there with at least one operation. **[checked]** |
