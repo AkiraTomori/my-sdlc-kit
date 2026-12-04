@@ -1,7 +1,10 @@
 # <Project name> — Agent Instructions
 
 <!-- Copy this file to the project root, then replace every <...>. Delete unused sections and comments like this one.
-     This file holds only working rules and pointers to canonical documents. Do not write project status or history here. -->
+     This file holds only working rules and pointers to canonical documents. Do not write project status or history here.
+     How to write and maintain it: sdlc-kit plugins/sdlc/references/instructions-authoring.md.
+     Sections 1-4, 11 and Language are project-owned. The region between the sdlc:begin and sdlc:end markers comes from
+     the sdlc-kit template: when the kit is upgraded, merge changes into that region only. Keep section numbers stable. -->
 
 ## 1. Project rules
 
@@ -17,8 +20,9 @@ Every piece of information has exactly one owner. Others link to it, never resta
 | `<docs/product>` | Product goals, normative requirements, product-wide invariants |
 | `<docs/architecture>` | Engineering principles, ADRs, foundation design, deployment conditions |
 | `<docs/conventions>` | Cross-system contracts, conventions, [test strategy](<docs/test-strategy.md>) |
-| `<docs/features/<id>/>` | `spec.md` (requirements, acceptance criterion IDs) and `design.md` (slice design; its header holds the owner approval; §2 is the scope boundary) |
-| `<where the API contract lives in code>` | The API contract. Generated files are not edited by hand |
+| `<docs/features>/FEAT-NNN-<slug>/` | The feature's specification set, written by `/sdlc:spec` (§5.7): `spec.md` (behavior, BR/FR/NFR/AC IDs, specification set), `api.md` (AC → operation coverage, errors, compatibility), `data-impact.md` (baseline, changes, invariants, rollout), `ui.md` (screens, state matrix, AC → screen coverage); and `design.md` (slice design; its header holds the owner approval; §2 is the scope boundary) |
+| `<docs/contracts>/` | The editable API contract (`<openapi.yaml>`) and its `README.md` (layout, validate/lint commands). Generated files are not edited by hand |
+| `<docs/ui>/README.md` | Global UI rules, tokens and shared components. Features link to it and never redefine it |
 | Code and tests | Implemented and verified behavior. Existing code never implies approval |
 | PRs, commits, issues | Progress, history, deviations, verification and CI evidence, review findings, owner waivers; open defects and deferred findings are **issues** |
 
@@ -39,6 +43,8 @@ Every piece of information has exactly one owner. Others link to it, never resta
 - Secrets live only in `.env` (gitignored) and never appear in code, commits, logs, chat or command lines.
 - Tests live in `<test folders>`, not mixed into source.
 
+<!-- sdlc:begin -->
+
 ## 5. Development workflow
 
 Skills of the `sdlc` plugin (submodule `<path>`) say *how* to do a step; this section says *when* and *what must exist at the end*. Environment setup: `<command>`.
@@ -55,10 +61,14 @@ Pick a lane first. If unsure, lane B.
 | # | Stage | Exit criteria | Human gate | Skill |
 |---|---|---|---|---|
 | 0 | Classify | Lane stated | — | — |
-| 1 | Requirements | Only if behavior is new or changes: update the owning `spec.md` (keep criterion/rule IDs, never a second spec file); a change of product direction is proposed to the owner | owner confirms the spec change | `/sdlc:spec` (`/sdlc:grill` if vague) |
+| 1a | Behavior | Only if behavior is new or changes. `spec.md` written or amended per §5.7 (keep IDs, never a second spec file); Specification Set decides which of 1b–1d apply | **owner** approves `spec.md` | `/sdlc:spec <FEAT> behavior` (`/sdlc:grill` if vague) |
+| 1b | API | Only if Required in `spec.md` §11. Contract changed at its source; `api.md` covers every `@api` AC; breaking changes approved or removed; contract validation ran | **owner** approves `api.md` + contract diff | `/sdlc:spec <FEAT> api` |
+| 1c | Data | Only if Required. `data-impact.md` covers every `@data` AC; every stored-state rule and concurrent event has a mechanism; rollout and irreversible points stated | **owner** approves `data-impact.md` | `/sdlc:spec <FEAT> data` |
+| 1d | UI | Only if Required. `ui.md` covers every `@ui` AC; every screen has a full state matrix | **owner** approves `ui.md` | `/sdlc:spec <FEAT> ui` |
+| 1e | Spec check | `check-spec.mjs --complete` passes; no Blocker in the cross-artifact check | — | `/sdlc:spec <FEAT> check` |
 | 2 | Design | `design.md` in **Proposed** with the [layout](#54-designmd-layout), including non-goals, acceptance criteria mapping and test budget. System-wide change: ADR; cross-system contract: conventions. Run the slice-size check (§5.5) | — | `/sdlc:design` (+ `database`, `frontend-ui-design`) |
 | 3 | Design review | Findings classified (§5.3) and folded into the design; round count in its header. Check testability of criteria, test budget, conflicts with spec/ADR (stop and report), data integrity, ownership, concurrency, failures, contracts, architecture, scope creep. Aim for **two rounds**; a third is a signal to discuss splitting or missing requirements with the owner | — | `/sdlc:review <doc>` |
-| 4 | Approval | Only an explicit owner statement. Record date, D-list and chosen options in the design header; this is the only place approval is recorded. The design is frozen | **owner** | `/sdlc:sign-off` if a choice needs framing |
+| 4 | Approval | Only an explicit owner statement. Record date, D-list and chosen options in the design header; this is the only place design approval is recorded. The design is frozen | **owner** | `/sdlc:sign-off` if a choice needs framing |
 | 5 | Spike (optional) | Only for a question that could change the design: question, method, evidence, result, consequence in design §9; the owner accepts consequences before code depends on them. Scripts only in `<scripts/spikes>`, never product behavior | **owner** if a decision changes | `/sdlc:verify`, `/sdlc:diagnose` |
 | 6 | Implementation + TDD | Design §11 done in order, inside §2; focused tests green | — | `/sdlc:implement` + `/sdlc:tdd` |
 | 7 | Verification | `<verify command>` green once at a recorded HEAD (SHA, clean/dirty tree, result, duration, test counts) | — | `/sdlc:verify` |
@@ -89,11 +99,11 @@ Header: slice name, state (**Proposed**, or **APPROVED <date>** with the chosen 
 | 1 | Objective, gate behavior |
 | 2 | Scope, **non-goals**, requirement mapping (IDs), dependencies, affected modules — **the implementation boundary** |
 | 3 | Decisions for the owner (D-list: recommendation and the cost of saying no) |
-| 4 | Data, invariants, ownership, concurrency, migration |
-| 5 | Contract changes |
+| 4 | Data, invariants, ownership, concurrency, migration: link `data-impact.md`, add only implementation choices it leaves open |
+| 5 | Contract changes: link `api.md` and the contract operations; never restate them |
 | 6 | States, failures, recovery, security responses |
 | 7 | Backend structure |
-| 8 | Frontend structure |
+| 8 | Frontend structure: components and state ownership that realise `ui.md` |
 | 9 | Spike questions (or "none") |
 | 10 | Test strategy mapped to criterion IDs and the **test budget** |
 | 11 | Order of work |
@@ -113,6 +123,17 @@ One approved slice = one PR, unless the owner approves otherwise. These signs ar
 - **Processes:** note the PID of every long-running process you start (dev servers, watchers, tests, background shells) and stop exactly those. Never kill by name or pattern without verifying the process is yours.
 - Report only checks that actually ran and their real results.
 
+### 5.7 Specification phase (stages 1a–1e)
+
+The `spec` skill and its shared references own the procedure (`<path>/plugins/sdlc/skills/spec/`, `<path>/plugins/sdlc/references/`). This project adds:
+
+- **Order:** behavior → api → data → ui → check. One step per invocation. A later step never edits an approved earlier artifact; changes go back to the owning step as an amendment and every downstream artifact that cites a changed ID returns to Draft.
+- **IDs:** `FEAT-NNN` per feature folder; `BR-`, `FR-`, `NFR-`, `AC-` per feature; `OD-NN` per artifact. Never reused or renumbered; withdrawn items are marked, not deleted.
+- **Layer tags:** each AC carries `@api`, `@data`, `@ui` as applicable. They decide which of 1b–1d are Required and what each must cover.
+- **Approval:** only in each artifact's `Status:` line as `Approved YYYY-MM-DD (<owner>)`, after the owner says so. Spec approval does not authorize code, migrations, commits or PRs.
+- **Validator:** `node <path>/plugins/sdlc/scripts/check-spec.mjs <docs/features>` before every spec gate; `--complete` at 1e. <Optional: also run in CI.>
+- **UI prototype:** <required for new screens | only when the owner asks>.
+
 ## 6. Tests
 
 The test policy is in the [test strategy](<docs/test-strategy.md>). In short: search existing tests, fixtures and helpers first; prefer an extra assertion or a table row in an existing test; a new test needs an incremental benefit (critical behavior, integrity, ownership, security, contract, concurrency, a real regression); cover a behavior at the lowest layer that observes it; TDD does not mean a new test per requirement or step; never weaken a gate or move a critical test to nightly for speed.
@@ -121,7 +142,7 @@ The test policy is in the [test strategy](<docs/test-strategy.md>). In short: se
 
 Documents hold **durable knowledge only**: intent and approved requirements, intended behavior and acceptance criteria, durable design and decisions, architecture, shared contracts, and these working rules.
 
-1. **No status or progress in documents** (unless the owner explicitly asks): progress, completion reports, remaining work, Done/Blocked, bugs, technical debt, review findings, results of individual test/CI/performance runs, commit/PR/merge history, session notes. The one exception is the owner's approval line in a design header.
+1. **No status or progress in documents** (unless the owner explicitly asks): progress, completion reports, remaining work, Done/Blocked, bugs, technical debt, review findings, results of individual test/CI/performance runs, commit/PR/merge history, session notes. The exceptions are the owner's approval line in a design header and the `Status:` line of each specification artifact.
 2. **Report, don't persist.** Defects, findings, verification outcomes and unfinished work go in the response and the PR. Long-term tracking is an issue, only when authorized, never mirrored in a document.
 3. **Change a document only when its owned content changes:** an approved requirement changes; documented behavior or a contract was wrong and the correction is authorized; an architectural decision changes; or a durable clarification is needed for future work. A defect does not by itself change a requirement.
 4. **<Documents only the owner edits>:** agents read and cite them; propose any inconsistency in the response.
@@ -136,6 +157,8 @@ Load only what the task needs; expand when the last column holds.
 
 | Task | Read | Inspect | Normally skip | Expand when |
 |---|---|---|---|---|
+| Spec: behavior | Product requirements claimed; glossary; §4 invariants; adjacent features' `spec.md` §4–§6 | Current code path only to record observed behavior | Contracts, schema, UI | A term or lifecycle is unclear: domain model or `/sdlc:grill` |
+| Spec: api / data / ui | Approved upstream artifacts of the feature; `<docs/contracts>/README.md` / schema source / `<docs/ui>/README.md` | Existing operations, schema and screens the feature touches | Unrelated features | An upstream artifact is wrong: stop, amend the owning step |
 | Bug fix, flaky test | The failing test; the related `design.md` §4, §6; conventions; the issue | Failing code path, log or trace | Product documents, other features | The fix changes behavior, a contract or the schema (then lane B) |
 | UI change | <UI design document>; frontend conventions; `design.md` §6, §8 | Feature folder, tests, locales | Backend conventions | New screen or flow: read `spec.md` |
 | Backend change | Backend conventions; `design.md` §4–§7; invariants | Module, contracts, migrations, tests | UI documents | Data semantics change: ADRs and target schema |
@@ -158,6 +181,14 @@ At the end of each phase report: implemented scope and changed areas; verificati
 **Subagents** (`sdlc:repo_explorer`, `implementation_worker`, `test_engineer`, `code_reviewer`): use only when the work is large enough. Never let two agents edit the same file; the main agent keeps authority over git, PRs and deployment.
 
 Progress and outcomes are reported in the response and the PR, never written into documents (§7).
+
+<!-- sdlc:end -->
+
+## 11. Instruction scopes
+
+<!-- List each real scoped AGENTS.md (template: sdlc-kit templates/AGENTS.scoped.md) with its responsibility. Write "None" if the project has none. A scoped file may narrow these rules, never relax them. -->
+
+- `<apps/api>/` — <responsibility> — [AGENTS.md](<apps/api/AGENTS.md>)
 
 ## Language
 

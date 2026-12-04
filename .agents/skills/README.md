@@ -7,7 +7,7 @@ Each skill is a way of working, not tied to a product, framework, database, bran
 | Group | Skill | Purpose | Invocation |
 | --- | --- | --- | --- |
 | Optional | [grill](grill/SKILL.md) | Walk the decision tree until nothing is silently assumed, before a spec | **Manual only** |
-| Core | [spec](spec/SKILL.md) | Clarify purpose, scope, acceptance criteria and open decisions | Automatic or manual |
+| Core | [spec](spec/SKILL.md) | Specify one feature in gated steps: behavior → api → data → ui → check, with traceable IDs | **Manual only** |
 | Core | [design](design/SKILL.md) | Design user flows, module interfaces, data and failure behavior | Automatic or manual |
 | Core | [implement](implement/SKILL.md) | Build one approved slice, vertically from behavior through the layers it needs | **Manual only** |
 | Core | [verify](verify/SKILL.md) | Check observable behavior and report what actually ran (read-only) | Automatic or manual |
@@ -15,6 +15,9 @@ Each skill is a way of working, not tied to a product, framework, database, bran
 | Core | [pr](pr/SKILL.md) | Prepare a small, reviewable PR; never merge | **Manual only** |
 | Optional | [frontend-ui-design](frontend-ui-design/SKILL.md) | UI detail: states, accessibility, responsive layout, language | Automatic or manual |
 | Optional | [database](database/SKILL.md) | Persistent data, constraints, migrations, compatibility with existing data | Automatic or manual |
+| Capability | [api-contract-design](api-contract-design/SKILL.md) | Contract shape, status codes, errors, pagination, idempotency, compatibility (used by `spec api`) | Automatic or manual |
+| Capability | [data-impact](data-impact/SKILL.md) | Change against a pinned schema baseline: invariants, concurrency, existing rows, rollout (used by `spec data`) | Automatic or manual |
+| Capability | [domain-modeling](domain-modeling/SKILL.md) | Terms, lifecycles, invariants and ownership when they block a spec or design | Automatic or manual |
 | Optional | [to-tickets](to-tickets/SKILL.md) | Cut agreed work into small, demoable tickets | **Manual only** |
 | Optional | [tdd](tdd/SKILL.md) | Red → Green → Refactor at a useful behavioral boundary | Automatic or manual |
 | Optional | [sign-off](sign-off/SKILL.md) | Prepare an owner decision when the choice matters | **Manual only** |
@@ -32,7 +35,8 @@ Command after installing the plugin: `/sdlc:<skill> <scope>`. For example `/sdlc
 5. Follow the repo's stack, conventions, branch strategy and approval boundaries. Ask before migrating existing data, touching production, creating external resources, destructive work or merging.
 6. Report what ran and what was not checked. Having documents does not mean being ready to deploy.
 7. **Handoff:** suggest at most **one** next skill with a concrete scope, and do not run it.
-8. Where a project has its own lanes, approval gates or finding classes, follow its `AGENTS.md`; the full template is [`templates/AGENTS.md`](../../templates/AGENTS.md). Progress and outcomes live in the response, PR and issues, not in documents.
+8. Multi-step workflow skills (`spec`) follow the shared rules in [`../references/`](../references/): step contract, gates, IDs and traceability, artifact layout, and how to write `AGENTS.md`.
+9. Where a project has its own lanes, approval gates or finding classes, follow its `AGENTS.md`; the full template is [`templates/AGENTS.md`](../../templates/AGENTS.md). Progress and outcomes live in the response, PR and issues, not in documents.
 
 ## Bundled agents (in `plugins/sdlc/agents/`)
 

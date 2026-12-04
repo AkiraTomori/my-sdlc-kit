@@ -14,6 +14,7 @@ argument-hint: "[data-scope]"
 2. State invariants, privacy boundaries, expected concurrent actions and what a failed write must preserve.
 3. Explain alternatives at the logical level. Do not decide tables, indexes, migrations or a provider merely because an older project used them.
 4. Return the smallest useful data contract and unresolved product choices.
+5. When the data already exists and the question is how a change affects it (baseline, existing rows, rollout, concurrency), use [data-impact](../data-impact/SKILL.md) instead.
 
 ## During authorized implementation
 

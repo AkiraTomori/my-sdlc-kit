@@ -8,7 +8,7 @@ argument-hint: "[feature-or-change]"
 
 **Invocation scope:** $ARGUMENTS. If absent, use only the explicitly requested task; ask when a material boundary is unclear.
 
-1. Start with the intended user or system outcome and confirmed scope; discover missing decisions that change behavior.
+1. Start with the intended user or system outcome and confirmed scope; discover missing decisions that change behavior. When the feature has an approved specification set (`spec.md`, and `api.md`, `data-impact.md`, `ui.md` where they apply, checked by `/sdlc:spec <FEAT> check`), design **from** it: link those artifacts in the data, contract and frontend sections instead of restating them, and treat any gap or contradiction as an amendment to the owning spec step, not a design decision.
 2. Describe meaningful states (initial, loading, empty, success, validation failure, stale/conflict, denied access or recovery) where relevant.
 3. Identify data concepts, ownership, invariants, concurrent operations and boundaries without assuming a physical schema too early.
 4. Locate cohesive module interfaces and dependencies by responsibility. Prefer small, stable interfaces and avoid speculative pass-through layers.
