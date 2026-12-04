@@ -1,0 +1,384 @@
+#!/usr/bin/env node
+// Validate the product and architecture documents produced by /sdlc:product and /sdlc:architect.
+// Usage: node check-foundation.mjs [--complete] <project-root>
+// Exit code 1 when any error is found. No dependencies; Node >= 18.
+
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { parseStatus } from './check-spec.mjs';
+
+const ID_RE = /\b(?:OPT|G|UJ|REQ|QR|CON|SC|A|DEP|FEAT|INV|DRV|QS|FF|ADR|STK|CHK)-\d+\b/g;
+const idsIn = (s) => [...(s ?? '').matchAll(ID_RE)].map((m) => m[0]);
+const prefixOf = (id) => id.replace(/-\d+$/, '');
+
+/** Parse "## … ### ID: title" entries and their "- **Field:** value" lines. */
+export function parseEntries(text) {
+  const entries = [];
+  let cur = null;
+  let fence = false;
+  for (const line of text.split('\n')) {
+    if (/^\s*```/.test(line)) fence = !fence;
+    if (fence) continue;
+    const h = line.match(/^(#{1,6})\s+(.*)$/);
+    if (h) {
+      const level = h[1].length;
+      if (cur && level <= cur.level) cur = null;
+      const id = h[2].match(/^([A-Z]+-\d+):\s*(.*)$/);
+      if (id && level >= 2) {
+        cur = { id: id[1], title: id[2], level, fields: {}, body: '' };
+        entries.push(cur);
+      }
+      continue;
+    }
+    if (!cur) continue;
+    cur.body += `${line}\n`;
+    const f = line.match(/^-\s+\*\*(.+?):\*\*\s*(.*)$/);
+    if (f) cur.fields[f[1].toLowerCase()] = f[2];
+  }
+  return entries;
+}
+
+function section(text, title) {
+  const lines = text.split('\n');
+  let out = null;
+  let fence = false;
+  for (const line of lines) {
+    if (/^\s*```/.test(line)) fence = !fence;
+    const h = !fence && line.match(/^## (?:\d+\.\s+)?(.+?)\s*$/);
+    if (h) {
+      if (out !== null) break;
+      if (h[1].toLowerCase() === title.toLowerCase()) out = '';
+      continue;
+    }
+    if (out !== null) out += `${line}\n`;
+  }
+  return out;
+}
+
+const read = (p) => (existsSync(p) ? readFileSync(p, 'utf8') : null);
+const withdrawn = (e) => /Withdrawn/.test(e.title) || /Withdrawn/.test(e.body);
+
+export function checkFoundation(root, { complete = false } = {}) {
+  const errors = [];
+  const warnings = [];
+  const info = [];
+  const P = {
+    proposal: 'docs/product/proposal.md',
+    prd: 'docs/product/PRD.md',
+    catalog: 'docs/features/catalog.md',
+    archReadme: 'docs/architecture/README.md',
+    domain: 'docs/architecture/domain-model.md',
+    system: 'docs/architecture/system-design.md',
+    stack: 'docs/architecture/tech-stack.md',
+    data: 'docs/architecture/database-design.md',
+    ui: 'docs/ui/README.md',
+    tests: 'docs/conventions/test-strategy.md',
+  };
+  const text = Object.fromEntries(Object.entries(P).map(([k, p]) => [k, read(join(root, p))]));
+  const status = {};
+  for (const [k, t] of Object.entries(text)) {
+    if (t === null) continue;
+    status[k] = parseStatus(t);
+    if (status[k].kind === 'missing' || status[k].kind === 'invalid') {
+      errors.push(`${P[k]}: Status line must be "Draft" or "Approved YYYY-MM-DD (owner)"`);
+    }
+  }
+  const placeholder = (k, e, field) => {
+    const v = e.fields[field];
+    if (v && v.includes('<')) (status[k]?.kind === 'approved' ? errors : warnings).push(`${P[k]}: ${e.id} "${field}" still has a placeholder`);
+  };
+
+  // --- Proposal
+  if (text.proposal !== null) {
+    const opts = parseEntries(text.proposal).filter((e) => e.id.startsWith('OPT-'));
+    if (opts.length < 2) errors.push(`${P.proposal}: needs at least two OPT- options (found ${opts.length})`);
+    for (const o of opts) if (!o.fields.screening) errors.push(`${P.proposal}: ${o.id} has no "Screening:"`);
+    const chosen = text.proposal.match(/^-\s+\*\*Chosen:\*\*\s*(OPT-\d+)/m)?.[1];
+    if (!chosen) {
+      (status.proposal?.kind === 'approved' ? errors : info).push(`${P.proposal}: no "Chosen: OPT-NN" in the decision`);
+    } else {
+      const o = opts.find((x) => x.id === chosen);
+      if (!o) errors.push(`${P.proposal}: chosen ${chosen} is not an option`);
+      else if (/^Eliminated/i.test(o.fields.screening ?? '')) errors.push(`${P.proposal}: chosen ${chosen} was eliminated in screening`);
+    }
+  }
+
+  // --- PRD
+  const prd = new Map();
+  if (text.prd !== null) {
+    const entries = parseEntries(text.prd);
+    for (const e of entries) {
+      if (prd.has(e.id)) errors.push(`${P.prd}: duplicate ID ${e.id}`);
+      prd.set(e.id, e);
+    }
+    const of = (pfx) => [...prd.values()].filter((e) => prefixOf(e.id) === pfx && !withdrawn(e));
+    const exists = (id) => prd.has(id);
+    for (const g of of('G')) {
+      if (!of('SC').some((sc) => idsIn(sc.fields.measures).includes(g.id))) errors.push(`${P.prd}: ${g.id} has no success metric (SC- "Measures:")`);
+    }
+    for (const sc of of('SC')) {
+      for (const f of ['measures', 'baseline', 'target', 'population', 'method', 'window']) {
+        if (!sc.fields[f]) errors.push(`${P.prd}: ${sc.id} has no "${f[0].toUpperCase()}${f.slice(1)}:"`);
+        else placeholder('prd', sc, f);
+      }
+      for (const id of idsIn(sc.fields.measures)) if (!exists(id)) errors.push(`${P.prd}: ${sc.id} measures ${id}, which is not defined`);
+    }
+    for (const uj of of('UJ')) {
+      const sup = idsIn(uj.fields.supports).filter((i) => i.startsWith('G-'));
+      if (sup.length === 0) errors.push(`${P.prd}: ${uj.id} supports no goal`);
+      for (const id of sup) if (!exists(id)) errors.push(`${P.prd}: ${uj.id} supports ${id}, which is not defined`);
+      if (!of('REQ').some((r) => idsIn(r.fields.supports).includes(uj.id))) errors.push(`${P.prd}: ${uj.id} is not covered by any REQ-`);
+    }
+    for (const r of [...of('REQ'), ...of('QR')]) {
+      const sup = idsIn(r.fields.supports);
+      if (sup.length === 0) errors.push(`${P.prd}: ${r.id} has no "Supports:"`);
+      for (const id of sup) if (!exists(id)) errors.push(`${P.prd}: ${r.id} supports ${id}, which is not defined`);
+      if (!r.fields['verification basis']) errors.push(`${P.prd}: ${r.id} has no "Verification basis:"`);
+    }
+    for (const c of of('CON')) if (!c.fields.authority) errors.push(`${P.prd}: ${c.id} has no "Authority:"`);
+    for (const a of of('A')) {
+      if (!a.fields['if false']) errors.push(`${P.prd}: ${a.id} has no "If false:"`);
+      if (!a.fields['validate by']) errors.push(`${P.prd}: ${a.id} has no "Validate by:"`);
+    }
+  }
+  const activePrd = (pfx) => [...prd.values()].filter((e) => prefixOf(e.id) === pfx && !withdrawn(e)).map((e) => e.id);
+
+  // --- Catalog
+  const feats = new Map();
+  if (text.catalog !== null) {
+    for (const e of parseEntries(text.catalog).filter((x) => x.id.startsWith('FEAT-'))) {
+      if (feats.has(e.id)) errors.push(`${P.catalog}: duplicate ${e.id}`);
+      feats.set(e.id, e);
+    }
+    const covered = new Set();
+    for (const f of feats.values()) {
+      if (withdrawn(f)) continue;
+      for (const field of ['outcome', 'covers', 'depends on', 'priority']) {
+        if (!f.fields[field]) errors.push(`${P.catalog}: ${f.id} has no "${field}:"`);
+      }
+      for (const id of idsIn(f.fields.covers)) {
+        if (prd.size && !prd.has(id)) errors.push(`${P.catalog}: ${f.id} covers ${id}, which is not in the PRD`);
+        covered.add(id);
+      }
+      for (const d of idsIn(f.fields['depends on'])) {
+        if (d === f.id) errors.push(`${P.catalog}: ${f.id} depends on itself`);
+        else if (!feats.has(d) && !parseEntries(text.catalog).some((x) => x.id === d)) errors.push(`${P.catalog}: ${f.id} depends on ${d}, which is not in the catalog`);
+      }
+    }
+    for (const id of [...activePrd('REQ'), ...activePrd('UJ')]) {
+      if (!covered.has(id)) errors.push(`${P.catalog}: ${id} is not covered by any feature`);
+    }
+    // cycle detection
+    const state = new Map();
+    const visit = (id, path) => {
+      if (state.get(id) === 2) return;
+      if (state.get(id) === 1) {
+        errors.push(`${P.catalog}: dependency cycle ${[...path, id].join(' → ')}`);
+        return;
+      }
+      state.set(id, 1);
+      for (const d of idsIn(feats.get(id)?.fields['depends on'])) if (feats.has(d) && d !== id) visit(d, [...path, id]);
+      state.set(id, 2);
+    };
+    for (const id of feats.keys()) visit(id, []);
+    // order: a dependency must appear before its dependent
+    const pos = new Map([...feats.keys()].map((id, i) => [id, i]));
+    for (const f of feats.values()) {
+      for (const d of idsIn(f.fields['depends on'])) {
+        if (pos.has(d) && pos.get(d) > pos.get(f.id)) errors.push(`${P.catalog}: ${f.id} is listed before its dependency ${d}`);
+      }
+    }
+  }
+
+  // --- Feature folders and spec claims
+  const featRoot = join(root, 'docs/features');
+  if (existsSync(featRoot)) {
+    for (const name of readdirSync(featRoot)) {
+      const m = name.match(/^(FEAT-\d+)-/);
+      if (!m || !statSync(join(featRoot, name)).isDirectory()) continue;
+      if (text.catalog !== null && !feats.has(m[1])) errors.push(`docs/features/${name}: ${m[1]} is not in the catalog`);
+      const spec = read(join(featRoot, name, 'spec.md'));
+      const claims = spec?.match(/^>\s*\*\*Claims:\*\*\s*(.*)$/m)?.[1];
+      if (!claims || !prd.size) continue;
+      const coversOf = new Set(idsIn(feats.get(m[1])?.fields.covers));
+      for (const id of idsIn(claims)) {
+        if (!prd.has(id)) errors.push(`docs/features/${name}/spec.md: claims ${id}, which is not in the PRD`);
+        else if (feats.has(m[1]) && !coversOf.has(id)) warnings.push(`docs/features/${name}/spec.md: claims ${id}, which the catalog does not list under ${m[1]} "Covers:"`);
+      }
+    }
+  }
+
+  // --- Blueprint set
+  const blueprint = {};
+  if (text.archReadme !== null) {
+    const sec = section(text.archReadme, 'Blueprint set') ?? '';
+    for (const line of sec.split('\n')) {
+      const c = line.split('|').map((x) => x.trim());
+      const step = c[1]?.toLowerCase();
+      if (!['system', 'data', 'ui'].includes(step)) continue;
+      const a = c[2]?.toLowerCase();
+      blueprint[step] = a === 'required' ? 'required' : a === 'not applicable' ? 'na' : 'invalid';
+      if (blueprint[step] === 'invalid') errors.push(`${P.archReadme}: Blueprint set "${step}" must be "Required" or "Not applicable"`);
+      if (!c[3] || c[3].includes('<')) (status.archReadme?.kind === 'approved' ? errors : warnings).push(`${P.archReadme}: Blueprint set "${step}" has no basis`);
+    }
+    for (const s of ['system', 'data', 'ui']) if (!blueprint[s]) errors.push(`${P.archReadme}: Blueprint set has no row for "${s}"`);
+    for (const s of ['system', 'data', 'ui']) {
+      if (blueprint[s] === 'na' && text[s] !== null) errors.push(`${P[s]} exists but the Blueprint set marks ${s} Not applicable`);
+    }
+  }
+
+  // --- ADRs
+  const adrs = new Map();
+  const adrDir = join(root, 'docs/architecture/decisions');
+  if (existsSync(adrDir)) {
+    for (const name of readdirSync(adrDir).filter((n) => n.endsWith('.md') && n !== 'README.md')) {
+      const m = name.match(/^(ADR-\d{3,})-[a-z0-9]+(?:-[a-z0-9]+)*\.md$/);
+      const where = `docs/architecture/decisions/${name}`;
+      if (!m) {
+        errors.push(`${where}: file name must be ADR-NNN-<kebab-slug>.md`);
+        continue;
+      }
+      if (adrs.has(m[1])) errors.push(`${where}: duplicate ${m[1]}`);
+      const t = readFileSync(join(adrDir, name), 'utf8');
+      adrs.set(m[1], { where, text: t, status: parseStatus(t) });
+      const title = t.match(/^# (ADR-\d+):/m)?.[1];
+      if (title !== m[1]) errors.push(`${where}: title must start with "# ${m[1]}:"`);
+      const st = parseStatus(t);
+      if (st.kind === 'missing' || st.kind === 'invalid') errors.push(`${where}: invalid or missing Status line`);
+      const opts = (section(t, 'Considered options') ?? '').split('\n').filter((l) => /^### /.test(l));
+      if (opts.length < 2) errors.push(`${where}: "Considered options" needs at least two options (found ${opts.length})`);
+      const drivers = idsIn(section(t, 'Drivers'));
+      if (drivers.length === 0) errors.push(`${where}: "Drivers" cites no DRV-, QR- or CON- ID`);
+    }
+  }
+
+  // --- System design
+  const sysIds = new Set();
+  if (text.system !== null) {
+    const entries = parseEntries(text.system);
+    for (const e of entries) sysIds.add(e.id);
+    const drvs = entries.filter((e) => e.id.startsWith('DRV-'));
+    if (drvs.length === 0) errors.push(`${P.system}: no DRV- drivers`);
+    for (const d of drvs) {
+      const src = idsIn(d.fields.source);
+      if (src.length === 0) errors.push(`${P.system}: ${d.id} has no "Source:"`);
+      for (const id of src) if (prd.size && ['G', 'UJ', 'REQ', 'QR', 'CON'].includes(prefixOf(id)) && !prd.has(id)) errors.push(`${P.system}: ${d.id} cites ${id}, which is not in the PRD`);
+      if (!d.fields['addressed by']) errors.push(`${P.system}: ${d.id} has no "Addressed by:"`);
+      for (const id of idsIn(d.fields['addressed by'])) if (id.startsWith('ADR-') && !adrs.has(id)) errors.push(`${P.system}: ${d.id} is addressed by ${id}, which does not exist`);
+      if (!d.fields['verified by']) errors.push(`${P.system}: ${d.id} has no "Verified by:"`);
+    }
+    const mentioned = new Set(idsIn(text.system));
+    for (const qr of activePrd('QR')) if (!mentioned.has(qr)) errors.push(`${P.system}: ${qr} from the PRD appears nowhere (cite it in a driver or list it in §1.2)`);
+  }
+  // ADR driver references resolve
+  for (const { where, text: t } of adrs.values()) {
+    for (const id of idsIn(section(t, 'Drivers'))) {
+      if (id.startsWith('DRV-') && text.system !== null && !sysIds.has(id)) errors.push(`${where}: cites ${id}, which is not in the system design`);
+      if (['QR', 'CON', 'REQ'].includes(prefixOf(id)) && prd.size && !prd.has(id)) errors.push(`${where}: cites ${id}, which is not in the PRD`);
+    }
+  }
+
+  // --- Tech stack
+  if (text.stack !== null) {
+    const stks = parseEntries(text.stack).filter((e) => e.id.startsWith('STK-'));
+    if (stks.length === 0) errors.push(`${P.stack}: no STK- choices`);
+    for (const s of stks) {
+      if (!s.fields.choice) errors.push(`${P.stack}: ${s.id} has no "Choice:"`);
+      const cand = s.fields.candidates ?? '';
+      if (!/^Only:/i.test(cand) && cand.split(',').map((x) => x.trim()).filter(Boolean).length < 2) {
+        errors.push(`${P.stack}: ${s.id} needs at least two candidates, or "Only: <reason>"`);
+      }
+      for (const id of idsIn(s.fields['decided by'])) if (id.startsWith('ADR-') && !adrs.has(id)) errors.push(`${P.stack}: ${s.id} is decided by ${id}, which does not exist`);
+    }
+  }
+
+  // --- UI foundations
+  if (text.ui !== null) {
+    const tokens = text.ui.match(/^>\s*\*\*Tokens:\*\*\s*\[[^\]]*\]\(([^)]+)\)/m)?.[1];
+    if (!tokens) errors.push(`${P.ui}: no "Tokens:" link`);
+    else if (!existsSync(join(root, 'docs/ui', tokens))) errors.push(`${P.ui}: tokens file ${tokens} does not exist`);
+    if (!existsSync(join(root, 'docs/ui/prototype/index.html'))) errors.push(`${P.ui}: docs/ui/prototype/index.html does not exist`);
+  }
+
+  // --- Test strategy
+  if (text.tests !== null && text.system !== null) {
+    const ts = new Set(idsIn(text.tests));
+    for (const id of sysIds) {
+      if ((id.startsWith('QS-') || id.startsWith('FF-')) && !ts.has(id)) errors.push(`${P.tests}: ${id} from the system design has no check`);
+    }
+  }
+
+  // --- Convention files
+  const convs = [];
+  const convDir = join(root, 'docs/conventions');
+  if (existsSync(convDir)) {
+    for (const name of readdirSync(convDir).filter((n) => n.endsWith('.md') && n !== 'test-strategy.md' && n !== 'README.md')) {
+      const t = readFileSync(join(convDir, name), 'utf8');
+      const st = parseStatus(t);
+      if (st.kind === 'missing' || st.kind === 'invalid') errors.push(`docs/conventions/${name}: invalid or missing Status line`);
+      convs.push({ name: `docs/conventions/${name}`, status: st });
+    }
+  }
+
+  // --- Approval order
+  const required = (k) => (['system', 'data', 'ui'].includes(k) ? blueprint[k] !== 'na' : true);
+  const chain = ['proposal', 'prd', 'catalog', 'archReadme', 'domain', 'system', 'stack', 'data', 'ui', 'conventions', 'tests'];
+  const st = (k) => (k === 'conventions' ? null : status[k]);
+  const name = (k) => P[k] ?? 'docs/conventions/*.md';
+  const approvedIn = (k) => {
+    if (k !== 'conventions') return st(k);
+    if (convs.length === 0) return undefined;
+    if (convs.some((c) => c.status.kind !== 'approved')) return { kind: 'draft' };
+    return { kind: 'approved', date: convs.map((c) => c.status.date).sort().at(-1) };
+  };
+  for (let i = 1; i < chain.length; i++) {
+    const cur = approvedIn(chain[i]);
+    if (!cur || cur.kind !== 'approved') continue;
+    const minUp = chain[i] === 'conventions' ? convs.map((c) => c.status.date).sort()[0] : cur.date;
+    for (let j = 0; j < i; j++) {
+      const k = chain[j];
+      if (!required(k)) continue;
+      const up = approvedIn(k);
+      if (up === undefined && k === 'proposal') continue; // projects may begin with an existing PRD
+      if (!up || up.kind !== 'approved') errors.push(`${name(chain[i])} is Approved but ${name(k)} is not`);
+      else if (minUp < up.date) errors.push(`${name(chain[i])} was approved (${minUp}) before ${name(k)} (${up.date})`);
+    }
+  }
+
+  if (complete) {
+    for (const k of chain) {
+      if (!required(k)) continue;
+      const s = approvedIn(k);
+      if (s === undefined) errors.push(`${name(k)} is missing`);
+      else if (s.kind !== 'approved') errors.push(`${name(k)} is not Approved`);
+    }
+    for (const [id, a] of adrs) {
+      if (a.status.kind !== 'approved' && !/^>\s*\*\*Superseded by:\*\*/m.test(a.text)) errors.push(`${a.where}: ${id} is not Approved`);
+    }
+  }
+  return { errors, warnings, info };
+}
+
+function main(argv) {
+  const complete = argv.includes('--complete');
+  const [root] = argv.filter((a) => a !== '--complete');
+  if (!root) {
+    console.error('usage: check-foundation.mjs [--complete] <project-root>');
+    return 2;
+  }
+  if (!existsSync(join(root, 'docs'))) {
+    console.error(`ERROR ${root}: no docs/ folder`);
+    return 1;
+  }
+  const { errors, warnings, info } = checkFoundation(root, { complete });
+  for (const e of errors) console.log(`ERROR ${e}`);
+  for (const w of warnings) console.log(`WARN  ${w}`);
+  for (const i of info) console.log(`INFO  ${i}`);
+  if (errors.length === 0) console.log('OK    foundation');
+  return errors.length ? 1 : 0;
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  process.exitCode = main(process.argv.slice(2));
+}

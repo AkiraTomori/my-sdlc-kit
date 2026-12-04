@@ -1,0 +1,115 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { checkFoundation, parseEntries } from '../plugins/sdlc/scripts/check-foundation.mjs';
+
+const fixture = fileURLToPath(new URL('./fixtures/project', import.meta.url));
+const ADR = 'docs/architecture/decisions/ADR-001-full-text-search-in-postgres.md';
+
+// Copy the valid fixture, apply edits (fn → rewrite, null → delete, string → create), check, clean up.
+function variant(edits, opts) {
+  const root = mkdtempSync(join(tmpdir(), 'check-foundation-'));
+  cpSync(fixture, root, { recursive: true });
+  for (const [file, fn] of Object.entries(edits)) {
+    const p = join(root, file);
+    if (fn === null) rmSync(p, { recursive: true });
+    else if (typeof fn === 'string') {
+      mkdirSync(dirname(p), { recursive: true });
+      writeFileSync(p, fn);
+    } else writeFileSync(p, fn(readFileSync(p, 'utf8')));
+  }
+  try {
+    return checkFoundation(root, opts);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+const hasError = (r, re) => r.errors.some((e) => re.test(e));
+
+test('the example project passes, including --complete', () => {
+  assert.deepEqual(checkFoundation(fixture).errors, []);
+  assert.deepEqual(checkFoundation(fixture, { complete: true }).errors, []);
+});
+
+test('entries and fields are parsed at any heading level', () => {
+  const e = parseEntries('## 7. X\n\n### Area\n\n#### REQ-001: A\n\n- **Supports:** UJ-01\n\n### QR-01: B\n');
+  assert.deepEqual(e.map((x) => x.id), ['REQ-001', 'QR-01']);
+  assert.equal(e[0].fields.supports, 'UJ-01');
+});
+
+test('proposal needs two options and a chosen, non-eliminated option', () => {
+  const p = 'docs/product/proposal.md';
+  assert.ok(hasError(variant({ [p]: (t) => t.replace(/### OPT-02[\s\S]*?## 6/, '## 6') }), /at least two OPT- options/));
+  assert.ok(hasError(variant({ [p]: (t) => t.replace('**Chosen:** OPT-01', '**Chosen:** OPT-02') }), /OPT-02 was eliminated/));
+  assert.ok(hasError(variant({ [p]: (t) => t.replace('- **Chosen:** OPT-01\n', '') }), /no "Chosen: OPT-NN"/));
+});
+
+test('PRD traceability: goal without metric, journey without requirement, bad Supports', () => {
+  const p = 'docs/product/PRD.md';
+  assert.ok(hasError(variant({ [p]: (t) => t.replace('- **Measures:** G-01', '- **Measures:** none') }), /G-01 has no success metric/));
+  assert.ok(hasError(variant({ [p]: (t) => t.replaceAll('- **Supports:** UJ-01', '- **Supports:** G-01') }), /UJ-01 is not covered by any REQ-/));
+  assert.ok(hasError(variant({ [p]: (t) => t.replace('- **Supports:** UJ-01\n- **Verification basis:** a created', '- **Supports:** UJ-09\n- **Verification basis:** a created') }), /REQ-001 supports UJ-09, which is not defined/));
+  assert.ok(hasError(variant({ [p]: (t) => t.replace('- **Target:** median under 20 s\n', '') }), /SC-01 has no "Target:"/));
+  assert.ok(hasError(variant({ [p]: (t) => t.replace('- **Authority:** owner\n', '') }), /CON-01 has no "Authority:"/));
+});
+
+test('catalog: uncovered requirement, unknown cover, dependency cycle and order', () => {
+  const c = 'docs/features/catalog.md';
+  assert.ok(hasError(variant({ [c]: (t) => t.replace('REQ-002, UJ-01', 'UJ-01') }), /REQ-002 is not covered by any feature/));
+  assert.ok(hasError(variant({ [c]: (t) => t.replace('REQ-001, UJ-01', 'REQ-001, REQ-009, UJ-01') }), /covers REQ-009, which is not in the PRD/));
+  assert.ok(hasError(variant({ [c]: (t) => t.replace('- **Depends on:** none', '- **Depends on:** FEAT-002') }), /dependency cycle/));
+  assert.ok(hasError(variant({ [c]: (t) => t.replace('- **Depends on:** none', '- **Depends on:** FEAT-001') }), /FEAT-001 depends on itself/));
+});
+
+test('feature folders must be in the catalog and claims must exist in the PRD', () => {
+  assert.ok(hasError(variant({ 'docs/features/FEAT-009-x/spec.md': '# FEAT-009: X\n' }), /FEAT-009 is not in the catalog/));
+  const r = variant({ 'docs/features/FEAT-001-write/spec.md': '# FEAT-001: Write\n\n> **Claims:** REQ-001, REQ-007\n' });
+  assert.ok(hasError(r, /claims REQ-007, which is not in the PRD/));
+});
+
+test('system design: every QR appears, drivers cite real IDs and ADRs', () => {
+  const s = 'docs/architecture/system-design.md';
+  assert.ok(hasError(variant({ [s]: (t) => t.replace('- **Source:** QR-01', '- **Source:** REQ-002') }), /QR-01 from the PRD appears nowhere/));
+  assert.ok(hasError(variant({ [s]: (t) => t.replace('- **Addressed by:** ADR-001', '- **Addressed by:** ADR-007') }), /addressed by ADR-007, which does not exist/));
+  assert.ok(hasError(variant({ [s]: (t) => t.replace('- **Source:** CON-01', '- **Source:** CON-05') }), /cites CON-05, which is not in the PRD/));
+});
+
+test('ADRs need two options, drivers and a matching title', () => {
+  assert.ok(hasError(variant({ [ADR]: (t) => t.replace(/### Dedicated search engine[\s\S]*?## Decision/, '## Decision') }), /at least two options/));
+  assert.ok(hasError(variant({ [ADR]: (t) => t.replace('# ADR-001:', '# ADR-002:') }), /title must start with "# ADR-001:"/));
+  assert.ok(hasError(variant({ [ADR]: (t) => t.replace('- DRV-01\n', '- DRV-09\n') }), /cites DRV-09, which is not in the system design/));
+});
+
+test('stack choices need two candidates or a reason', () => {
+  const r = variant({ 'docs/architecture/tech-stack.md': (t) => t.replace('Node.js + Fastify, Node.js + Express', 'Node.js + Fastify') });
+  assert.ok(hasError(r, /STK-01 needs at least two candidates/));
+});
+
+test('test strategy must check every quality scenario and fitness function', () => {
+  const r = variant({ 'docs/conventions/test-strategy.md': (t) => t.replace(/\| CHK-002.*\n/, '') });
+  assert.ok(hasError(r, /FF-01 from the system design has no check/));
+});
+
+test('blueprint set governs which documents may exist and are required', () => {
+  assert.ok(hasError(variant({ 'docs/ui/README.md': '# UI\n\n> **Status:** Draft\n' }), /docs\/ui\/README\.md exists but the Blueprint set marks ui Not applicable/));
+  const r = variant({ 'docs/architecture/README.md': (t) => t.replace('| ui | Not applicable | example fixture keeps UI out |', '| ui | Required | web client |') }, { complete: true });
+  assert.ok(hasError(r, /docs\/ui\/README\.md is missing/));
+});
+
+test('UI foundations need their tokens and prototype', () => {
+  const edits = {
+    'docs/architecture/README.md': (t) => t.replace('| ui | Not applicable | example fixture keeps UI out |', '| ui | Required | web client |'),
+    'docs/ui/README.md': '# UI\n\n> **Status:** Draft\n> **Tokens:** [tokens.css](tokens.css)\n',
+  };
+  const r = variant(edits);
+  assert.ok(hasError(r, /tokens file tokens\.css does not exist/));
+  assert.ok(hasError(r, /prototype\/index\.html does not exist/));
+});
+
+test('approval order is enforced along the whole chain', () => {
+  assert.ok(hasError(variant({ 'docs/product/PRD.md': (t) => t.replace('Approved 2026-11-21 (owner)', 'Draft') }), /catalog\.md is Approved but docs\/product\/PRD\.md is not/));
+  assert.ok(hasError(variant({ 'docs/architecture/tech-stack.md': (t) => t.replace('Approved 2026-11-25', 'Approved 2026-11-23') }), /tech-stack\.md was approved \(2026-11-23\) before docs\/architecture\/system-design\.md/));
+});
