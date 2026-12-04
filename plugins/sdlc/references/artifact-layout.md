@@ -6,17 +6,30 @@ Default locations of the documents the workflow reads and writes in a project. T
 AGENTS.md                         working rules, docs map, scope routing          (owner: human; template from sdlc-kit)
 CLAUDE.md                         one line: @AGENTS.md                            (adapter)
 docs/
-  product/PRD.md                  REQ-, J- IDs, non-goals, quality targets        (owner: product; optional)
-  architecture/                   ADRs, system design, tech stack                 (owner: architecture)
-  conventions/                    cross-cutting rules, test-strategy.md           (owner: architecture)
+  product/
+    proposal.md                   problem, options OPT-, chosen direction          (owner: product proposal)
+    PRD.md                        G-, UJ-, REQ-, QR-, CON-, SC-, A-, DEP-          (owner: product prd)
+  architecture/
+    README.md                     index and Blueprint set                          (owner: architect domain)
+    domain-model.md               language, areas, INV-                            (owner: architect domain)
+    system-design.md              DRV-, building blocks, QS-, FF-                  (owner: architect system)
+    tech-stack.md                 STK- choices and versions                        (owner: architect stack)
+    database-design.md            data model, integrity, lifecycle                 (owner: architect data)
+    decisions/ADR-NNN-<slug>.md   one decision each                                (owner: the step that made it)
+  conventions/
+    <concern>.md                  CV- rules and their enforcement                  (owner: architect conventions)
+    test-strategy.md              test policy and CHK- catalogue                   (owner: architect tests)
   contracts/
     README.md                     layout, entry points, validate/lint commands    (owner: spec api step)
     openapi.yaml                  the editable API contract (or a split layout)    (owner: spec api step)
   data/
     schema baseline               the project's schema source (ORM schema, DDL)    (owner: implementation)
   ui/
-    README.md                     global UI rules, tokens, components              (owner: architecture or design system)
+    README.md                     global UI rules, components, states              (owner: architect ui)
+    tokens.css                    the single source of design tokens               (owner: architect ui)
+    prototype/                    browser-checked HTML/CSS/JS demonstration         (owner: architect ui)
   features/
+    catalog.md                    FEAT- list, coverage, dependencies, order        (owner: product catalog)
     FEAT-NNN-<slug>/
       spec.md                     behavior, rules, AC, specification set           (owner: spec behavior)
       api.md                      AC→operation coverage, residual semantics        (owner: spec api)

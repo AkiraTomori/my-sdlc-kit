@@ -6,16 +6,17 @@
 
 ## 1. Entry check
 
-- [ ] The invocation names an existing `FEAT-NNN` folder, or is `new: <title>`. For `new:`, allocate the next ID ([IDs §2](../../../references/ids-and-traceability.md#2-feature-folders)) and choose a short kebab-case slug.
-- [ ] Every feature this one depends on (from the feature catalog or PRD, if the project has one) has an **Approved** `spec.md`. If a dependency is not approved, stop: the step is blocked by it.
+- [ ] The invocation names a feature in the approved catalog (`docs/features/catalog.md`), or an existing `FEAT-NNN` folder. `new: <title>` is allowed only when the project has no catalog; with a catalog, a new feature is added through `/sdlc:product catalog` first.
+- [ ] When the project has architecture documents, `docs/conventions/test-strategy.md` (the last architect step) is **Approved**. For `new:`, allocate the next ID ([IDs §2](../../../references/ids-and-traceability.md#2-feature-folders)) and choose a short kebab-case slug.
+- [ ] Every feature this one depends on (`Depends on:` in the catalog) has an **Approved** `spec.md`. If a dependency is not approved, stop: the step is blocked by it.
 - [ ] If `spec.md` already exists and is **Approved**, this run is an amendment. Follow [Workflow Control §7](../../../references/workflow-control.md#7-amending-an-approved-artifact) and keep every existing ID.
 
 ## 2. Read set
 
 **Must read**
 - Project `AGENTS.md` (§2 docs map, §4 invariants) and the scoped `AGENTS.md` of folders the feature will touch.
-- The product requirements the feature claims (`REQ-`, `J-` in the PRD) when a PRD exists.
-- The domain glossary or model, when the project has one.
+- The product requirements the feature claims (`REQ-`, `UJ-` in the PRD) and the feature's entry in `docs/features/catalog.md` when a PRD exists.
+- `docs/architecture/domain-model.md` (language, invariants), when the project has one.
 - [Acceptance Criteria guide](acceptance-criteria.md).
 
 **Read when**
@@ -29,7 +30,7 @@ Always applies.
 
 ## 4. Procedure
 
-1. **Frame.** Write §1 Context in at most five sentences: who has which problem, what changes for them, and what stays the same. Link the claimed `REQ-`/`J-` IDs.
+1. **Frame.** Write §1 Context in at most five sentences: who has which problem, what changes for them, and what stays the same. Link the claimed `REQ-`/`UJ-` IDs; they must match the feature's `Covers:` in the catalog.
 2. **List the unknowns.** Before drafting rules, list every question the spec depends on and sort each into *fact* (look it up now) or *decision* (owner). With three or more connected decisions, run a grill round ([grill](../../grill/SKILL.md)): ask the whole frontier at once, each question numbered with a recommended answer. Write any decision still open into §10 as `OD-NN`.
 3. **Bound the scope (§2).** In scope and out of scope, each as a list. Every *out of scope* item says where that need goes instead (later feature, another feature, never), so reviewers can reject scope creep by pointing at it.
 4. **Actors and flow (§3).** Name each actor with what it is allowed to do and see. Write preconditions and the main flow as numbered *actor action → observable response* steps. Alternate and failure paths are not prose here: they become rules, transitions and scenarios.

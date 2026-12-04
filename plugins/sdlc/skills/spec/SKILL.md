@@ -30,7 +30,7 @@ Before anything else, read these shared rules. They are part of every step:
 
 Order is fixed: **behavior → api → data → ui → check**. A step whose row in the Specification Set (`spec.md` §11) says *Not applicable* is skipped. Its *Next* command points at the following applicable step.
 
-For a new feature, use `/sdlc:spec new: <title> behavior`. The behavior step allocates the next `FEAT-NNN` ([IDs §2](../../references/ids-and-traceability.md#2-feature-folders)) and shows the ID in its gate.
+Features normally come from the approved catalog (`/sdlc:product catalog`). In a project without a catalog, use `/sdlc:spec new: <title> behavior`. The behavior step allocates the next `FEAT-NNN` ([IDs §2](../../references/ids-and-traceability.md#2-feature-folders)) and shows the ID in its gate.
 
 ## Capability skills used by the steps
 

@@ -7,7 +7,7 @@ Remove these comments. The validator parses the Status line, the ID lines, the g
 
 > **Status:** Draft
 > **Owner:** <person or role who approves this spec>
-> **Claims:** <REQ-NNN, J-NN from the PRD, or "no PRD">
+> **Claims:** <REQ-NNN, UJ-NN from the PRD, or "no PRD">
 > **Depends on:** <FEAT-NNN list, or "none">
 
 ## 1. Context
@@ -41,7 +41,7 @@ Remove these comments. The validator parses the Status line, the ID lines, the g
 
 ## 4. Business rules
 
-- **BR-001:** <one domain policy, stated as a rule of the domain>. _(Source: <REQ-, confirmed decision, law, ADR>)_
+- **BR-001:** <one domain policy, stated as a rule of the domain>. _(Source: <REQ-, INV-, confirmed decision, law, ADR->)_
 
 ## 5. Functional requirements
 
@@ -66,7 +66,7 @@ Remove these comments. The validator parses the Status line, the ID lines, the g
 
 <Subject> MUST <measurable target> under <conditions>.
 
-- **Source:** <REQ-, law, project target>
+- **Source:** <QR-, law, project target>
 - **Assessed by:** <measurement, inspection or analysis>
 
 ## 8. Constraints

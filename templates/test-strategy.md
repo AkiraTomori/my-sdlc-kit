@@ -1,7 +1,11 @@
 # <Project name> — Test strategy
 
+> **Status:** Draft
+> **Owner:** <person or role>
+
 <!-- Copy to where the project keeps its conventions, then replace <...>. This file decides which tests to write, at which layer and when to run them.
-     Mechanics (harness, tooling) belong in each part's conventions. Do not write measurements or results of individual runs here. -->
+     Mechanics (harness, tooling) belong in each part's conventions. Do not write measurements or results of individual runs here.
+     §8 is filled by /sdlc:architect tests; the Status line is set when the owner approves it. -->
 
 The goal is a compact, high-signal suite, not a high test count. Test minimisation and test reuse are engineering objectives like any other.
 
@@ -73,3 +77,18 @@ There is no numeric cap. A new test must show an incremental benefit under §1. 
 | Final gate | `<verify command>` once; record HEAD, result, duration | Skip a mandatory check |
 | After the gate | Focused tests for each later change; verify again only if shared code or several modules changed | — |
 | Review, delta review, PR | Nothing new if HEAD equals the verified SHA or only docs changed: reuse the evidence and cite the SHA | Re-run the full suite just because a new stage started |
+
+## 8. Risk and check catalogue
+
+<!-- Filled by /sdlc:architect tests. One row per check. Every QS- and FF- from the system design maps to a check. -->
+
+| Check | Risk and source | Layer | Boundary exercised | Pass criterion | Runs | Tool |
+|---|---|---|---|---|---|---|
+| CHK-001 | <member data isolation, INV-03, DRV-02> | API integration | <HTTP API + real database> | <a member never reads another member's notes> | PR | <…> |
+| CHK-002 | <search latency, QS-01> | performance | <deployed staging build> | <p95 ≤ 1 s at 200 concurrent users for 15 min> | nightly | <…> |
+
+### Scaffold obligations
+
+| Layer | What scaffold sets up | Proof required |
+|---|---|---|
+| <API integration> | <test database, reset between tests> | <a test is discovered; a deliberate failing assertion fails the run; restoring it passes> |
