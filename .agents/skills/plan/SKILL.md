@@ -1,0 +1,50 @@
+---
+name: plan
+description: Plan one specified feature's delivery in gated steps (design, review, tickets), producing an approved design.md and optionally tickets, by running the design, code-review and to-tickets skills with entry checks; use only when the owner invokes a plan step for a feature ID.
+argument-hint: "<FEAT-ID> <design|review|tickets>"
+disable-model-invocation: true
+---
+
+# Plan
+
+**Invocation:** $ARGUMENTS
+
+Turn an approved specification set into an approved design (and, when the work is too big for one slice, tickets). This skill is a **router**: each step checks its entry conditions, runs the named parts of a capability skill, and closes with a gate. The method lives in the capability skills, which can also be called on their own.
+
+Shared rules: [Workflow Control](../../references/workflow-control.md), [IDs and Traceability](../../references/ids-and-traceability.md), [Artifact Layout](../../references/artifact-layout.md), and the project's `AGENTS.md` (§5.2 stages 2–4, §5.4 design layout, §5.5 slice size).
+
+## Steps
+
+| Invocation | Runs | Produces | Requires | Gate |
+|---|---|---|---|---|
+| `/sdlc:plan <FEAT> design` | [design](../design/SKILL.md) (all), with [database](../database/SKILL.md) / [frontend-ui-design](../frontend-ui-design/SKILL.md) only for choices the spec set leaves open | `docs/features/FEAT-NNN-<slug>/design.md` in **Proposed** | `/sdlc:spec <FEAT> check` passed | none: next is review |
+| `/sdlc:plan <FEAT> review` | [code-review](../code-review/SKILL.md) *Design review*, then fold findings into the design | design with review round in its header; **owner approval** recorded | `design.md` Proposed | **owner** approves the design |
+| `/sdlc:plan <FEAT> tickets` | [to-tickets](../to-tickets/SKILL.md) | `tickets.md` in the feature folder (or the owner's tracker) with `FEAT-NNN-TNN` IDs | design **Approved**; slice-size check says split | **owner** approves the breakdown |
+
+Order: **design → review → (tickets)**. `tickets` is skipped when one slice delivers the feature; then `Next` is `/sdlc:build <FEAT> prepare`.
+
+## Step details
+
+### design
+
+1. **Entry check:** the spec set is complete (`/sdlc:spec <FEAT> check` result, or run `check-spec.mjs --complete` and report it). Missing → stop; `Next` is the spec step that owns the gap.
+2. **Read:** `spec.md` (ACs in scope), `api.md`, `data-impact.md`, `ui.md`, the blueprint documents and ADRs they cite, `test-strategy.md`, and the code in the modules the slice touches (`repo_explorer` for broad searches).
+3. **Work:** follow [design](../design/SKILL.md) steps 1–8 with the project's layout. Link the spec set; never restate it. The test budget (§10) follows `test-strategy.md` and names existing tests to extend.
+4. **Self-check:** every AC in scope is mapped (§2); non-goals stated; owner decisions listed with recommendations; slice-size check done.
+5. **Close:** present the design as **Proposed**. No approval is requested yet.
+
+### review
+
+1. **Entry check:** `design.md` is Proposed.
+2. **Work:** run [code-review](../code-review/SKILL.md) as a *design review* (read-only). Classify findings (Blocker / Should fix / Deferred), fold accepted ones into the design, increase the round count in the header. Repeat while Blockers remain; a third round is a signal to discuss splitting or missing requirements with the owner.
+3. **Gate:** present the final design, the findings and how each was handled, and the decisions the owner must choose. Only the owner's explicit statement approves; record `APPROVED <date>` and the chosen D-items in the header. The design is then frozen.
+
+### tickets
+
+1. **Entry check:** design **Approved**; the slice-size check (`AGENTS.md` §5.5) recommends splitting, or the owner asks.
+2. **Work:** follow [to-tickets](../to-tickets/SKILL.md). Each ticket `FEAT-NNN-TNN` is a vertical slice with its ACs, dependencies and completion criteria, mapped to design §11 order.
+3. **Gate:** the owner approves the breakdown. Publish to a tracker only if the owner chooses one.
+
+Planning does not authorize code, migrations, commits or PRs.
+
+**Handoff:** end with the exit report ([Workflow Control §6](../../references/workflow-control.md#6-exit-report)); `Next` names exactly one command and is not run.

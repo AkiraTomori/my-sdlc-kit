@@ -2,31 +2,36 @@
 
 A verbatim mirror of [`plugins/sdlc/skills/`](../../plugins/sdlc/skills/) for a quick view of the skills the workflow has. **Do not edit here**: edit `plugins/sdlc/skills/` and copy again (`npm test` fails if the two differ).
 
-Each skill is a way of working, not tied to a product, framework, database, branch or phase. Project information comes from the `AGENTS.md` of the project in use.
+**Workflow** skills run one gated step per call (`/sdlc:<phase> [<ID>] <step>`) and route to the **capability** skills that hold the methods; every capability skill can also be called on its own (`/sdlc:<skill> <scope>`). No skill is tied to a product, framework, database or branch. Project information comes from the `AGENTS.md` of the project in use.
 
 | Group | Skill | Purpose | Invocation |
 | --- | --- | --- | --- |
-| Foundation | [product](product/SKILL.md) | Proposal (options → one direction), PRD and feature catalog, each gated | **Manual only** |
-| Foundation | [architect](architect/SKILL.md) | Domain, system + ADRs, stack, data, global UI + prototype, conventions, test strategy, each gated | **Manual only** |
-| Optional | [grill](grill/SKILL.md) | Walk the decision tree until nothing is silently assumed, before a spec | **Manual only** |
-| Core | [spec](spec/SKILL.md) | Specify one feature in gated steps: behavior → api → data → ui → check, with traceable IDs | **Manual only** |
-| Core | [design](design/SKILL.md) | Design user flows, module interfaces, data and failure behavior | Automatic or manual |
-| Core | [implement](implement/SKILL.md) | Build one approved slice: reuse inventory → test plan → test-first increments → simplify → self-check against the spec | **Manual only** |
-| Core | [verify](verify/SKILL.md) | Check observable behavior and report what actually ran (read-only) | Automatic or manual |
-| Core | [review](review/SKILL.md) | Review against the approved spec set: requirement matrix with code and test evidence, layer conformance, then engineering axes (forks Explore, read-only) | Automatic or manual |
-| Core | [pr](pr/SKILL.md) | Prepare a small, reviewable PR; never merge | **Manual only** |
-| Optional | [frontend-ui-design](frontend-ui-design/SKILL.md) | UI detail: states, accessibility, responsive layout, language | Automatic or manual |
-| Optional | [database](database/SKILL.md) | Persistent data, constraints, migrations, compatibility with existing data | Automatic or manual |
-| Capability | [api-contract-design](api-contract-design/SKILL.md) | Contract shape, status codes, errors, pagination, idempotency, compatibility (used by `spec api`) | Automatic or manual |
-| Capability | [data-impact](data-impact/SKILL.md) | Change against a pinned schema baseline: invariants, concurrency, existing rows, rollout (used by `spec data`) | Automatic or manual |
+| Workflow | [guide](guide/SKILL.md) | Explain the workflow, a step, or where the project stands; suggests the next command (read-only) | Automatic or manual |
+| Workflow | [product](product/SKILL.md) | Proposal (options → one direction), PRD and feature catalog, each gated | **Manual only** |
+| Workflow | [architect](architect/SKILL.md) | Domain, system + ADRs, stack, data, global UI + prototype, conventions, test strategy, each gated | **Manual only** |
+| Workflow | [spec](spec/SKILL.md) | Specify one feature in gated steps: behavior → api → data → ui → check, with traceable IDs | **Manual only** |
+| Workflow | [plan](plan/SKILL.md) | `design` → `review` (owner approval) → `tickets`; runs `design`, `code-review`, `to-tickets` | **Manual only** |
+| Workflow | [build](build/SKILL.md) | `prepare` (reuse inventory, test plan) → `run` (test-first, simplify) → `check` (requirement matrix, verify); runs `implement` and its skills | **Manual only** |
+| Workflow | [review](review/SKILL.md) | `assess`: spec-based code review with requirement matrix, findings, reviewed SHA and verdict; runs `code-review` | **Manual only** |
+| Workflow | [ship](ship/SKILL.md) | `pr` (no merge); `accept` per feature; runs `pr`, `verify` | **Manual only** |
+| Capability | [grill](grill/SKILL.md) | Walk the decision tree until nothing is silently assumed, before a spec | **Manual only** |
+| Capability | [sign-off](sign-off/SKILL.md) | Prepare an owner decision when the choice matters | **Manual only** |
 | Capability | [domain-modeling](domain-modeling/SKILL.md) | Terms, lifecycles, invariants and ownership when they block a spec or design | Automatic or manual |
-| Optional | [to-tickets](to-tickets/SKILL.md) | Cut agreed work into small, demoable tickets | **Manual only** |
-| Core | [tdd](tdd/SKILL.md) | Test plan from ACs and the design's test budget first, then one Red → Green → Refactor cycle per item | Automatic or manual |
-| Optional | [sign-off](sign-off/SKILL.md) | Prepare an owner decision when the choice matters | **Manual only** |
-| Optional | [diagnose](diagnose/SKILL.md) | Debug hard bugs: build a red reproduction loop first, then hypothesise, measure, fix when allowed | Automatic or manual |
-| Optional | [handoff](handoff/SKILL.md) | Pack the current session into a handoff document for a new one | **Manual only** |
+| Capability | [api-contract-design](api-contract-design/SKILL.md) | Contract shape, status codes, errors, pagination, idempotency, compatibility (used by `spec api`) | Automatic or manual |
+| Capability | [database](database/SKILL.md) | Persistent data, constraints, migrations, compatibility with existing data | Automatic or manual |
+| Capability | [data-impact](data-impact/SKILL.md) | Change against a pinned schema baseline: invariants, concurrency, existing rows, rollout (used by `spec data`) | Automatic or manual |
+| Capability | [frontend-ui-design](frontend-ui-design/SKILL.md) | UI detail: states, accessibility, responsive layout, language | Automatic or manual |
+| Capability | [design](design/SKILL.md) | Design user flows, module interfaces, data and failure behavior | Automatic or manual |
+| Capability | [to-tickets](to-tickets/SKILL.md) | Cut agreed work into small, demoable tickets | **Manual only** |
+| Capability | [implement](implement/SKILL.md) | Build one approved slice: reuse inventory → test plan → test-first increments → simplify → self-check against the spec | **Manual only** |
 | Capability | [clean-code](clean-code/SKILL.md) | Reuse-first survey before writing; readability rules while writing (used by `implement`) | Automatic or manual |
+| Capability | [tdd](tdd/SKILL.md) | Test plan from ACs and the design's test budget first, then one Red → Green → Refactor cycle per item | Automatic or manual |
 | Capability | [simplify](simplify/SKILL.md) | Behavior-preserving simplification of touched code, tests green before and after | Automatic or manual |
+| Capability | [verify](verify/SKILL.md) | Check observable behavior and report what actually ran (read-only) | Automatic or manual |
+| Capability | [diagnose](diagnose/SKILL.md) | Debug hard bugs: build a red reproduction loop first, then hypothesise, measure, fix when allowed | Automatic or manual |
+| Capability | [code-review](code-review/SKILL.md) | Review against the approved spec set: requirement matrix with code and test evidence, layer conformance, then engineering axes (forks Explore, read-only) | Automatic or manual |
+| Capability | [pr](pr/SKILL.md) | Prepare a small, reviewable PR; never merge | **Manual only** |
+| Capability | [handoff](handoff/SKILL.md) | Pack the current session into a handoff document for a new one | **Manual only** |
 | Imported | [ui-ux-pro-max](ui-ux-pro-max/SKILL.md) | UI/UX design research (nextlevelbuilder, `2de1134`, MIT); candidates only | Automatic or manual |
 | Imported | [ui-styling](ui-styling/SKILL.md) | Tailwind CSS / shadcn/ui implementation (nextlevelbuilder, `2de1134`, Apache-2.0) | Automatic or manual |
 

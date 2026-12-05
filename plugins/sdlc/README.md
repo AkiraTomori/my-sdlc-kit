@@ -4,39 +4,51 @@ A project-agnostic plugin of scoped skills, four optional agents and a shell gua
 
 ## Commands
 
+**Workflow** (one gated step per call, manual): `/sdlc:<phase> [<ID>] <step>`
+
+| Command | Steps |
+| --- | --- |
+| /sdlc:guide [question] | Read-only help: the workflow, a step, or where the project stands |
+| /sdlc:product <step> | proposal → prd → catalog (check) |
+| /sdlc:architect <step> | domain → system → stack → data → ui → conventions → tests |
+| /sdlc:spec <FEAT-ID> <step> | behavior → api → data → ui → check |
+| /sdlc:plan <FEAT-ID> <step> | design → review → tickets |
+| /sdlc:build <FEAT-ID\|TICKET-ID> <step> | prepare → run → check |
+| /sdlc:review <FEAT-ID\|TICKET-ID\|branch> assess | Spec-based code review: matrix, findings, reviewed SHA, verdict |
+| /sdlc:ship <FEAT-ID\|TICKET-ID\|branch> <step> | pr; accept (feature) |
+
+**Capability** (callable on their own, and run by workflow steps): `/sdlc:<skill> <scope>`
+
 | Command | Purpose |
 | --- | --- |
-| /sdlc:product <proposal\|prd\|catalog\|check> | Product direction, PRD and feature catalog, gated (manual) |
-| /sdlc:architect <domain\|system\|stack\|data\|ui\|conventions\|tests> | Project blueprint with ADRs and a UI prototype, gated (manual) |
-| /sdlc:grill <idea> | Optional interview until every decision is settled (manual) |
-| /sdlc:spec <FEAT-ID> <behavior\|api\|data\|ui\|check> | Specify one feature in gated steps with traceable IDs (manual) |
-| /sdlc:design <scope> | Design interfaces, semantics and failure behavior |
-| /sdlc:implement <approved-slice> | Deliver one authorized change |
-| /sdlc:verify <scope> | Run appropriate checks and report evidence |
-| /sdlc:review <change> | Review a diff or planning change |
-| /sdlc:pr <scope> | Prepare a bounded reviewable PR |
-| /sdlc:database <scope> | Optional data design and integrity |
-| /sdlc:api-contract-design <interface> | Contract shape, errors, compatibility |
-| /sdlc:data-impact <change> | Change against a pinned schema baseline |
+| /sdlc:grill <idea> | Interview until every decision is settled (manual) |
+| /sdlc:sign-off <decision> | Frame one consequential decision (manual) |
 | /sdlc:domain-modeling <question> | Terms, lifecycles, invariants, ownership |
-| /sdlc:frontend-ui-design <scope> | Optional user interface design |
-| /sdlc:to-tickets <scope> | Optional ticket decomposition |
-| /sdlc:tdd <scope> | Test plan first, then Red–Green–Refactor per item |
-| /sdlc:clean-code <change> | Reuse-first survey and readability rules while writing code |
-| /sdlc:simplify <paths> | Behavior-preserving simplification of touched code |
+| /sdlc:api-contract-design <interface> | Contract shape, errors, compatibility |
+| /sdlc:database <scope> | Data model design and integrity |
+| /sdlc:data-impact <change> | Change against a pinned schema baseline |
+| /sdlc:frontend-ui-design <scope> | Screens, states, accessibility, responsive layout |
 | /sdlc:ui-ux-pro-max <query> | Imported: UI/UX design research |
 | /sdlc:ui-styling <component> | Imported: Tailwind CSS / shadcn/ui implementation |
-| /sdlc:sign-off <decision> | Optional human decision support |
-| /sdlc:diagnose <symptom> | Optional loop-first bug diagnosis |
-| /sdlc:handoff <next-focus> | Optional session handoff document (manual) |
+| /sdlc:design <scope> | Interfaces, semantics, failure behavior, test budget |
+| /sdlc:to-tickets <scope> | Vertical ticket decomposition (manual) |
+| /sdlc:implement <slice> | A lane A change or a whole slice in one go (manual) |
+| /sdlc:clean-code <change> | Reuse-first survey and readability rules |
+| /sdlc:tdd <scope> | Test plan first, then Red–Green–Refactor per item |
+| /sdlc:simplify <paths> | Behavior-preserving simplification of touched code |
+| /sdlc:verify <scope> | Run checks and report evidence |
+| /sdlc:diagnose <symptom> | Loop-first bug diagnosis |
+| /sdlc:code-review <change> | Read-only review against the spec set |
+| /sdlc:pr <scope> | Open or update a PR without merging (manual) |
+| /sdlc:handoff <next-focus> | Session handoff document (manual) |
 
-Use any relevant skill directly. No mandatory orchestrator or automatic progression. Planning does not authorize implementation; PR creation does not authorize merge.
+Workflow steps check prerequisites, run named parts of capability skills and stop at a gate; they never advance on their own. Planning does not authorize implementation; PR creation does not authorize merge.
 
 ## Package structure
 
 - `.claude-plugin/plugin.json`: Claude Code metadata.
-- `skills/<name>/SKILL.md`: twenty-three skills (two imported, with `UPSTREAM.md`) (`product`, `architect`, `spec`, `implement`, `pr`, `sign-off`, `to-tickets`, `grill`, `handoff` are manual-only); some carry `references/` and `assets/` they load on demand.
-- `references/`: shared rules for multi-step workflow skills (step contract, IDs and traceability, artifact layout, writing `AGENTS.md`).
+- `skills/<name>/SKILL.md`: eight workflow skills (`guide`, `product`, `architect`, `spec`, `plan`, `build`, `review`, `ship`), twenty capability skills (two imported, with `UPSTREAM.md`); some carry `references/` and `assets/` they load on demand.
+- `references/`: shared rules for workflow skills (step contract, IDs and traceability, artifact layout, writing `AGENTS.md`).
 - `scripts/check-foundation.mjs` and `scripts/check-spec.mjs`: validators for the product/architecture documents and for a feature's specification set (Node >= 18, no dependencies).
 - `agents/*.md`: four optional agents — `repo_explorer` (read-only), `implementation_worker` (scoped writes), `test_engineer` (approved tests), `code_reviewer` (read-only). Manual choices, never automatic routes.
 - `hooks/hooks.json` + `hooks/guard-actions.mjs`: a `PreToolUse` guard for Bash, active whenever the plugin is enabled. Needs Node.js. It is a best-effort backstop, not a security boundary.

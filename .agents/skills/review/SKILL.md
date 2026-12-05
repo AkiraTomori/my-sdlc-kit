@@ -1,53 +1,32 @@
 ---
 name: review
-description: Review a code change, design or spec artifact against the approved spec set (spec.md acceptance criteria and rules, api.md and the contract, data-impact.md, ui.md) and design, building a requirement matrix with evidence, then checking correctness, security, data, tests and conventions; read-only.
-argument-hint: "[branch, PR, range or document]"
-allowed-tools: Read, Glob, Grep
-disallowed-tools: Edit, Write, NotebookEdit
-context: fork
-agent: Explore
-background: false
+description: Assess a built feature slice, ticket or lane A branch against its approved spec set and design in one gated step (assess), producing the requirement matrix, layer conformance, classified findings, the reviewed SHA and a verdict, by running the code-review skill with entry checks; use only when the owner invokes a review step.
+argument-hint: "<FEAT-ID|TICKET-ID|branch> assess"
+disable-model-invocation: true
 ---
 
 # Review
 
-**Invocation scope:** $ARGUMENTS. If absent, use only the explicitly requested task; ask when a material boundary is unclear.
+**Invocation:** $ARGUMENTS
 
-The approved spec set is the yardstick. A review answers, with evidence: **does this change do exactly what was approved, prove it with tests, and do nothing it should not?** Reviewer taste is not a finding.
+Decide, with evidence, whether a built change does exactly what was approved and is ready for a pull request. This skill is a **router** over [code-review](../code-review/SKILL.md), which holds the method and can also be called on its own (`/sdlc:code-review <change>`). It runs between `build` and `ship`, and again after every fix.
 
-## 1. Fix the scope and sources
+Shared rules: [Workflow Control](../../references/workflow-control.md), the project's `AGENTS.md` (§5.2 stage 8, §5.3 finding classes).
 
-1. Read the project's `AGENTS.md` and the scoped `AGENTS.md` of touched folders (Explore forks do not preload them).
-2. Identify the change: base and head (ask the parent for the diff and the head SHA if read-only tools cannot get them), and the lane.
-3. Collect the **sources of truth** for the change, in authority order from `AGENTS.md` §2: `spec.md`, `api.md` and the contract, `data-impact.md`, `ui.md`, the approved `design.md` (§2 is the scope boundary, §10 the test budget), ADRs, `docs/conventions/*.md`, `test-strategy.md`. Lane A: the PR's stated intent and the existing behavior.
-4. A source that is Draft, missing or contradicts another: stop that part of the review and report it (naming both sources). Never invent the missing requirement.
+## Steps
 
-## 2. Spec compliance (always first)
+| Invocation | Runs | Produces (in the response) | Requires | Result |
+|---|---|---|---|---|
+| `/sdlc:review <ID> assess` | [code-review](../code-review/SKILL.md) §1–§4 as a **code review**, read-only | requirement matrix, API/data/UI conformance tables, findings by class, what could not be verified, **reviewed SHA**, verdict | lane B: `/sdlc:build <ID> check` passed at the current HEAD; lane A: a branch with the change and its verification | *ready for PR* → `/sdlc:ship <ID> pr`; *changes required* → `/sdlc:build <ID> run` |
 
-Follow [spec-compliance.md](references/spec-compliance.md):
+`<ID>` is a feature ID, a ticket ID `FEAT-NNN-TNN`, or a branch name for lane A.
 
-1. **Requirement matrix.** Every AC, FR and BR in `design.md` §2 scope → status (*Implemented*, *Partial*, *Missing*, *Incorrect*, *Not verifiable*) → code evidence (`path:line`) → test evidence (the test that proves it, at the planned level).
-2. **Layer conformance** for each layer the change touches: API (operations, status codes, error types, auth, schemas vs contract and `api.md`), data (structures, constraints, concurrency mechanisms, migration intent vs `data-impact.md`), UI (screens, every state, copy keys, tokens, accessibility vs `ui.md` and `docs/ui/`).
-3. **Scope.** Behavior beyond `design.md` §2 or the ACs is listed; it is a finding when it contradicts a non-goal or adds unapproved surface (endpoint, field, screen, dependency).
+## Step rules
 
-## 3. Engineering axes
+1. **Entry check.** Identify base and head, and confirm the last `build check` (or lane A verification) ran at this HEAD. If HEAD moved since, ask for a new `build check` first.
+2. **First review or delta.** If this ID was already assessed at an earlier SHA, review only `<reviewed-sha>..HEAD` as a *delta review* and say which rows of the previous matrix changed. Otherwise review the whole change.
+3. **Independent.** The review is read-only and does not fix anything. It runs in a separate context (`code-review` forks the Explore agent); the `code_reviewer` agent may be used instead.
+4. **Sources only.** Every finding cites the spec set, the design, an ADR, a `CV-` rule or a concrete defect. A finding that changes behavior or scope goes back to `/sdlc:spec` or `/sdlc:plan` as an amendment, not into a quick fix.
+5. **Result.** Present the matrix, findings (Blockers first) and verdict. Nothing is recorded in project documents; the reviewed SHA and findings travel to the PR in `/sdlc:ship <ID> pr`. Accepting a Should-fix as Deferred, or waiving a delta review, is the owner's decision.
 
-Then apply [axes.md](references/axes.md) to the diff: correctness, security and privacy, data integrity and concurrency, tests (missing, redundant, weak), maintainability and reuse (duplicated helpers, ignored existing code, unreadable code), conventions (`CV-` rules), performance where a `QR-` or `QS-` applies, compatibility and operability. Do not report what CI checks deterministically (format, lint, types, generated-file drift).
-
-## 4. Findings and result
-
-Write findings with [findings.md](references/findings.md): class (**Blocker**, **Should fix**, **Deferred**, or the project's classes), the source it violates, `path:line` evidence, impact, and the smallest correction. Separate confirmed findings from questions. Then return:
-
-- the requirement matrix and conformance tables;
-- the findings, Blockers first;
-- what could not be verified and why;
-- **the reviewed SHA** (or "unknown");
-- a verdict: *ready for PR* (no Blocker), or *changes required*.
-
-## Other review kinds
-
-- **Design review** (scope is `design.md`): every AC in scope is mapped and testable; the test budget follows `test-strategy.md`; the design links and does not restate the spec set; data integrity, ownership, concurrency, failures and contracts are handled; no conflict with an ADR; slice size. State the review round; a third round suggests discussing a split with the owner.
-- **Spec artifact review** (scope is `spec.md`, `api.md`, `data-impact.md` or `ui.md`): run that step's self-check from the spec skill and report each item; run `check-spec.mjs` output if the parent provides it.
-- **Delta review** (scope `<reviewed-sha>..HEAD`): only those commits, and whether they change any row of the previous matrix.
-
-**Handoff:** When a useful next step exists, suggest at most one matching skill with its concrete scope; in a host supporting namespaced plugin slash commands, show the exact command. Never auto-run the next skill or infer permission to merge, deploy or change persistent data.
+**Handoff:** end with the exit report ([Workflow Control §6](../../references/workflow-control.md#6-exit-report)); `Next` names exactly one command and is not run.

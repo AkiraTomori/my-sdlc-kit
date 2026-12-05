@@ -1,0 +1,36 @@
+---
+name: guide
+description: Explain how to use the sdlc workflow, which phase and step to invoke next, what a command needs and produces, or where a project currently stands, by reading the workflow map and the project's document status lines; read-only. Use when someone asks how to use sdlc, what to run next, or is lost in the workflow.
+argument-hint: "[question]"
+allowed-tools: Read, Glob, Grep
+disallowed-tools: Edit, Write, NotebookEdit
+---
+
+# Guide
+
+**Question:** $ARGUMENTS. If absent, give the overview.
+
+Help a person or agent choose the right command. This skill is **read-only**: it changes no file, approves nothing, and never runs another skill. It suggests commands for the human to invoke.
+
+## Route the question
+
+| Question | Read |
+|---|---|
+| Overview, first use, "how does this work" | [Workflow Map](references/workflow.md) |
+| A specific phase or step (inputs, outputs, gate) | the Workflow Map row, then that phase's `SKILL.md` and, only if needed, its step file |
+| Approval, amendments, exit reports | [Workflow Control](../../references/workflow-control.md) |
+| IDs and what traces to what | [IDs and Traceability](../../references/ids-and-traceability.md) |
+| Where a file lives | [Artifact Layout](../../references/artifact-layout.md) |
+| Writing `AGENTS.md` | [Instructions Authoring](../../references/instructions-authoring.md) |
+| "Where are we / what next?" for this project | the procedure below |
+
+## Where are we?
+
+1. Read the project's `AGENTS.md` (lanes, owners, paths it overrides).
+2. Read the `Status:` line of each document that exists, in phase order: `docs/product/proposal.md`, `PRD.md`, `docs/features/catalog.md`, `docs/architecture/README.md` and the blueprint documents, `docs/conventions/test-strategy.md`, then each `docs/features/FEAT-*/` (`spec.md`, `api.md`, `data-impact.md`, `ui.md`, `design.md` header).
+3. The next command is the first step whose prerequisites are approved and whose own artifact is missing or Draft. For build, review and ship, say what must be checked (branch, last verification SHA, PR state) instead of guessing.
+4. State what you read, what is approved, what is missing, and the one suggested command. A status line is a declaration; say so when evidence is missing (for example, no validator run).
+
+## Answer
+
+Answer in the user's language. For a broad question: purpose, the phase map, how a step runs and closes, the human gates, then how to ask for detail. For a focused question: the direct answer first, a small table when useful. Present commands as suggestions, never as actions taken.

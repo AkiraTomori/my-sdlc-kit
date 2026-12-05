@@ -29,6 +29,7 @@ Stable IDs let a test, a contract, a migration or a review finding point at the 
 | Quality requirement | feature | `NFR-NNN` | `spec.md` §7 | `NFR-001` |
 | Acceptance criterion | feature | `AC-NNN` | `spec.md` §9, as a Gherkin tag | `@AC-012` |
 | Open decision | artifact | `OD-NN` | the artifact's *Open Decisions* section | `OD-03` |
+| Ticket | feature | `FEAT-NNN-TNN` | `tickets.md` in the feature folder (or the owner's tracker) | `FEAT-003-T02` |
 | Design decision | slice | `D-NN` | `design.md` §3 | `D-02` |
 
 Product-level `REQ-`/`QR-` and feature-level `FR-`/`NFR-` are different IDs on purpose: a feature requirement cites the product requirement it serves in its `Source:`.
