@@ -64,6 +64,16 @@ test('catalog: uncovered requirement, unknown cover, dependency cycle and order'
   assert.ok(hasError(variant({ [c]: (t) => t.replace('- **Depends on:** none', '- **Depends on:** FEAT-001') }), /FEAT-001 depends on itself/));
 });
 
+test('catalog: beneficiary, exclusions, demonstration and quality are required once approved', () => {
+  const c = 'docs/features/catalog.md';
+  assert.ok(hasError(variant({ [c]: (t) => t.replace(/- \*\*Demonstration:\*\* a signed-in.*\n/, '') }), /FEAT-001 has no "demonstration:"/));
+  const d = variant({ [c]: (t) => t.replace('Approved 2026-11-22 (owner)', 'Draft').replace(/- \*\*Excludes:\*\* sharing.*\n/, '') });
+  assert.ok(!hasError(d, /has no "excludes:"/) && d.warnings.some((w) => /FEAT-001 has no "excludes:"/.test(w)), 'a Draft catalog only warns');
+  assert.ok(hasError(variant({ [c]: (t) => t.replace('- **Quality:** none', '- **Quality:** fast') }), /"Quality:" must be "none" or name QR- IDs/));
+  assert.ok(hasError(variant({ [c]: (t) => t.replace('- **Quality:** QR-01', '- **Quality:** QR-07') }), /quality cites QR-07, which is not in the PRD/));
+  assert.ok(hasError(variant({ [c]: (t) => t.replace('- **Beneficiary:** student', '- **Beneficiary:** <role>') }), /"beneficiary" still has a placeholder/));
+});
+
 test('feature folders must be in the catalog and claims must exist in the PRD', () => {
   assert.ok(hasError(variant({ 'docs/features/FEAT-009-x/spec.md': '# FEAT-009: X\n' }), /FEAT-009 is not in the catalog/));
   const r = variant({ 'docs/features/FEAT-001-write/spec.md': '# FEAT-001: Write\n\n> **Claims:** REQ-001, REQ-007\n' });

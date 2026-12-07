@@ -1,7 +1,8 @@
 <!--
 Template for docs/features/catalog.md. Written by /sdlc:product catalog.
 One "### FEAT-NNN: title" heading per feature, in delivery order. The validator reads the Status line, the
-headings and the Covers / Depends on fields. Remove these comments.
+headings and every field below; Beneficiary, Excludes, Demonstration and Quality are required once Approved.
+Quality is "none" or "QR-NN: contribution" with QR- IDs from the PRD. Remove these comments.
 -->
 # Feature Catalog: <Product name>
 

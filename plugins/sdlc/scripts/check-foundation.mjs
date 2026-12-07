@@ -159,6 +159,18 @@ export function checkFoundation(root, { complete = false } = {}) {
       for (const field of ['outcome', 'covers', 'depends on', 'priority']) {
         if (!f.fields[field]) errors.push(`${P.catalog}: ${f.id} has no "${field}:"`);
       }
+      // What spec, acceptance and quality checks build on: required once the catalog is approved.
+      const catalogGap = status.catalog?.kind === 'approved' ? errors : warnings;
+      for (const field of ['beneficiary', 'excludes', 'demonstration', 'quality']) {
+        if (!f.fields[field]) catalogGap.push(`${P.catalog}: ${f.id} has no "${field}:"`);
+        else placeholder('catalog', f, field);
+      }
+      const quality = f.fields.quality ?? '';
+      if (quality && !/^none\b/i.test(quality)) {
+        const qrs = idsIn(quality).filter((id) => id.startsWith('QR-'));
+        if (qrs.length === 0 && !quality.includes('<')) errors.push(`${P.catalog}: ${f.id} "Quality:" must be "none" or name QR- IDs from the PRD`);
+        for (const id of qrs) if (prd.size && !prd.has(id)) errors.push(`${P.catalog}: ${f.id} quality cites ${id}, which is not in the PRD`);
+      }
       for (const id of idsIn(f.fields.covers)) {
         if (prd.size && !prd.has(id)) errors.push(`${P.catalog}: ${f.id} covers ${id}, which is not in the PRD`);
         covered.add(id);
