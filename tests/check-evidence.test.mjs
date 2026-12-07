@@ -90,7 +90,7 @@ test('evidence paths and branch items', () => {
 
 // ---- binding, on a real temporary repository
 
-function repo() {
+function repo({ code = true } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'check-evidence-'));
   const git = (...a) => execFileSync('git', ['-C', root, ...a], { encoding: 'utf8' }).trim();
   git('init', '-q', '-b', 'main');
@@ -112,8 +112,11 @@ function repo() {
   rmSync(join(root, feature, 'acceptance.md'));
   const base = commit('spec');
   git('checkout', '-q', '-b', 'feat/FEAT-001-reset');
-  write('src/reset.ts', 'export const reset = 1;\n');
-  const built = commit('build');
+  let built = base;
+  if (code) {
+    write('src/reset.ts', 'export const reset = 1;\n');
+    built = commit('build');
+  }
   // Write a review record of `sha` with `verdict`, as the review step does after the owner confirms.
   const review = (sha, verdict = 'ready for PR', kind = 'full', extra = '') => {
     const text = read(REVIEW)
@@ -217,5 +220,26 @@ test('binding: a commit after the review that changes only ticket states is allo
     assert.ok(has(r.check().errors, /change docs\/features\/FEAT-001-password-reset\/tickets\.md/));
   } finally {
     r.done();
+  }
+});
+
+test('binding: docs branches (spec/plan, acceptance) need no review record but may change only docs/', () => {
+  const r = repo();
+  try {
+    // repo() commits src/reset.ts on the branch; a docs branch carries documents only.
+    assert.ok(has(r.check('docs/FEAT-001-password-reset').errors, /docs branch .* changes files outside docs\/: src\/reset\.ts/));
+  } finally {
+    r.done();
+  }
+  const d = repo({ code: false });
+  try {
+    d.write('docs/features/FEAT-001-password-reset/design.md', '# Design\n');
+    d.commit('design');
+    assert.deepEqual(d.check('docs/FEAT-001-password-reset').errors, []);
+    d.write('docs/features/FEAT-001-password-reset/acceptance.md', '# Acceptance\n');
+    d.commit('acceptance');
+    assert.deepEqual(d.check('docs/accept-FEAT-001').errors, []);
+  } finally {
+    d.done();
   }
 });

@@ -227,11 +227,21 @@ export function checkReviewBinding({ root, featuresRel, head, base, branch, git 
   const folders = existsSync(featuresAbs) ? featureDirs(featuresAbs) : [];
   const folderOf = new Map(folders.map((d) => [basename(d).match(/^FEAT-\d{3,}/)?.[0], d]));
 
-  const items = new Set(itemsInBranch(branch));
+  // Documentation branches (docs/foundation, docs/FEAT-NNN-<slug>, docs/accept-FEAT-NNN) carry no built
+  // item, so their names select no review; in exchange they may change nothing outside docs/.
+  const docsBranch = /^docs\//.test(branch ?? '');
+  const items = new Set(docsBranch ? [] : itemsInBranch(branch));
   if (base) {
     const mb = tryGit(git, 'merge-base', base, headSha);
     if (!mb) errors.push(`cannot find a merge base of ${base} and head; fetch full history (fetch-depth: 0)`);
     else {
+      if (docsBranch) {
+        const outside = git('diff', '--name-only', mb, headSha).split('\n').filter((p) => p && !p.startsWith('docs/') && !p.startsWith(`${featuresRel.replace(/\/$/, '')}/`));
+        if (outside.length) {
+          const shown = outside.slice(0, 5).join(', ') + (outside.length > 5 ? `, … (${outside.length})` : '');
+          errors.push(`docs branch ${branch} changes files outside docs/: ${shown}; code goes on an item branch <type>/<ITEM-ID>-<slug> with a review`);
+        }
+      }
       const changed = git('diff', '--name-only', mb, headSha, '--', featuresRel).split('\n').filter(Boolean);
       for (const path of changed) {
         if (!/\/reviews\/[^/]+\.md$/.test(path) || !existsSync(join(root, path))) continue;
@@ -241,7 +251,7 @@ export function checkReviewBinding({ root, featuresRel, head, base, branch, git 
     }
   }
   if (items.size === 0) {
-    info.push('no FEAT item in the branch name or its review records: review binding not required (lane A)');
+    info.push(docsBranch ? `docs branch ${branch}: review binding not required` : 'no FEAT item in the branch name or its review records: review binding not required (lane A)');
     return { errors, info };
   }
 
