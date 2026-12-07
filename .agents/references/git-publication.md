@@ -76,3 +76,13 @@ When a required post-merge check fails:
 2. Through the feature's docs branch (`docs/FEAT-NNN-<slug>`, a `/sdlc:plan <FEAT> tickets` addition), add a **repair ticket**: next ticket number, State `READY`, details with `- **Repairs:** <ITEM-ID> — <check> failed at <sha7> (<run link>)` and `- **Added:** <date> (<owner>): <reason>`. Set the repaired ticket's State back to `IN-REVIEW` in the same commit. A single-slice feature is repaired by a ticket that `Repairs: FEAT-NNN`.
 3. The repair goes through build, review and ship like any ticket. Its PR sets both the repair and the repaired ticket to `DONE` (State-only for the repaired one), so main shows them DONE together once it merges.
 4. After the repair merges, verify the same required checks pass on the repaired default branch, and record both PRs and runs in the repair's PR. `check-status.mjs` fails while a ticket is `DONE` but its repair is open, and acceptance waits for every ticket.
+
+## 8. Release: authorize exposure separately
+
+Merging is not releasing. A merged slice reaches the default branch behind the exposure boundary its design names (§13: a flag left off, a build not released, infrastructure not applied), so unfinished behavior never reaches real users or resources.
+
+- If a merge would cross that boundary (the flag is missing, the default is on, a deploy runs on merge), fix it before merging.
+- Exposure happens only in `/sdlc:ship <FEAT> release`, after the feature is accepted (its Approved `acceptance.md` merged), and only with the owner's authorization for **the exact target** (environment, tenant, percentage) **and the exact revision or artifact** (merge SHA, build ID, image digest). An authorization for one target or revision does not extend to another.
+- Use the project's release mechanism from *Project settings*. The guard asks before deploy and publish commands; that prompt is a backstop, not the authorization.
+- After exposing, observe the target (the feature's acceptance checks or health signals that apply there) and report acceptance, merge, verified completion and exposure as four separate facts. A failure on the target is rolled back through the same mechanism when the owner authorizes it, and becomes a repair ticket (§7).
+- A deferred release follows the project's operational process; the feature stays accepted but not exposed.

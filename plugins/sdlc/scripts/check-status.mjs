@@ -88,6 +88,8 @@ export function checkFeatureStatus(dir, model, evidence, { environmentApproved }
   const design = read('design.md');
   const approvedDesign = design !== null && designApproved(design);
   if (design !== null) (approvedDesign ? errors : warnings).push(...checkTestMethods(design, approvedDesign));
+  // §13 Exposure boundary (added after earlier designs were frozen, so a missing section only warns).
+  if (design !== null && !/^## 13\. Exposure boundary/m.test(design)) warnings.push('design.md: no "## 13. Exposure boundary": say how merged work stays away from users until release, or why it needs nothing');
   const ticketsText = read('tickets.md');
   const reviews = evidence?.reviews ?? [];
   const readyReview = (item) => reviews.some((r) => r.item === item && r.verdict === 'ready for PR');

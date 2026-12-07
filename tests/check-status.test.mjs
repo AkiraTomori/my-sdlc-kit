@@ -231,3 +231,9 @@ test('an approved design with a bad method fails; a draft only warns', () => {
   const draft = feature({ design: bad.replace('**APPROVED 2026-12-04**', '**Proposed**'), ticketsMd: null, reviews: {} });
   assert.ok(!has(draft, /test-after/) && draft.warnings.some((w) => /test-after/.test(w)));
 });
+
+test('a design without an exposure boundary (§13) is flagged', () => {
+  assert.ok(feature().warnings.some((w) => /13\. Exposure boundary/.test(w)));
+  const withExposure = `${DESIGN}\n## 13. Exposure boundary\n\nFlag reset-v2, default off.\n`;
+  assert.ok(!feature({ design: withExposure }).warnings.some((w) => /Exposure/.test(w)));
+});

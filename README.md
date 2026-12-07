@@ -93,6 +93,7 @@ flowchart TD
     F --> G[Ship: PR<br/>owner merges]
     G -- next ticket --> E
     G -- all slices merged --> H[Ship: accept feature]
+    H -- owner authorizes target + revision --> R[Ship: release]
     H -- next feature in catalog order --> C
 ```
 
@@ -106,7 +107,7 @@ flowchart TD
 | **Plan** | The slice design, its review and owner approval, and tickets when the work must be split. | `/sdlc:plan <FEAT-ID> <design\|review\|tickets>` |
 | **Build** | Reuse inventory and test plan, test-first increments with a simplify pass, self-check against the spec and verification. | `/sdlc:build <FEAT-ID\|TICKET-ID> <prepare\|run\|check>` |
 | **Review** | Assess the built change against its spec set and design: requirement matrix with code and test evidence, layer conformance, findings, reviewed SHA, verdict. Changes no code; after the owner confirms, commits the review record bound to that SHA. | `/sdlc:review <FEAT-ID\|TICKET-ID\|branch> assess` |
-| **Ship** | Open the pull request; merge it only at the exact head the owner authorizes (or the owner merges); accept the feature once all its work is merged, through an acceptance record merged by its own PR. | `/sdlc:ship <FEAT-ID\|TICKET-ID\|branch> <pr\|merge\|accept>` |
+| **Ship** | Open the pull request; merge it only at the exact head the owner authorizes (or the owner merges); accept the feature once all its work is merged, and release it only to the target and revision the owner authorizes, through an acceptance record merged by its own PR. | `/sdlc:ship <FEAT-ID\|TICKET-ID\|branch> <pr\|merge\|accept\|release>` |
 
 These are skill invocations in Claude Code, not shell commands. A feature ID looks like `FEAT-001`, a ticket ID `FEAT-001-T01`; use the IDs allocated in your project. Steps recorded as *Not applicable* (architect's Blueprint set, spec's Specification set, plan's slice-size check) are skipped.
 
@@ -121,7 +122,7 @@ These are skill invocations in Claude Code, not shell commands. A feature ID loo
 | Plan | `design`: `design.md` Proposed, linked to the spec set, with test budget · `review`: design review rounds, **owner approval** · `tickets`: `FEAT-NNN-TNN` vertical slices in `tickets.md`, each with a State (`READY`/`BLOCKED` → `IN-PROGRESS` → `IN-REVIEW` → `DONE`, or `CANCELLED`) that the validators check against evidence |
 | Build | `prepare`: reuse inventory, test plan, **owner confirms** · `run`: Red → Green → Refactor per plan item, layer conformance, `simplify` · `check`: requirement matrix, sensitivity review, final gate at a recorded SHA |
 | Review | `assess`: requirement matrix with code and test evidence, API/data/UI conformance, findings by class, reviewed SHA, verdict, **owner confirms** → `reviews/<ID>-<sha7>.md`; again as a delta after each fix |
-| Ship | `pr`: branch `<type>/<ITEM-ID>-<slug>`, commits `… [<ITEM-ID>]`, PR linking the bound review record · `merge`: only the exact PR and head the owner authorized, `--match-head-commit`, never `--auto`/`--admin` · `accept`: `acceptance.md`, every AC → merged code → passing test on main, **owner accepts**, merged by its own PR |
+| Ship | `pr`: branch `<type>/<ITEM-ID>-<slug>`, commits `… [<ITEM-ID>]`, PR linking the bound review record · `merge`: only the exact PR and head the owner authorized, `--match-head-commit`, never `--auto`/`--admin` · `accept`: `acceptance.md`, every AC → merged code → passing test on main, **owner accepts**, merged by its own PR · `release`: expose through design §13's mechanism, only the authorized target and revision |
 
 ### Working with a step
 

@@ -58,3 +58,11 @@ row also names "verifier: <person>" and the procedure. The validator (check-stat
 ## 11. Order of work
 
 ## 12. Documents to update with the PR
+
+## 13. Exposure boundary
+
+<!-- How merged but unaccepted behavior stays away from real users and resources until /sdlc:ship <FEAT> release:
+the mechanism (feature flag <name>, default off; build not released; infrastructure not applied) and who can turn
+it on. Or "None needed:" with the reason the slice is safe to expose the moment it merges. -->
+
+<mechanism, default state, how it is turned on for which target>
