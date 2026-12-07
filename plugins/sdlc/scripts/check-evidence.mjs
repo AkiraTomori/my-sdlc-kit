@@ -255,6 +255,18 @@ export function withoutStates(text) {
     .join('\n');
 }
 
+/** tickets.md without the build-time records: ticket States and the "#### Tasks" sections build writes. */
+export function withoutBuildRecords(text) {
+  const out = [];
+  let skipping = false;
+  for (const line of withoutStates(text).split('\n')) {
+    if (/^#### Tasks\s*$/.test(line)) skipping = true;
+    else if (skipping && /^#{1,4} /.test(line)) skipping = false;
+    if (!skipping) out.push(line);
+  }
+  return out.join('\n');
+}
+
 /** Item IDs a branch name declares, e.g. feat/FEAT-003-T02-reset → FEAT-003-T02. */
 export function itemsInBranch(branch) {
   return [...new Set([...(branch ?? '').matchAll(/FEAT-\d{3,}(?:-T\d{2,})?/g)].map((m) => m[0]))];

@@ -37,6 +37,45 @@ export function checkTestMethods(design, approved) {
 }
 
 export const STATES = ['READY', 'BLOCKED', 'IN-PROGRESS', 'IN-REVIEW', 'DONE', 'CANCELLED'];
+export const TASK_STATES = ['TODO', 'DONE', 'CANCELLED'];
+
+/**
+ * The tasks of one ticket: the "#### Tasks" table build prepare writes into its details.
+ * Returns { found, tasks: [{ id, acs, test, state }] }.
+ */
+export function parseTasks(ticketsText, id) {
+  const details = ticketDetails(ticketsText, id);
+  if (!/^#### Tasks\s*$/m.test(details)) return { found: false, tasks: [] };
+  const { rows } = table(details, 'Tasks');
+  return { found: true, tasks: rows.map(([tid, covers, test, state]) => ({ id: tid, acs: ids(covers, /\bAC-\d{3,}\b/g), covers, test, state })) };
+}
+
+/** Task rules for one ticket: IDs, states, coverage of the ticket's ACs, and a test (or method) per task. */
+function checkTasks(ticketsText, t, reopened) {
+  const errors = [];
+  const warnings = [];
+  const { found, tasks } = parseTasks(ticketsText, t.id);
+  const where = `tickets.md: ${t.id}`;
+  if (found && tasks.length === 0) errors.push(`${where} has a Tasks section with no rows`);
+  const seen = new Set();
+  for (const k of tasks) {
+    if (!new RegExp(`^${t.id}-K\\d{2,}$`).test(k.id ?? '')) errors.push(`${where}: task "${k.id}" must be ${t.id}-KNN`);
+    if (seen.has(k.id)) errors.push(`${where}: duplicate task ${k.id}`);
+    seen.add(k.id);
+    if (!TASK_STATES.includes(k.state)) errors.push(`${where}: task ${k.id} state "${k.state}" must be one of ${TASK_STATES.join(', ')}`);
+    for (const ac of k.acs) if (!t.acs.includes(ac)) errors.push(`${where}: task ${k.id} covers ${ac}, which is not an AC of the ticket`);
+    if (!k.test || k.test === '—' || k.test === '-' || k.test.includes('<')) errors.push(`${where}: task ${k.id} names no test (the failing test it starts from, or "manual: <verifier>" / "test-after: <reason>" as design §10 allows)`);
+  }
+  const live = tasks.filter((k) => k.state !== 'CANCELLED');
+  if (tasks.length) for (const ac of t.acs) if (!live.some((k) => k.acs.includes(ac))) errors.push(`${where}: ${ac} is covered by no task that is not CANCELLED`);
+  if (t.state === 'IN-REVIEW' || t.state === 'DONE') {
+    const open = live.filter((k) => k.state !== 'DONE');
+    if (open.length) errors.push(`${where} is ${t.state} but task${open.length > 1 ? 's' : ''} ${open.map((k) => `${k.id} (${k.state})`).join(', ')} not DONE`);
+    if (!tasks.length && !t.repairs && !reopened) (t.state === 'DONE' ? warnings : errors).push(`${where} is ${t.state} without a "#### Tasks" table (build prepare writes the ticket's tasks)`);
+  }
+  if (tasks.length && (t.state === 'READY' || t.state === 'BLOCKED')) warnings.push(`${where} has tasks but is ${t.state}; build prepare sets it IN-PROGRESS with them`);
+  return { errors, warnings };
+}
 const STARTED = new Set(['IN-PROGRESS', 'IN-REVIEW', 'DONE']);
 const TICKET_RE = /^(FEAT-\d{3,})-T\d{2,}$/;
 const ids = (cell, re) => [...(cell ?? '').matchAll(re)].map((m) => m[0]);
@@ -161,6 +200,9 @@ export function checkFeatureStatus(dir, model, evidence, { environmentApproved }
     // A ticket reopened for a repair does not invalidate work that started while it was DONE.
     const underRepair = new Set(tickets.filter((x) => x.repairs && x.state !== 'DONE' && x.state !== 'CANCELLED').map((x) => x.repairs));
     for (const t of tickets) {
+      const tk = checkTasks(ticketsText, t, underRepair.has(t.id));
+      errors.push(...tk.errors);
+      warnings.push(...tk.warnings);
       const missing = [];
       for (const d of t.deps) {
         if (d === t.id) errors.push(`tickets.md: ${t.id} depends on itself`);

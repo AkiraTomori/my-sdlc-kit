@@ -17,13 +17,13 @@ Shared rules: [Workflow Control](../../references/workflow-control.md), [Lanes a
 
 | Invocation | Runs | Produces (in the response) | Requires | Result |
 |---|---|---|---|---|
-| `/sdlc:review <ID> assess` | [code-review](../code-review/SKILL.md) §1–§4 as a **code review**, read-only for code | requirement matrix, API/data/UI conformance tables, findings by class, what could not be verified, **reviewed SHA**, verdict; after the owner confirms: the **review record** `reviews/<ID>-<sha7>.md` ([template](assets/review-record-template.md)) | lane B: `/sdlc:build <ID> check` passed at the current HEAD; lane A: a branch with the change and its verification | *ready for PR* → `/sdlc:ship <ID> pr`; *changes required* → `/sdlc:build <ID> run` |
+| `/sdlc:review <ID> assess` | [code-review](../code-review/SKILL.md) §1–§4 as a **code review**, read-only for code | requirement matrix, API/data/UI conformance tables, findings by class, what could not be verified, **reviewed SHA**, verdict; after the owner confirms: the **review record** `reviews/<ID>-<sha7>.md` ([template](assets/review-record-template.md)) | lane B: every task of the ticket `DONE` or `CANCELLED` and `/sdlc:build <ID> check` passed at the current HEAD; lane A: a branch with the change and its verification | *ready for PR* → `/sdlc:ship <ID> pr`; *changes required* → `/sdlc:build <ID> run` |
 
 `<ID>` is a ticket ID `FEAT-NNN-TNN`, or a branch name for lane A.
 
 ## Step rules
 
-1. **Entry check.** Identify base and head, and confirm the last `build check` (or lane A verification) ran at this HEAD. If HEAD moved since, ask for a new `build check` first.
+1. **Entry check.** Identify base and head, confirm every task in the ticket's `#### Tasks` table is `DONE` or `CANCELLED`, and confirm the last `build check` (or lane A verification) ran at this HEAD. The review covers the ticket as a whole, all its tasks together. If HEAD moved since, ask for a new `build check` first.
 2. **First review or delta.** If this ID was already assessed at an earlier SHA, review only `<reviewed-sha>..HEAD` as a *delta review* and say which rows of the previous matrix changed. Otherwise review the whole change.
 3. **Independent.** The review changes no code and fixes nothing. It runs in a separate context (`code-review` forks the Explore agent); the `code_reviewer` agent may be used instead. The only file this step writes is the review record (step 6).
 4. **Sources only.** Every finding cites the spec set, the design, an ADR, a `CV-` rule or a concrete defect. A finding that changes behavior or scope goes back to `/sdlc:spec` or `/sdlc:plan` as an amendment, not into a quick fix.

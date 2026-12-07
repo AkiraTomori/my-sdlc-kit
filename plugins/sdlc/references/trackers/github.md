@@ -31,6 +31,10 @@ At `/sdlc:plan <FEAT> tickets`, after the owner approved the breakdown (or an ad
 - Change the issue only for a State the repository already records. A label never moves first.
 - Read back every write (label and closure reason). If only part of a write landed, report it and fix that part before anything else.
 
+## Tasks
+
+Tasks (`FEAT-NNN-TNN-KNN`) live only in `tickets.md`. They are not mirrored as issues or sub-issues; the ticket's issue may link the `tickets.md` section.
+
 ## Check consistency
 
 `node <sdlc-kit>/plugins/sdlc/scripts/check-tracker.mjs [--repo <owner/name>] .` compares every ticket with its issue: title prefix, one matching `status:` label, `feature:` label, open/closed and the closure reason; an approved ticket without `Issue:` is an error. A ticket `DONE` on the default branch whose issue is still open is a warning (the post-merge checks may still be running). Exit 3 means `gh` could not read issues: the check is blocked, not passed. Run it at `plan tickets`, `ship merge` and `ship accept`; a project can add it to CI with `permissions: issues: read` and `GH_TOKEN: ${{ github.token }}`.

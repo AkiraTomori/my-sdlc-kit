@@ -13,3 +13,10 @@
 ### FEAT-001-T01: Reset by email, end to end
 
 - **Result:** a visitor resets the password with one single-use link
+
+#### Tasks
+
+| Task | Covers | Test first | State |
+|---|---|---|---|
+| FEAT-001-T01-K01 | AC-001; design §11 step 1 | `password-reset.spec.ts` "sends one email, same response" | DONE |
+| FEAT-001-T01-K02 | AC-002; design §11 step 2 | `password-reset.spec.ts` "refuses a used link" | DONE |

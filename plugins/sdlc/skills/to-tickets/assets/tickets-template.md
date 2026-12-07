@@ -36,6 +36,15 @@ Remove these comments.
 - **Design:** <design.md §11 steps it covers>
 - **Completion:** <the tests and checks that prove it, from design §10>
 
+<!-- Written by /sdlc:build FEAT-NNN-T01 prepare, not at planning. Every AC of the ticket in a live task;
+State TODO | DONE | CANCELLED; the ticket goes IN-REVIEW only when all are DONE or CANCELLED.
+#### Tasks
+
+| Task | Covers | Test first | State |
+|---|---|---|---|
+| FEAT-NNN-T01-K01 | AC-001; design §11 step 1 | `<file>` "<test name>" | TODO |
+-->
+
 ### FEAT-NNN-T02: <title>
 
 - **Result:** <…>

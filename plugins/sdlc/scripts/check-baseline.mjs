@@ -22,7 +22,7 @@ import { basename, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { checkFoundation } from './check-foundation.mjs';
 import { checkFeature, featureDirs, parseStatus } from './check-spec.mjs';
-import { checkFeatureEvidence, withoutStates } from './check-evidence.mjs';
+import { checkFeatureEvidence, withoutBuildRecords } from './check-evidence.mjs';
 import { checkFeatureStatus, designApproved, parseTickets, ticketOverrides } from './check-status.mjs';
 
 const ITEM_RE = /^(FEAT-\d{3,})(-T\d{2,})?$/;
@@ -159,7 +159,7 @@ export function checkBaselineTree(base, { stage = 'spec', item, featuresRel = 'd
       const a = join(dir, f);
       const b = join(localDir, f);
       if (!existsSync(a) && !existsSync(b)) continue;
-      const norm = (p) => (existsSync(p) ? (f === 'tickets.md' ? withoutStates(readFileSync(p, 'utf8')) : readFileSync(p, 'utf8')) : null);
+      const norm = (p) => (existsSync(p) ? (f === 'tickets.md' ? withoutBuildRecords(readFileSync(p, 'utf8')) : readFileSync(p, 'utf8')) : null);
       if (norm(a) !== norm(b)) warnings.push(`${f} in the working tree differs from the baseline; build follows the merged version (an amendment goes through its owning step)`);
     }
   }

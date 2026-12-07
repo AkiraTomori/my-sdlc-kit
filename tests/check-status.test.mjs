@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkFeature } from '../plugins/sdlc/scripts/check-spec.mjs';
-import { checkFeatureEvidence, withoutStates } from '../plugins/sdlc/scripts/check-evidence.mjs';
-import { checkFeatureStatus, designApproved, parseTickets } from '../plugins/sdlc/scripts/check-status.mjs';
+import { checkFeatureEvidence, withoutBuildRecords, withoutStates } from '../plugins/sdlc/scripts/check-evidence.mjs';
+import { checkFeatureStatus, designApproved, parseTasks, parseTickets } from '../plugins/sdlc/scripts/check-status.mjs';
 
 const fixture = fileURLToPath(new URL('./fixtures/features/FEAT-001-password-reset', import.meta.url));
 const REVIEW = readFileSync(join(fixture, 'reviews/FEAT-001-T01-1111111.md'), 'utf8').replace('**Item:** FEAT-001-T01', '**Item:** FEAT-001');
@@ -256,4 +256,45 @@ test('freshness: the design is approved after the spec set, the breakdown after 
   assert.ok(has(stale, /design\.md: APPROVED 2026-12-01, before ui\.md was approved \(2026-12-04\)/));
   const early = feature({ ticketsMd: tickets().replace('Approved 2026-12-05', 'Approved 2026-12-03') });
   assert.ok(has(early, /tickets\.md: approved 2026-12-03, before design\.md was APPROVED \(2026-12-04\)/));
+});
+
+// ---- tasks inside a ticket
+const TASKS = (rows) => `\n#### Tasks\n\n| Task | Covers | Test first | State |\n|---|---|---|---|\n${rows.join('\n')}\n`;
+const K = (n, covers, state = 'DONE', test = '`reset.spec.ts` "case"') => `| FEAT-001-T01-K0${n} | ${covers} | ${test} | ${state} |`;
+const withTasks = (rows, t1 = 'DONE', t2 = 'IN-PROGRESS') => tickets(t1, t2, TASKS(rows));
+
+test('tasks of a ticket are parsed from its details', () => {
+  const { found, tasks } = parseTasks(withTasks([K(1, 'AC-001; design §11 step 1')]), 'FEAT-001-T01');
+  assert.equal(found, true);
+  assert.deepEqual(tasks.map((k) => [k.id, k.acs, k.state]), [['FEAT-001-T01-K01', ['AC-001'], 'DONE']]);
+  assert.equal(parseTasks(tickets(), 'FEAT-001-T02').found, false);
+});
+
+test('a ticket under review has every task DONE and every AC covered by a task', () => {
+  assert.deepEqual(feature({ ticketsMd: withTasks([K(1, 'AC-001')]) }).errors, []);
+  assert.ok(has(feature({ ticketsMd: withTasks([K(1, 'AC-001', 'TODO')]) }), /FEAT-001-T01 is DONE but task FEAT-001-T01-K01 \(TODO\) not DONE/));
+  assert.ok(has(feature({ ticketsMd: withTasks([K(1, 'AC-001', 'CANCELLED'), K(2, 'none')]) }), /AC-001 is covered by no task that is not CANCELLED/));
+  assert.ok(has(feature({ ticketsMd: withTasks([K(1, 'AC-001, AC-002')]) }), /task FEAT-001-T01-K01 covers AC-002, which is not an AC of the ticket/));
+});
+
+test('task IDs, states and tests are well formed', () => {
+  assert.ok(has(feature({ ticketsMd: withTasks([K(1, 'AC-001'), K(1, 'AC-001')]) }), /duplicate task FEAT-001-T01-K01/));
+  assert.ok(has(feature({ ticketsMd: withTasks([K(1, 'AC-001').replace('FEAT-001-T01-K01', 'FEAT-001-T02-K01')]) }), /task "FEAT-001-T02-K01" must be FEAT-001-T01-KNN/));
+  assert.ok(has(feature({ ticketsMd: withTasks([K(1, 'AC-001', 'WIP')]) }), /state "WIP" must be one of TODO, DONE, CANCELLED/));
+  assert.ok(has(feature({ ticketsMd: withTasks([K(1, 'AC-001', 'DONE', '—')]) }), /task FEAT-001-T01-K01 names no test/));
+  assert.ok(has(feature({ ticketsMd: tickets('DONE', 'IN-PROGRESS', '\n#### Tasks\n\n| Task | Covers | Test first | State |\n|---|---|---|---|\n') }), /has a Tasks section with no rows/));
+});
+
+test('IN-REVIEW needs tasks; a DONE ticket from before tasks only warns', () => {
+  const inReview = feature({ ticketsMd: tickets('IN-REVIEW', 'BLOCKED') });
+  assert.ok(has(inReview, /FEAT-001-T01 is IN-REVIEW without a "#### Tasks" table/));
+  const legacy = feature({ ticketsMd: tickets('DONE', 'IN-PROGRESS') });
+  assert.ok(!has(legacy, /Tasks/) && legacy.warnings.some((w) => /FEAT-001-T01 is DONE without a "#### Tasks" table/.test(w)));
+});
+
+test('tasks are build records: the baseline comparison ignores them, review binding does not', () => {
+  const before = tickets('READY', 'BLOCKED');
+  const during = withTasks([K(1, 'AC-001', 'TODO')], 'IN-PROGRESS', 'BLOCKED');
+  assert.equal(withoutBuildRecords(before), withoutBuildRecords(during));
+  assert.notEqual(withoutStates(before), withoutStates(during));
 });
