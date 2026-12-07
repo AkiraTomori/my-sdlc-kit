@@ -41,6 +41,7 @@ Shared rules: [Workflow Control](../../references/workflow-control.md), [Lanes a
 - Refresh and check before merging: `gh pr view <PR> --json headRefOid,isDraft,statusCheckRollup` shows the authorized SHA, not a draft, every required check passed on that SHA; `check-artifacts.mjs --base <base> --head <SHA> --branch <branch> .` passes. Any difference stops the step and goes back to the owner.
 - Merge with `gh pr merge <PR> --merge --match-head-commit <SHA>` (the project's merge method from *Project settings*). Never `--auto`, never `--admin`; the guard denies both and any merge without a full `--match-head-commit`.
 - Read back the merge and report it. With a merge queue, report *pending merge* until the queue merges it.
+- With the github tracker, once the post-merge checks pass, close the ticket's issue as completed with `status:done` and run `check-tracker.mjs` ([GitHub tracker](../../references/trackers/github.md)); the PR body only says `Refs #N`.
 - Then read the required post-merge checks on the merge commit. Report merged, pending and verified separately. A failure is not delivery: follow [Git Publication §7](../../references/git-publication.md#7-verify-delivery-repair-a-failed-post-merge-check) (a repair ticket; the repaired ticket back to `IN-REVIEW`).
 
 ### accept

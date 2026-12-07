@@ -13,7 +13,7 @@ argument-hint: "[approved-spec]"
 2. Split work into narrow vertical slices that each deliver a meaningful user behavior, rather than separate frontend/backend/test phases.
 3. For each proposed ticket, give its ID (`FEAT-NNN-TNN`, numbered after the highest ever used in the feature), title, user-visible result, the ACs it delivers, prerequisites/blockers and completion criteria. Every AC in scope belongs to exactly one ticket. When written to the repository, the list lives in the feature folder as `tickets.md`, from the [template](assets/tickets-template.md): its State column starts at `READY` (no dependency, or every dependency `DONE`) or `BLOCKED`.
 4. Ask the owner whether the granularity and dependencies are right. Adjust before publication.
-5. Publish only to the tracker the owner has chosen, after they agree to the breakdown.
+5. Publish only to the tracker in *Project settings*, after the owner agrees to the breakdown: [local](../../references/trackers/local.md) (nothing beyond `tickets.md`) or [github](../../references/trackers/github.md) (one issue per ticket, its number recorded as `- **Issue:** #N`).
 
 Use domain language; omit brittle implementation file paths. A feature inventory, draft spec or classification alone is not permission to create a backlog or implement it.
 

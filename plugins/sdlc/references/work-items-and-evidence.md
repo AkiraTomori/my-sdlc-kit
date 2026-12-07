@@ -4,7 +4,7 @@ What a work item's state means, what evidence a gate leaves behind, and how exce
 
 ## 1. Work-item state
 
-A ticket's State lives in the State column of `tickets.md`; it is a claim that `check-status.mjs` checks against evidence on disk, and CI runs it on every PR.
+The tracker is set in *Project settings*: [local](trackers/local.md) (`tickets.md` is the tracker) or [github](trackers/github.md) (each ticket mirrored by an issue). In both, `tickets.md` is the source of truth. A ticket's State lives in the State column of `tickets.md`; it is a claim that `check-status.mjs` checks against evidence on disk, and CI runs it on every PR.
 
 | State | Set by | Requires |
 |---|---|---|

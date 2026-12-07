@@ -36,6 +36,7 @@ Approval of an artifact authorizes only the writes stated at its gate. A push, a
 | Default branch | `main` |
 | Merge method | merge commit (`gh pr merge --merge --match-head-commit <SHA>`) |
 | Features root | `docs/features` |
+| Tracker | <local / github (`<owner/name>`)> |
 | Code folders (lane B default deny) | `<apps/>`, `<packages/>` |
 | Spike scripts | `<scripts/spikes/>` |
 | Owner-only documents | <documents agents read and cite but never edit, or "none"> |
