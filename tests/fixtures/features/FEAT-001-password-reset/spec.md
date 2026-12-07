@@ -72,7 +72,7 @@ None.
 ```gherkin
 Feature: Password reset by email
 
-  @AC-001 @FR-001 @FR-002 @api @ui
+  @AC-001 @FR-001 @FR-002 @api @ui @acceptance
   Scenario: Request a reset link
     Given the visitor is on the sign-in screen
     When they request a password reset for "an@example.com"

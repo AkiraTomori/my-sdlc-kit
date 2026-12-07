@@ -92,6 +92,14 @@ test('a missing required artifact is info while drafting and an error with --com
 });
 
 test('unknown lower-case tags are errors', () => {
-  const r = variant({ 'spec.md': (t) => t.replace('@api @ui\n  Scenario: Request', '@api @frontend\n  Scenario: Request') });
+  const r = variant({ 'spec.md': (t) => t.replace('@api @ui @acceptance\n  Scenario: Request', '@api @frontend @acceptance\n  Scenario: Request') });
   assert.ok(hasError(r, /unknown tag @frontend/));
+});
+
+test('an approved spec needs at least one @acceptance scenario', () => {
+  const r = variant({ 'spec.md': (t) => t.replace(' @acceptance\n', '\n') });
+  assert.ok(hasError(r, /no scenario is tagged @acceptance/));
+  const d = variant({ 'spec.md': (t) => t.replace(' @acceptance\n', '\n').replace(/^> \*\*Status:.*$/m, '> **Status:** Draft') });
+  assert.ok(!hasError(d, /@acceptance/) && d.info.some((i) => /@acceptance/.test(i)), 'a Draft spec is only told');
+  assert.deepEqual([...variant({}).model.acceptanceAc], ['AC-001']);
 });

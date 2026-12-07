@@ -33,7 +33,8 @@ Tag rules (the validator checks them):
 
 - Exactly one `@AC-NNN` per scenario. It is never reused, even after the scenario is withdrawn.
 - At least one `@FR-NNN` or `@BR-NNN`: the requirement this scenario proves.
-- Layer tags `@api`, `@data`, `@ui` as decided in [behavior §4 step 11](behavior.md#4-procedure). Nothing else in lower case.
+- Layer tags `@api`, `@data`, `@ui` as decided in [behavior §4 step 12](behavior.md#4-procedure).
+- `@acceptance` on the one to three scenarios that prove the whole feature end to end through the product's real entry point: the catalog's `Demonstration:` and its main refusal. An Approved spec has at least one; `acceptance.md` §2 must show a passing feature-level check for each. Nothing else in lower case.
 - A withdrawn scenario keeps its tag line and gets `@withdrawn`; its body is replaced by a comment with the date and reason.
 
 ## 2. Writing good scenarios

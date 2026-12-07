@@ -155,6 +155,7 @@ export function checkFeature(dir, { complete = false } = {}) {
   const acSeen = new Set();
   const acLayers = new Map();
   const covered = new Set();
+  const acceptanceAc = new Set();
   for (const sc of scenarios) {
     const acs = sc.tags.filter((t) => /^@AC-\d{3,}$/.test(t)).map((t) => t.slice(1));
     const where = `scenario "${sc.title}"`;
@@ -173,17 +174,22 @@ export function checkFeature(dir, { complete = false } = {}) {
       else if (!withdrawn) covered.add(r);
     }
     for (const t of sc.tags) {
-      if (/^@[a-z]/.test(t) && !['@api', '@data', '@ui', '@withdrawn'].includes(t)) {
+      if (/^@[a-z]/.test(t) && !['@api', '@data', '@ui', '@acceptance', '@withdrawn'].includes(t)) {
         errors.push(`spec.md: ${ac} has unknown tag ${t}`);
       }
     }
     if (!withdrawn) acLayers.set(ac, new Set(LAYERS.filter((l) => sc.tags.includes(`@${l}`))));
+    if (!withdrawn && sc.tags.includes('@acceptance')) acceptanceAc.add(ac);
+  }
+  // Whole-feature acceptance: the catalog's demonstration, run end to end through the real entry point.
+  if (scenarios.length && acceptanceAc.size === 0) {
+    (specStatus.kind === 'approved' ? errors : info).push('spec.md: no scenario is tagged @acceptance (the catalog demonstration, end to end through the real entry point)');
   }
   for (const r of activeReq) {
     if (!covered.has(r)) errors.push(`spec.md: ${r} is not covered by any acceptance criterion`);
   }
   // What evidence records (reviews, acceptance) are checked against.
-  const model = { featId, specStatus, allAc: acSeen, activeAc: new Set(acLayers.keys()), allReq, activeReq };
+  const model = { featId, specStatus, allAc: acSeen, activeAc: new Set(acLayers.keys()), acceptanceAc, allReq, activeReq };
 
   // Specification set
   const set = parseSpecSet(spec);

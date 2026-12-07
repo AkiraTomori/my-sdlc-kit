@@ -167,6 +167,23 @@ export function checkAcceptance(text, model, reviews = []) {
   const ov = override.match(/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?Z)\s+accept-incomplete\s+\((.+?)\):\s*(.+)$/);
   if (override && !ov) errors.push(`${where}: Override must read "<UTC time>Z accept-incomplete (<owner>): <reason>; gaps: <AC and ticket IDs>"`);
   const waived = ov ? ov[3] : '';
+  // Each @acceptance AC is proven by a feature-level check on the integrated main branch.
+  const checks = table(text, 'Integration and acceptance checks');
+  const acsCol = checks.header.indexOf('acs');
+  const resultCol = checks.header.indexOf('result');
+  const proofOf = new Map();
+  if (acsCol >= 0) {
+    for (const row of checks.rows) {
+      for (const ac of (row[acsCol] ?? '').match(/\bAC-\d{3,}\b/g) ?? []) {
+        if (model && !model.allAc.has(ac)) errors.push(`${where}: check ${row[0]} cites ${ac}, which is not in spec.md`);
+        if (proofOf.get(ac) !== 'passed') proofOf.set(ac, row[resultCol]);
+      }
+    }
+  }
+  for (const ac of model?.acceptanceAc ?? []) {
+    if (!proofOf.has(ac)) errors.push(`${where}: ${ac} is tagged @acceptance but no row of "## 2. Integration and acceptance checks" lists it under ACs`);
+    else if (approved && proofOf.get(ac) !== 'passed' && !waived.includes(ac)) errors.push(`${where}: Approved but the acceptance check for ${ac} is "${proofOf.get(ac)}"`);
+  }
   if (approved) {
     for (const [ac, result] of seen) if (result !== 'passed' && !waived.includes(ac)) errors.push(`${where}: Approved but ${ac} is "${result}"`);
     if (!isNone(sectionBody(text, 'Gaps')) && !ov) errors.push(`${where}: Approved but "## 3. Gaps" is not "None"`);

@@ -40,13 +40,14 @@ Always applies.
 8. **Quality requirements (§7).** Only feature-specific, measurable ones (latency at a stated load, limits, retention, privacy, accessibility level), each with how it will be assessed. Every `QR-` in the feature's catalog `Quality:` becomes at least one `NFR-` with `Source:` that `QR-` and this feature's share of the target. Other inherited project-wide targets are linked, not copied.
 9. **Constraints (§8).** Imposed restrictions only (law, an external provider, an approved ADR), each with its source. Internal design preferences do not go here.
 10. **Acceptance criteria (§9).** Write Gherkin scenarios following the [Acceptance Criteria guide](acceptance-criteria.md): the happy path, every BR, every rejected transition, every permission denial, and the boundaries of every limit. Tag each scenario with its `@AC-NNN`, the `@FR-`/`@BR-` IDs it proves, and its layer tags.
-11. **Layer tags.** Tag an AC:
+11. **Acceptance scenarios.** Tag `@acceptance` on the one to three scenarios that turn the catalog's `Demonstration:` into Gherkin: end to end, through the real entry point, with no step that a mock could satisfy. They are what `/sdlc:ship <FEAT> accept` runs on the integrated main branch.
+12. **Layer tags.** Tag an AC:
     - `@api` when its outcome is observed through, or depends on, a call across a consumer-visible interface (HTTP, RPC, event, webhook, CLI, package API);
     - `@data` when its outcome depends on persisted state being created, changed, read in a new way or protected by an invariant the store enforces;
     - `@ui` when the actor performs it or sees its result in a user interface.
     An AC may carry several layer tags, or none (pure domain rule checked in unit tests).
-12. **Specification Set (§11).** For each of `api`, `data`, `ui`, record *Required* or *Not applicable* with a one-line basis. Required exactly when at least one AC carries that layer tag. The basis cites the tags ("AC-003, AC-005 are @api") or the reason none exist.
-13. **Self-check and validate** (below), then present the gate.
+13. **Specification Set (§11).** For each of `api`, `data`, `ui`, record *Required* or *Not applicable* with a one-line basis. Required exactly when at least one AC carries that layer tag. The basis cites the tags ("AC-003, AC-005 are @api") or the reason none exist.
+14. **Self-check and validate** (below), then present the gate.
 
 ## 5. Self-check
 
@@ -60,6 +61,7 @@ Always applies.
 - [ ] Every rejected transition in §6 has a scenario that also states what did **not** change.
 - [ ] No AC mentions an endpoint path, status code, table, column, component or CSS class.
 - [ ] Every *Out of scope* item says where the need goes.
+- [ ] At least one scenario is tagged `@acceptance` and follows the catalog's `Demonstration:` end to end.
 - [ ] §11 agrees with the layer tags.
 - [ ] No blocking `OD` remains open.
 - [ ] `check-spec.mjs` passes for this folder and `check-foundation.mjs` reports nothing for this spec, or their absence is reported.
