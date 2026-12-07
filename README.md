@@ -40,6 +40,7 @@ mkdir -p .claude && cp tools/sdlc-kit/templates/settings.json .claude/settings.j
 mkdir -p .github && cp tools/sdlc-kit/templates/pull_request_template.md .github/pull_request_template.md
 mkdir -p docs/conventions && cp tools/sdlc-kit/templates/test-strategy.md docs/conventions/test-strategy.md   # /sdlc:architect tests fills its §8
 mkdir -p .github/workflows && cp tools/sdlc-kit/templates/workflows/sdlc-artifacts.yml .github/workflows/sdlc-artifacts.yml   # CI gate, see below
+printf '/.sdlc/\n' >> .gitignore   # private session state: /sdlc:handoff writes .sdlc/HANDOFF.md
 
 # 3. Register the marketplace and install the plugin (once per machine)
 claude plugin marketplace add ./tools/sdlc-kit
@@ -124,11 +125,11 @@ These are skill invocations in Claude Code, not shell commands. A feature ID loo
 
 ### Working with a step
 
-1. **Invoke** one step. It checks its prerequisites from the documents on disk; if one is missing it stops and names the step that produces it.
+1. **Invoke** one step. The agent answers with `BEGIN /sdlc:…` (then `DURING` while the step is open). It checks its prerequisites; if one is missing it stops and names the step that produces it. A session has one open step at a time.
 2. **Review** the candidate at the gate: the files, what it decides, coverage, checks that ran (passed / failed / skipped / not run) and open decisions.
 3. **Approve** in words. Approval is recorded only in the artifact's `Status:` line (or the design header). It never authorizes a merge, a deploy or a migration on real data.
 4. **Merge** what the next phase depends on. Approvals count only once merged: the scaffold, spec and build entry checks read the default branch on the remote (`check-baseline.mjs`), not your working tree. Branches: `docs/foundation`, `chore/scaffold`, `docs/FEAT-NNN-<slug>` (spec set, design, tickets), `<type>/<ITEM-ID>-<slug>` (build → review → PR), `docs/accept-FEAT-NNN`.
-5. **Continue** with the `Next` command from the exit report, when you choose to. An approved artifact is frozen; changing it later is an amendment at its owning step, and everything citing a changed ID returns to Draft.
+5. **Close** the step by sending `END /sdlc:<phase> [<ID>] <step>`; only you can. The agent finishes what was approved and prints the exit report. **Continue** with its `Next` command when you choose to; `/sdlc:handoff` saves an open step to `.sdlc/HANDOFF.md` for another session. An approved artifact is frozen; changing it later is an amendment at its owning step, and everything citing a changed ID returns to Draft.
 
 The step contract, gate format and amendment rules are in [`workflow-control.md`](plugins/sdlc/references/workflow-control.md); IDs and coverage rules in [`ids-and-traceability.md`](plugins/sdlc/references/ids-and-traceability.md); file locations in [`artifact-layout.md`](plugins/sdlc/references/artifact-layout.md).
 

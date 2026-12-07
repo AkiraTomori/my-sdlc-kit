@@ -60,7 +60,7 @@ Then wait. Requested changes are applied, affected checks are rerun, and a new g
 
 ## 6. Exit report
 
-End every step, approved or not, with:
+Close every step, approved or not, with this report when the human sends `END` (§8). The same block, with `Result: awaiting approval`, ends the gate message:
 
 ```
 Step: /sdlc:<skill> [<ITEM-ID>] <step>
@@ -83,3 +83,19 @@ When later work shows that an approved artifact is wrong or incomplete:
 4. The amended artifact goes through its gate again. Every downstream artifact whose coverage cites a changed ID returns to *Draft* and passes its own gate again.
 
 Never edit an approved upstream artifact from inside a downstream step to make the downstream step fit.
+
+## 8. Sessions, markers and handoff
+
+A session has **at most one open step**, and a worktree has one coordinating session. Parallel tickets use separate worktrees (`git worktree add`), each with its own session and branch; agree ownership before two sessions write to the same branch. Subagents work inside the open step and its permissions.
+
+| Marker | Who writes it | When |
+|---|---|---|
+| `BEGIN /sdlc:<phase> [<ID>] <step>` | the agent | first line of the first response to a valid new invocation |
+| `DURING /sdlc:<phase> [<ID>] <step>` | the agent | first line of every later response while that step is open: feedback rounds, the gate, approved writes, a resume |
+| `END /sdlc:<phase> [<ID>] <step>` | **the human only** | closes the step |
+
+- The step stays open through its gate and its approved writes. Approval is still the owner's statement in words, recorded in the artifact's status line (§5); `END` records nothing and authorizes nothing beyond what was already approved.
+- When the human sends the matching `END`, finish only the actions already authorized, then print the exit report (§6) with its one `Next` command, and wait. Never send `END`, start the next step or treat elapsed time as `END`.
+- A new `/sdlc:` invocation while a step is open is not run: name the open step and ask the human to `END` it first (or to say that the new invocation restarts it).
+- Read-only `/sdlc:guide` and capability skills called on their own (lane A) use no markers and open no step.
+- **Handoff:** to carry an open step to another session, the owner asks for `/sdlc:handoff`, which writes `.sdlc/HANDOFF.md` in the worktree (ignored by git). The new session verifies the handoff's claims against the repository, then continues the open step with `DURING`; a fresh or restarted invocation uses `BEGIN`.

@@ -15,7 +15,7 @@ Guide: sdlc-kit plugins/sdlc/references/instructions-authoring.md. Remove these 
 <!-- sdlc:begin -->
 ## Project workflow
 
-This project is delivered with the **sdlc** workflow (Claude Code plugin `sdlc`, submodule `<tools/sdlc-kit>`). Ask `/sdlc:guide` how it works or what to run next. The human selects every step; the agent runs one step per invocation, stops at its gate and suggests one next command without running it.
+This project is delivered with the **sdlc** workflow (Claude Code plugin `sdlc`, submodule `<tools/sdlc-kit>`). Ask `/sdlc:guide` how it works or what to run next. The human selects every step and closes it with `END`; the agent runs one step per invocation (`BEGIN` / `DURING` markers), stops at its gate and suggests one next command without running it. Session state for a handoff lives in `.sdlc/` (ignored).
 
 Pick a lane before any change; if unsure, lane B. Lane B work goes through the gated stages, and application code is written only for a slice whose design is approved and merged. The rules are in the plugin's references; read the one a task needs, never restate them here:
 

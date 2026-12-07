@@ -1,6 +1,6 @@
 ---
 name: handoff
-description: Compact the current session into a short handoff document so a fresh agent session can continue the work; use only when the owner asks for a handoff.
+description: Save the current work thread as .sdlc/HANDOFF.md in the worktree (ignored by git) so a fresh session can resume it: the open workflow step, branch and revision, verified outcomes with their evidence, open decisions and one next action; use only when the owner asks for a handoff.
 argument-hint: "[what the next session will focus on]"
 disable-model-invocation: true
 ---
@@ -9,19 +9,32 @@ disable-model-invocation: true
 
 **Invocation scope:** $ARGUMENTS. Treat it as what the next session will focus on and tailor the document to it. If absent, cover the work in progress.
 
-Write a handoff document that lets a fresh agent continue without rereading this conversation. Save it to the OS temporary directory (`$TMPDIR`, else `/tmp`; `%TEMP%` on Windows), not inside the repository, and give the owner its path.
+Write a point-in-time snapshot that lets a fresh session continue without rereading this conversation. It is not a specification, an approval or evidence: approvals live in status lines, outcomes in evidence records and PRs. Writing it commits, pushes and approves nothing, and transfers no authority.
 
-## Contents
+## 1. Where it goes
 
-1. **Goal:** the outcome being worked toward, in one or two lines.
-2. **State:** what is done, what is in progress and what has not started. Separate what actually ran and passed from what is unverified.
-3. **Decisions:** what the owner confirmed and what is still open. Never present a proposal as approved.
-4. **Pointers:** specs, issues, PRs, branches, commits and files by path or URL. Reference them; do not copy their content.
-5. **Traps:** dead ends already tried, gotchas and constraints from `AGENTS.md` that the next session must respect.
-6. **Next step:** exactly one `/sdlc:<skill> <scope>` command for the next session to run first.
+`.sdlc/HANDOFF.md` at the root of the current worktree: it survives a reboot, stays with the branch's worktree, and is private to this machine. Before writing, prove it will not be committed:
 
-Keep it short enough to read in a minute. Redact secrets, credentials and personal data.
+1. `git ls-files -- .sdlc/HANDOFF.md` prints nothing (not tracked).
+2. `git check-ignore -q -- .sdlc/HANDOFF.md` exits 0 (ignored). Exit 1 means not ignored: stop and ask the owner to add `/.sdlc/` to `.gitignore` (the sdlc-kit setup does), or to name another private location.
 
-Writing a handoff does not commit, push or change project files.
+If a handoff already exists, read it first. Replace it only when it belongs to this work thread; otherwise ask before overwriting another thread's handoff.
+
+## 2. Contents
+
+Use the [template](assets/handoff-template.md):
+
+1. **Step state:** the open workflow step (`/sdlc:<phase> [<ID>] <step>`), *open* or *ended* (ended only if the human sent `END`), and where it stopped (before the gate, at the gate awaiting approval, approved with writes pending).
+2. **Working context:** worktree, branch, last checked revision, PR link, local uncommitted changes that must be preserved.
+3. **Verified outcomes and evidence:** what actually ran and passed, failed or is pending, each with its evidence (SHA, run link, record path). Separate verified results from what is unverified.
+4. **Decisions:** what the owner confirmed and what is still open (`OD-` IDs). Never present a proposal as approved.
+5. **Traps:** dead ends already tried, constraints the next session must respect.
+6. **Next action:** exactly one: resume the open step with `DURING` after rechecking its state, or the next `/sdlc:<skill> <scope>` command for the human to invoke.
+
+Keep it short enough to read in a minute. Redact secrets, credentials and personal data. Read the file back after writing and give the owner its path.
+
+## 3. Resuming from it
+
+The next session reads `.sdlc/HANDOFF.md`, then verifies every claim against the repository (branch, HEAD, status lines, evidence records, PR state) before acting. An open step resumes with `DURING` ([Workflow Control §8](../../references/workflow-control.md#8-sessions-markers-and-handoff)); anything else waits for the human to invoke it.
 
 <!-- Adapted from mattpocock/skills `handoff` (MIT, see LICENSE.mattpocock). -->
