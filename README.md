@@ -1,12 +1,12 @@
 # sdlc-kit
 
-A gated, traceable software-delivery workflow for **Claude Code**, packaged as a plugin you attach to any project as a **git submodule**. It takes a product from a first proposal to accepted features: decide the direction, write the PRD and feature catalog, establish the architecture, then specify, plan, build, review and ship each feature, with a human gate at every decision.
+A gated, traceable software-delivery workflow for **Claude Code**, packaged as a plugin you attach to any project as a **git submodule**. It takes a product from a first proposal to accepted features: decide the direction, write the PRD and feature catalog, establish the architecture, scaffold a codebase whose CI provably enforces its checks, then specify, plan, build, review and ship each feature, with a human gate at every decision.
 
 The plugin contains no business logic, stack or deadline from any project. What is specific to a project lives in that project's own `AGENTS.md` (a template is provided). Distilled from the way of working in Fablewelf, AskPay, DataMate and G-Scores.
 
 ## Why sdlc-kit?
 
-- **One command grammar.** Seven workflow phases, each run one step at a time: `/sdlc:<phase> [<ID>] <step>`.
+- **One command grammar.** Eight workflow phases, each run one step at a time: `/sdlc:<phase> [<ID>] <step>`.
 - **Gated, not automatic.** Every step checks its prerequisites, does one job, self-checks, and stops for the owner. It suggests exactly one next command and never runs it.
 - **Traceable.** Stable IDs link the chosen option to goals, requirements, features, drivers, ADRs, acceptance criteria, contracts, data changes, screens, tests and review findings. Validators check the links, and a CI gate runs them on every PR.
 - **Evidence, not claims.** Each confirmed review is recorded against the exact SHA it reviewed, and CI refuses a PR whose head drifted from it; a feature is accepted only when its acceptance record (every AC → merged PR → passing test) is merged.
@@ -53,7 +53,7 @@ If you change the submodule path, update `path` under `extraKnownMarketplaces` i
 /sdlc:guide
 ```
 
-For a new product, the first step is `/sdlc:product proposal`. For an existing codebase with a PRD and features already decided, start where your documents stop: `/sdlc:guide where are we?` reads their status lines and suggests the next step.
+For a new product, the first step is `/sdlc:product proposal`. An existing codebase still runs `/sdlc:scaffold` once: it records what already works and proves the CI gate. For an existing codebase with a PRD and features already decided, start where your documents stop: `/sdlc:guide where are we?` reads their status lines and suggests the next step.
 
 **Cloning a project that already has the submodule:** `git clone --recurse-submodules <project-url>` (or `git submodule update --init`).
 
@@ -83,7 +83,8 @@ Older repos (Fablewelf, AskPay, DataMate, G-Scores) have `plugins/sdlc/`, `.agen
 ```mermaid
 flowchart TD
     A[Product<br/>proposal → PRD → catalog] --> B[Architect<br/>domain → system → stack → data → UI → conventions → tests]
-    B --> C[Spec<br/>behavior → API → data → UI → check]
+    B --> S[Scaffold<br/>runtime → tests → CI, owner merges]
+    S --> C[Spec<br/>behavior → API → data → UI → check]
     C --> D[Plan<br/>design → review → tickets]
     D --> E[Build<br/>prepare → run → check]
     E --> F[Review<br/>assess]
@@ -99,6 +100,7 @@ flowchart TD
 | **Guide** | Explain the workflow, a step, or where the project stands. Read-only. | `/sdlc:guide [question]` |
 | **Product** | Choose a direction among compared options, define the PRD, cut the feature catalog. | `/sdlc:product <proposal\|prd\|catalog\|check>` |
 | **Architect** | Domain model, system design with drivers and ADRs, compared stack, data design, global UI with a browser-checked prototype, conventions, test strategy. | `/sdlc:architect <domain\|system\|stack\|data\|ui\|conventions\|tests>` |
+| **Scaffold** | A runnable codebase per the blueprint, a proven harness per test layer, CI required on the default branch, and proof that it fails on a deliberate failure; recorded in `docs/environment.md`. | `/sdlc:scaffold <runtime\|tests\|ci>` |
 | **Spec** | A feature's behavior and acceptance criteria, then its API, data and UI contracts, then a consistency check. | `/sdlc:spec <FEAT-ID> <behavior\|api\|data\|ui\|check>` |
 | **Plan** | The slice design, its review and owner approval, and tickets when the work must be split. | `/sdlc:plan <FEAT-ID> <design\|review\|tickets>` |
 | **Build** | Reuse inventory and test plan, test-first increments with a simplify pass, self-check against the spec and verification. | `/sdlc:build <FEAT-ID\|TICKET-ID> <prepare\|run\|check>` |
@@ -113,6 +115,7 @@ These are skill invocations in Claude Code, not shell commands. A feature ID loo
 |---|---|
 | Product | `proposal`: problem with evidence, 2–4 options (`OPT-`) screened and compared, one chosen · `prd`: goals `G-`, journeys `UJ-`, requirements `REQ-`, quality `QR-`, constraints `CON-`, metrics `SC-` · `catalog`: outcome-shaped features `FEAT-`, coverage, dependencies, order · `check` |
 | Architect | `domain`: language, invariants `INV-`, Blueprint set · `system`: drivers `DRV-`, ADRs, quality scenarios `QS-`, fitness functions `FF-` · `stack`: choices `STK-` with ≥ 2 candidates · `data` · `ui`: tokens, component states, prototype · `conventions`: rules `CV-` · `tests`: checks `CHK-`, final blueprint check |
+| Scaffold | `runtime`: layout, toolchain, services, verified commands · `tests`: harness per scaffold obligation, deliberate failure fails, restore passes · `ci`: verify job and PR-time `CHK-`s in CI, required checks read back, enforcement proof on the draft PR, **owner approves and merges** |
 | Spec | `behavior`: `BR-`, `FR-`, `NFR-`, Gherkin `AC-` with layer tags `@api @data @ui` · `api`: AC → operation → status and error type · `data`: AC → entity, invariants, concurrency, rollout · `ui`: AC → screen and state, state matrix, copy, accessibility · `check` |
 | Plan | `design`: `design.md` Proposed, linked to the spec set, with test budget · `review`: design review rounds, **owner approval** · `tickets`: `FEAT-NNN-TNN` vertical slices |
 | Build | `prepare`: reuse inventory, test plan, **owner confirms** · `run`: Red → Green → Refactor per plan item, layer conformance, `simplify` · `check`: requirement matrix, sensitivity review, final gate at a recorded SHA |
@@ -174,7 +177,7 @@ REQ / UJ ─► FR / BR / NFR ─► AC ─► operation / data change / screen 
 ```
 
 ```bash
-node tools/sdlc-kit/plugins/sdlc/scripts/check-foundation.mjs .                       # before each product/architect gate
+node tools/sdlc-kit/plugins/sdlc/scripts/check-foundation.mjs .                       # before each product/architect/scaffold gate
 node tools/sdlc-kit/plugins/sdlc/scripts/check-foundation.mjs --complete .            # at /sdlc:architect tests
 node tools/sdlc-kit/plugins/sdlc/scripts/check-spec.mjs docs/features                 # before each spec gate
 node tools/sdlc-kit/plugins/sdlc/scripts/check-spec.mjs --complete docs/features/FEAT-003-x   # at /sdlc:spec FEAT-003 check
@@ -222,7 +225,7 @@ This is an extra layer of defence, **not** a security boundary: indirect scripts
 ```
 .claude-plugin/marketplace.json   the repo root is a marketplace (name: sdlc-kit)
 plugins/sdlc/
-  skills/        workflow: guide product architect spec plan build review ship
+  skills/        workflow: guide product architect scaffold spec plan build review ship
                  capability: grill sign-off domain-modeling api-contract-design database data-impact
                    frontend-ui-design design to-tickets implement clean-code tdd simplify verify
                    diagnose code-review pr handoff

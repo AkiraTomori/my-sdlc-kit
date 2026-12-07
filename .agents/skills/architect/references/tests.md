@@ -49,4 +49,4 @@ Always applies.
 
 Present the test strategy, the risk-to-check table and the final blueprint check result. On approval, set `Status: Approved YYYY-MM-DD (<owner>)`.
 
-**Next:** `/sdlc:spec FEAT-NNN behavior` for the first feature in the catalog order (scaffolding the codebase, when the project has none yet, is approved separately per `AGENTS.md`).
+**Next:** `/sdlc:scaffold runtime`. The scaffold obligations above are what its `tests` step must prove.

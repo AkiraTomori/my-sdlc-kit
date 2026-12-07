@@ -26,25 +26,32 @@ export function parseHeader(text) {
   return out;
 }
 
-/** Rows of the first Markdown table under "## N. <title>", as arrays of trimmed cells (header and rule skipped). */
+/**
+ * Rows of the first Markdown table under the heading "<title>" (any level, optional "N. " prefix),
+ * as arrays of trimmed cells; the header row and the rule are skipped.
+ */
 export function tableRows(text, title) {
   const rows = [];
-  let inSection = false;
-  let seenRule = false;
+  let level = 0;
+  let state = 'seek'; // seek → header → body → done
+  let fence = false;
   for (const line of text.split('\n')) {
-    const h = line.match(/^## (?:\d+\.\s+)?(.+?)\s*$/);
+    if (/^\s*```/.test(line)) fence = !fence;
+    if (fence) continue;
+    const h = line.match(/^(#{1,6})\s+(?:\d+\.\s+)?(.+?)\s*$/);
     if (h) {
-      if (inSection) break;
-      inSection = h[1].toLowerCase() === title.toLowerCase();
+      if (level && h[1].length <= level) break;
+      if (!level && h[2].toLowerCase() === title.toLowerCase()) level = h[1].length;
       continue;
     }
-    if (!inSection || !line.trim().startsWith('|')) continue;
+    if (!level) continue;
+    const isRow = line.trim().startsWith('|');
+    if (state === 'body' && !isRow) break;
+    if (!isRow) continue;
     const cells = line.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
-    if (cells.every((c) => /^:?-+:?$/.test(c))) {
-      seenRule = true;
-      continue;
-    }
-    if (seenRule) rows.push(cells);
+    if (state === 'seek') state = 'header';
+    else if (state === 'header' && cells.every((c) => /^:?-+:?$/.test(c))) state = 'body';
+    else if (state === 'body') rows.push(cells);
   }
   return rows;
 }

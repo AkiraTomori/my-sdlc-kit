@@ -9,6 +9,7 @@ A verbatim mirror of [`plugins/sdlc/skills/`](../../plugins/sdlc/skills/) for a 
 | Workflow | [guide](guide/SKILL.md) | Explain the workflow, a step, or where the project stands; suggests the next command (read-only) | Automatic or manual |
 | Workflow | [product](product/SKILL.md) | Proposal (options → one direction), PRD and feature catalog, each gated | **Manual only** |
 | Workflow | [architect](architect/SKILL.md) | Domain, system + ADRs, stack, data, global UI + prototype, conventions, test strategy, each gated | **Manual only** |
+| Workflow | [scaffold](scaffold/SKILL.md) | Runtime → test harnesses → required CI with proof that it fails on a deliberate failure; `docs/environment.md` | **Manual only** |
 | Workflow | [spec](spec/SKILL.md) | Specify one feature in gated steps: behavior → api → data → ui → check, with traceable IDs | **Manual only** |
 | Workflow | [plan](plan/SKILL.md) | `design` → `review` (owner approval) → `tickets`; runs `design`, `code-review`, `to-tickets` | **Manual only** |
 | Workflow | [build](build/SKILL.md) | `prepare` (reuse inventory, test plan) → `run` (test-first, simplify) → `check` (requirement matrix, verify); runs `implement` and its skills | **Manual only** |
@@ -46,7 +47,7 @@ Command after installing the plugin: `/sdlc:<skill> <scope>`. For example `/sdlc
 5. Follow the repo's stack, conventions, branch strategy and approval boundaries. Ask before migrating existing data, touching production, creating external resources, destructive work or merging.
 6. Report what ran and what was not checked. Having documents does not mean being ready to deploy.
 7. **Handoff:** suggest at most **one** next skill with a concrete scope, and do not run it.
-8. Multi-step workflow skills (`product`, `architect`, `spec`) follow the shared rules in [`../references/`](../references/): step contract, gates, IDs and traceability, artifact layout, and how to write `AGENTS.md`.
+8. Multi-step workflow skills (`product`, `architect`, `scaffold`, `spec`) follow the shared rules in [`../references/`](../references/): step contract, gates, IDs and traceability, artifact layout, and how to write `AGENTS.md`.
 9. Where a project has its own lanes, approval gates or finding classes, follow its `AGENTS.md`; the full template is [`templates/AGENTS.md`](../../templates/AGENTS.md). Progress and outcomes live in the response, PR and issues, not in documents.
 
 ## Bundled agents (in `plugins/sdlc/agents/`)

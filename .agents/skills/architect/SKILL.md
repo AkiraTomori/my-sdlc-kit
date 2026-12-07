@@ -52,6 +52,6 @@ Order is fixed. `domain`, `stack`, `conventions` and `tests` always apply. `syst
 3. **Facts are checked.** Versions, support windows, licences and limits of a technology are looked up when a tool for it exists, with the date checked; otherwise they are marked *unverified* and cannot decide a choice alone.
 4. **Upstream is read-only.** A step that finds a product problem stops and sends it back to `/sdlc:product` as an amendment.
 5. **Validate before the gate.** Run `node <sdlc-kit>/plugins/sdlc/scripts/check-foundation.mjs <project-root>` and report its real output.
-6. **Design is not provisioning.** No repositories, cloud resources, accounts, installs or paid services are created. Scaffolding the codebase is a later, separately approved phase.
+6. **Design is not provisioning.** No repositories, cloud resources, accounts, installs or paid services are created. Building the codebase foundation is the next phase, [scaffold](../scaffold/SKILL.md).
 
-**Handoff:** end with the exit report from [Workflow Control §6](../../references/workflow-control.md#6-exit-report). After `tests`, `Next` is `/sdlc:spec FEAT-NNN behavior` for the first feature in the catalog order.
+**Handoff:** end with the exit report from [Workflow Control §6](../../references/workflow-control.md#6-exit-report). After `tests`, `Next` is `/sdlc:scaffold runtime`.

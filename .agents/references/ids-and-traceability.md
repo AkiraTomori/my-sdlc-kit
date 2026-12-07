@@ -71,6 +71,7 @@ Each link is recorded by the artifact on its **right**, citing IDs on its left:
 | QR, CON → DRV | `Source:` under each driver | Every QR appears in the system design (as a driver source or with a reason). **[checked]** |
 | DRV → ADR, QS, FF | `Addressed by:`, `Verified by:` | Cited ADRs exist; ADRs list at least two options. **[checked]** |
 | STK | `Candidates:` | At least two candidates or `Only:` with a reason. **[checked]** |
+| CHK → harness, CI job | `docs/environment.md` §4 *Checks*, §5 *Runs* | Every scaffold obligation has a harness with a proof; every `CHK-` that runs on PR is run by a harness or a CI job; *SDLC Artifacts Gate* is required; the enforcement proof shows a failed and a passed run. **[checked]** (errors once Approved) |
 | REQ/UJ → FR, BR | the `Source:` note under each FR and BR, and `Claims:` in `spec.md` | Every FR and BR names its source. Every claimed REQ/UJ exists in the PRD. **[checked]** |
 | FR, BR → AC | the Gherkin tags of each scenario (`@AC-004 @FR-002`) | Every FR is covered by at least one AC. Every AC cites at least one FR or BR. **[checked]** |
 | AC → layer | layer tags on the scenario: `@api`, `@data`, `@ui` | Set in the behavior step. They declare which downstream artifacts must cover the AC. |

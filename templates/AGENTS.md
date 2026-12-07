@@ -21,6 +21,7 @@ Every piece of information has exactly one owner. Others link to it, never resta
 | `docs/features/catalog.md` | Feature list, coverage of REQ/UJ, dependencies and delivery order |
 | `docs/architecture/` | `README.md` (Blueprint set), domain model (INV-), system design (DRV-, QS-, FF-), tech stack (STK-), database design, `decisions/ADR-NNN-*.md`, written by `/sdlc:architect` (§5.8) |
 | `docs/conventions/` | Engineering rules (CV-) and the [test strategy](docs/conventions/test-strategy.md) (CHK-) |
+| `docs/environment.md` | Verified commands, services, test harnesses, required CI checks and the enforcement proof, written by `/sdlc:scaffold` (§5.8) |
 | `<docs/features>/FEAT-NNN-<slug>/` | The feature's specification set, written by `/sdlc:spec` (§5.7): `spec.md` (behavior, BR/FR/NFR/AC IDs, specification set), `api.md` (AC → operation coverage, errors, compatibility), `data-impact.md` (baseline, changes, invariants, rollout), `ui.md` (screens, state matrix, AC → screen coverage); `design.md` (slice design; its header holds the owner approval; §2 is the scope boundary); and the **evidence records** (§7): `reviews/<ITEM>-<sha7>.md` written by `/sdlc:review`, `acceptance.md` written by `/sdlc:ship accept` |
 | `<docs/contracts>/` | The editable API contract (`<openapi.yaml>`) and its `README.md` (layout, validate/lint commands). Generated files are not edited by hand |
 | `docs/ui/` | Global UI rules (`README.md`), `tokens.css` and the browser-checked `prototype/`. Features link to it and never redefine it |
@@ -52,7 +53,7 @@ Skills of the `sdlc` plugin (submodule `<path>`) say *how* to do a step; this se
 
 ### 5.1 Stage 0: classify
 
-A project without an approved PRD, catalog and blueprint starts with the foundation phase (§5.8) before any lane B work.
+A project without an approved PRD, catalog, blueprint and environment starts with the foundation phase (§5.8) before any lane B work.
 
 Pick a lane first. If unsure, lane B.
 
@@ -152,7 +153,11 @@ The `spec` skill and its shared references own the procedure (`<path>/plugins/sd
 | F9 | Conventions | Every rule has scope and enforcement | **owner** | `/sdlc:architect conventions` |
 | F10 | Tests | Risk → check catalogue; every QS/FF has a check; final blueprint check with no Blocker | **owner** | `/sdlc:architect tests` |
 
-F5, F7 and F8 run only when the Blueprint set marks them Required. Validator: `node <path>/plugins/sdlc/scripts/check-foundation.mjs .` before every foundation gate; `--complete` at F10. Changing an approved foundation document is an amendment at its owning stage; every document that cites a changed ID returns to Draft. Scaffolding the codebase after F10 is a separate, owner-approved task.
+| F11 | Runtime | Layout per building block; toolchain at the stack's versions; services start; setup/run/inner-loop/verify commands ran on a clean checkout | **owner** confirms | `/sdlc:scaffold runtime` |
+| F12 | Test harness | Every scaffold obligation of the test strategy has a harness whose smoke test is discovered, fails on a deliberate assertion and passes when restored | **owner** confirms | `/sdlc:scaffold tests` |
+| F13 | CI | Verify job and every PR-time `CHK-` run in CI; *SDLC Artifacts Gate* and the verify job are **required** on the default branch (read back); a deliberate failure turned the required check red and its restoration green on the draft PR; `environment.md` Approved | **owner** approves; **owner merges** the scaffold PR | `/sdlc:scaffold ci` |
+
+F5, F7 and F8 run only when the Blueprint set marks them Required. Validator: `node <path>/plugins/sdlc/scripts/check-foundation.mjs .` before every foundation gate; `--complete` at F10. F11–F13 work on one branch, `chore/scaffold`, and one PR; lane B build work starts only after it is merged. Changing an approved foundation document is an amendment at its owning stage; every document that cites a changed ID returns to Draft.
 
 ## 6. Tests
 

@@ -19,6 +19,7 @@ docs/
   conventions/
     <concern>.md                  CV- rules and their enforcement                  (owner: architect conventions)
     test-strategy.md              test policy and CHK- catalogue                   (owner: architect tests)
+  environment.md                  verified commands, harnesses, required CI, proof (owner: scaffold)
   contracts/
     README.md                     layout, entry points, validate/lint commands    (owner: spec api step)
     openapi.yaml                  the editable API contract (or a split layout)    (owner: spec api step)
