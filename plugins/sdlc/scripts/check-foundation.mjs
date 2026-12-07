@@ -213,12 +213,29 @@ export function checkFoundation(root, { complete = false } = {}) {
       if (!m || !statSync(join(featRoot, name)).isDirectory()) continue;
       if (text.catalog !== null && !feats.has(m[1])) errors.push(`docs/features/${name}: ${m[1]} is not in the catalog`);
       const spec = read(join(featRoot, name, 'spec.md'));
-      const claims = spec?.match(/^>\s*\*\*Claims:\*\*\s*(.*)$/m)?.[1];
-      if (!claims || !prd.size) continue;
-      const coversOf = new Set(idsIn(feats.get(m[1])?.fields.covers));
-      for (const id of idsIn(claims)) {
-        if (!prd.has(id)) errors.push(`docs/features/${name}/spec.md: claims ${id}, which is not in the PRD`);
-        else if (feats.has(m[1]) && !coversOf.has(id)) warnings.push(`docs/features/${name}/spec.md: claims ${id}, which the catalog does not list under ${m[1]} "Covers:"`);
+      if (!spec || !prd.size) continue;
+      const where = `docs/features/${name}/spec.md`;
+      // What the catalog promises is what the spec owes: an approved spec that drifts is an error.
+      const gap = parseStatus(spec).kind === 'approved' ? errors : warnings;
+      const claims = spec.match(/^>\s*\*\*Claims:\*\*\s*(.*)$/m)?.[1];
+      if (!claims) {
+        gap.push(`${where}: no "Claims:" line (the REQ-/UJ- IDs the catalog lists under ${m[1]} "Covers:")`);
+        continue;
+      }
+      const claimed = new Set(idsIn(claims));
+      for (const id of claimed) if (!prd.has(id)) errors.push(`${where}: claims ${id}, which is not in the PRD`);
+      const feat = feats.get(m[1]);
+      if (!feat || withdrawn(feat)) continue;
+      const covers = new Set(idsIn(feat.fields.covers));
+      for (const id of claimed) {
+        if (prd.has(id) && !covers.has(id)) gap.push(`${where}: claims ${id}, which the catalog does not list under ${m[1]} "Covers:" (amend the catalog first)`);
+      }
+      for (const id of covers) {
+        if (!claimed.has(id)) gap.push(`${where}: does not claim ${id}, which the catalog lists under ${m[1]} "Covers:" (claim it, or amend the catalog)`);
+      }
+      const nfrs = parseEntries(spec).filter((e) => e.id.startsWith('NFR-') && !withdrawn(e));
+      for (const qr of idsIn(feat.fields.quality).filter((id) => id.startsWith('QR-'))) {
+        if (!nfrs.some((n) => idsIn(n.fields.source).includes(qr))) gap.push(`${where}: the catalog gives ${m[1]} a share of ${qr} but no NFR- in §7 has "Source: ${qr}"`);
       }
     }
   }

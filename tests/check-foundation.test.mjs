@@ -80,6 +80,24 @@ test('feature folders must be in the catalog and claims must exist in the PRD', 
   assert.ok(hasError(r, /claims REQ-007, which is not in the PRD/));
 });
 
+const SPEC = (status, claims, nfr = '') => `# FEAT-002: Search\n\n> **Status:** ${status}\n> **Claims:** ${claims}\n\n## 7. Quality requirements\n\n${nfr}`;
+const NFR = '### NFR-001: Search latency\n\nThe search MUST answer in time.\n\n- **Source:** QR-01\n- **Assessed by:** load test\n';
+const specAt = (s) => ({ 'docs/features/FEAT-002-search/spec.md': s });
+
+test('spec claims must equal the catalog covers, both ways', () => {
+  assert.deepEqual(variant(specAt(SPEC('Approved 2026-12-01 (owner)', 'REQ-002, UJ-01', NFR))).errors, []);
+  assert.ok(hasError(variant(specAt(SPEC('Approved 2026-12-01 (owner)', 'REQ-002', NFR))), /does not claim UJ-01, which the catalog lists/));
+  assert.ok(hasError(variant(specAt(SPEC('Approved 2026-12-01 (owner)', 'REQ-001, REQ-002, UJ-01', NFR))), /claims REQ-001, which the catalog does not list under FEAT-002/));
+  assert.ok(hasError(variant(specAt('# FEAT-002: Search\n\n> **Status:** Approved 2026-12-01 (owner)\n')), /no "Claims:" line/));
+  const d = variant(specAt(SPEC('Draft', 'REQ-002', NFR)));
+  assert.ok(!hasError(d, /does not claim/) && d.warnings.some((w) => /does not claim UJ-01/.test(w)), 'a Draft spec only warns');
+});
+
+test('a quality share in the catalog needs an NFR with that source', () => {
+  assert.ok(hasError(variant(specAt(SPEC('Approved 2026-12-01 (owner)', 'REQ-002, UJ-01'))), /share of QR-01 but no NFR- in §7 has "Source: QR-01"/));
+  assert.ok(hasError(variant(specAt(SPEC('Approved 2026-12-01 (owner)', 'REQ-002, UJ-01', NFR.replace('QR-01', 'CON-01')))), /share of QR-01/));
+});
+
 test('system design: every QR appears, drivers cite real IDs and ADRs', () => {
   const s = 'docs/architecture/system-design.md';
   assert.ok(hasError(variant({ [s]: (t) => t.replace('- **Source:** QR-01', '- **Source:** REQ-002') }), /QR-01 from the PRD appears nowhere/));
