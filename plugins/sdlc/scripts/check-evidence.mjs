@@ -144,13 +144,18 @@ export function checkAcceptance(text, model, reviews = []) {
   }
   for (const ac of model?.activeAc ?? []) if (!seen.has(ac)) errors.push(`${where}: ${ac} is missing from the acceptance matrix`);
 
+  // OVERRIDE FEAT-NNN accept-incomplete: the owner accepts named gaps. It never replaces the review record.
+  const override = h.override ?? '';
+  const ov = override.match(/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?Z)\s+accept-incomplete\s+\((.+?)\):\s*(.+)$/);
+  if (override && !ov) errors.push(`${where}: Override must read "<UTC time>Z accept-incomplete (<owner>): <reason>; gaps: <AC and ticket IDs>"`);
+  const waived = ov ? ov[3] : '';
   if (approved) {
-    for (const [ac, result] of seen) if (result !== 'passed') errors.push(`${where}: Approved but ${ac} is "${result}"`);
-    if (!isNone(sectionBody(text, 'Gaps'))) errors.push(`${where}: Approved but "## 3. Gaps" is not "None"`);
+    for (const [ac, result] of seen) if (result !== 'passed' && !waived.includes(ac)) errors.push(`${where}: Approved but ${ac} is "${result}"`);
+    if (!isNone(sectionBody(text, 'Gaps')) && !ov) errors.push(`${where}: Approved but "## 3. Gaps" is not "None"`);
     if (model && model.specStatus?.kind !== 'approved') errors.push(`${where}: Approved but spec.md is not`);
     if (!reviews.some((r) => r.verdict === 'ready for PR')) errors.push(`${where}: Approved but the feature has no review record with "ready for PR"`);
   }
-  return { errors, approved: Boolean(approved) };
+  return { errors, approved: Boolean(approved), override: waived };
 }
 
 /** Check every evidence record of one feature folder. */
@@ -167,14 +172,16 @@ export function checkFeatureEvidence(dir, model) {
   }
   let accepted = false;
   let acceptanceDraft = false;
+  let acceptanceOverride = '';
   const acc = join(dir, 'acceptance.md');
   if (existsSync(acc)) {
     const r = checkAcceptance(readFileSync(acc, 'utf8'), model, reviews);
     errors.push(...r.errors);
     accepted = r.approved;
     acceptanceDraft = !r.approved;
+    acceptanceOverride = r.override;
   }
-  return { errors, reviews, accepted, acceptanceDraft };
+  return { errors, reviews, accepted, acceptanceDraft, acceptanceOverride };
 }
 
 // ---------------------------------------------------------------- binding to the branch head

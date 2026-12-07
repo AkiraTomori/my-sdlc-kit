@@ -29,3 +29,21 @@ An evidence record holds the confirmed outcome of a gate, not progress notes. Ea
 | `docs/environment.md` §6 ([template](../skills/scaffold/assets/environment-template.md)) | `/sdlc:scaffold ci` | the run that failed on a deliberate assertion and the run that passed after restoring it |
 
 On a pull request, the latest review record of the branch's item must be bound to the head: its reviewed SHA is an ancestor of the head, and later commits only add evidence records or change ticket States ([Git Publication](git-publication.md)).
+
+## 3. Overrides, waivers and cancellation
+
+Exceptions come only from the owner, in a fixed form, and are recorded on the item they change. The agent proposes; it never writes an exception the owner did not state.
+
+| The owner says | Effect | Recorded as |
+|---|---|---|
+| `OVERRIDE <TICKET-ID> allow-work: <reason>` | The ticket may start although the dependencies it names are not `DONE` | in the ticket's details: `- **Override:** <UTC time>Z allow-work (<owner>): <reason>; conditions: <dependency IDs and what is unmet>; scope: <permitted work>` |
+| `OVERRIDE <FEAT-NNN> accept-incomplete: <reason>` | Acceptance may name gaps: ACs not passed, tickets not done | in `acceptance.md`'s header: `> **Override:** <UTC time>Z accept-incomplete (<owner>): <reason>; gaps: <AC and ticket IDs>` |
+| `WAIVE <ITEM-ID> review: <reason>` | Commits after the last review are accepted unreviewed | a review record with `Kind: waiver` and a `Risk:` line ([§2](#2-evidence-records)) |
+| `WAIVE <check> on #<PR>: <reason>` | A **non-required** red check does not block the merge | the PR body's *Risks and limits*: check, run link, reason, tracking issue, residual risk, owner, date |
+| `CANCEL <TICKET-ID>: <reason>` | The ticket is withdrawn | State `CANCELLED` and `- **Cancelled:** <date> (<owner>): <reason>[; replaced by <TICKET-ID>]`; the definition stays as it was |
+| `DEFER <finding>: <reason>` | A Should-fix finding becomes Deferred | the review record's *Deferred and accepted risks* |
+
+- An override names exactly what it permits. `allow-work` applies only to the dependencies listed in its conditions; `accept-incomplete` only to the IDs listed as gaps. The validators honor nothing broader, and reject an `Override:` line that does not match the form.
+- An exception does not change anyone else's obligations: dependents of a cancelled ticket stay blocked (a cancelled dependency is never satisfied) until they are cancelled, replaced or get their own `allow-work`; each ticket still needs its own review record to be `DONE`.
+- No exception makes a **required** check pass, removes the review record a merge needs, bypasses repository protections, or authorizes a merge or a release.
+- An override recorded on a docs branch takes effect for entry checks only once it is merged ([Git Publication §1](git-publication.md#1-branches-and-the-merged-baseline)).

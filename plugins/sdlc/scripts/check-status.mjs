@@ -88,6 +88,9 @@ export function checkFeatureStatus(dir, model, evidence, { environmentApproved }
     for (const t of tickets) {
       const details = ticketDetails(ticketsText, t.id);
       t.added = /^- \*\*Added:\*\*\s*\d{4}-\d{2}-\d{2} \(.+?\)/m.test(details);
+      t.overrides = ticketOverrides(ticketsText, t.id);
+      for (const bad of malformedOverrides(ticketsText, t.id)) errors.push(`tickets.md: ${t.id} override must read "- **Override:** <UTC time>Z allow-work (<owner>): <reason>; conditions: <IDs>" (got: ${bad.slice(0, 80)})`);
+      t.cancelled = details.match(/^- \*\*Cancelled:\*\*\s*\d{4}-\d{2}-\d{2} \(.+?\):.*?(?:replaced by (FEAT-\d{3,}-T\d{2,}))?\s*$/m);
       t.repairs = details.match(/^- \*\*Repairs:\*\*\s*(FEAT-\d{3,}(?:-T\d{2,})?)\b/m)?.[1];
     }
     for (const t of tickets.filter((x) => x.repairs)) {
@@ -122,6 +125,11 @@ export function checkFeatureStatus(dir, model, evidence, { environmentApproved }
         else if (!byId.has(d)) errors.push(`tickets.md: ${t.id} depends on ${d}, which is not a ticket of this feature`);
         else if (byId.get(d).state !== 'DONE' && !(STARTED.has(t.state) && underRepair.has(d))) missing.push(`${d} (${byId.get(d).state})`);
       }
+      // OVERRIDE <ID> allow-work: the owner let this ticket start although the named dependencies are not DONE.
+      const allowed = t.overrides.filter((o) => o.action === 'allow-work').map((o) => o.text).join(' ');
+      const unwaived = missing.filter((m) => !allowed.includes(m.split(' ')[0]));
+      if (unwaived.length < missing.length) info.push(`${t.id} proceeds under allow-work override despite ${missing.filter((m) => !unwaived.includes(m)).join(', ')}`);
+      missing.splice(0, missing.length, ...unwaived);
       if (t.state === 'READY' && missing.length) errors.push(`tickets.md: ${t.id} is READY but depends on ${missing.join(', ')}; it is BLOCKED`);
       if (t.state === 'BLOCKED' && t.deps.length && !missing.length) warnings.push(`tickets.md: ${t.id} is BLOCKED but every dependency is DONE; it is READY`);
       if (STARTED.has(t.state)) {
@@ -131,9 +139,12 @@ export function checkFeatureStatus(dir, model, evidence, { environmentApproved }
         if (environmentApproved === false) errors.push(`tickets.md: ${t.id} is ${t.state} but docs/environment.md is not Approved (scaffold)`);
       }
       if (t.state === 'DONE' && !readyReview(t.id)) errors.push(`tickets.md: ${t.id} is DONE but has no review record with "ready for PR"`);
-      if (t.state === 'CANCELLED' && !new RegExp(`^- \\*\\*Cancelled:\\*\\*`, 'm').test(ticketDetails(ticketsText, t.id))) {
+      if (t.state === 'CANCELLED' && !t.cancelled) {
         errors.push(`tickets.md: ${t.id} is CANCELLED without a "- **Cancelled:** YYYY-MM-DD (owner): reason" line in its details`);
       }
+      if (t.cancelled && t.state !== 'CANCELLED') errors.push(`tickets.md: ${t.id} has a Cancelled line but its State is ${t.state}`);
+      const replacement = t.cancelled?.[1];
+      if (replacement && !byId.has(replacement)) errors.push(`tickets.md: ${t.id} is replaced by ${replacement}, which is not a ticket of this feature`);
     }
   }
 
@@ -152,7 +163,9 @@ export function checkFeatureStatus(dir, model, evidence, { environmentApproved }
   }
 
   if (evidence?.accepted) {
-    const open = tickets.filter((t) => t.state !== 'DONE' && t.state !== 'CANCELLED');
+    // OVERRIDE FEAT-NNN accept-incomplete may name tickets accepted as unfinished.
+    const waived = evidence.acceptanceOverride ?? '';
+    const open = tickets.filter((t) => t.state !== 'DONE' && t.state !== 'CANCELLED' && !waived.includes(t.id));
     if (open.length) errors.push(`acceptance.md: Approved but ${open.map((t) => `${t.id} (${t.state})`).join(', ')} not DONE or CANCELLED`);
   }
 
@@ -170,7 +183,23 @@ export function checkFeatureStatus(dir, model, evidence, { environmentApproved }
   return { errors, warnings, info, stage, tickets };
 }
 
-function ticketDetails(text, id) {
+const OVERRIDE_RE = /^- \*\*Override:\*\*\s*(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?Z)\s+(allow-work|accept-incomplete)\s+\((.+?)\):\s*(.+)$/;
+
+/** Override lines of one ticket: "- **Override:** <UTC>Z allow-work (<owner>): <reason>; conditions: …". */
+export function ticketOverrides(text, id) {
+  return ticketDetails(text, id)
+    .split('\n')
+    .map((l) => l.match(OVERRIDE_RE))
+    .filter(Boolean)
+    .map((m) => ({ time: m[1], action: m[2], owner: m[3], text: m[4] }));
+}
+
+/** Override lines that do not match the required form, so a typo never silently fails to apply. */
+function malformedOverrides(text, id) {
+  return ticketDetails(text, id).split('\n').filter((l) => /^- \*\*Override:\*\*/.test(l) && !OVERRIDE_RE.test(l));
+}
+
+export function ticketDetails(text, id) {
   const parts = text.split(/^### /m);
   const part = parts.find((p) => p.startsWith(`${id}:`) || p.startsWith(`${id} `));
   return part ?? '';

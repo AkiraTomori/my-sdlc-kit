@@ -46,6 +46,7 @@ Shared rules: [Workflow Control](../../references/workflow-control.md), [Lanes a
 
 - Work from the refreshed main branch and record its SHA. For every AC in `spec.md`: the merged change that implements it and the passing test that proves it. Run the feature's acceptance and integration checks named in `test-strategy.md` and `design.md`; mock-backed checks do not prove real integration.
 - Write `acceptance.md` from the [template](assets/acceptance-template.md) in **Draft** on the branch `docs/accept-FEAT-NNN`, run `check-evidence.mjs`, and present it at the gate. A gap is a new slice or ticket (back to `/sdlc:plan`), not a silent fix, and keeps the record in Draft.
+- A gap the owner chooses to accept anyway needs the owner's `OVERRIDE <FEAT> accept-incomplete: <reason>`, recorded as the `Override:` header line naming exactly the gaps ([Work Items and Evidence §3](../../references/work-items-and-evidence.md#3-overrides-waivers-and-cancellation)).
 - After the owner accepts, set `Status: Approved <date> (<owner>)`, commit, and open the acceptance PR when the owner asks. As a `docs/` branch it needs no review record, and CI rejects it if it changes anything outside `docs/`. The feature counts as accepted only once that PR is merged. The record is never edited afterwards.
 
 **Handoff:** end with the exit report ([Workflow Control §6](../../references/workflow-control.md#6-exit-report)); `Next` names exactly one command and is not run. After `accept`, `Next` is `/sdlc:spec <next FEAT in catalog order> behavior`.

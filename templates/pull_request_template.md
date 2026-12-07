@@ -28,7 +28,7 @@
 <!-- Each item: why it is deferred; issue number when the owner allows opening one. Not written into documents. -->
 
 ## 10. Risks and limits
-<!-- Include merge/deploy notes (migration, reindex). Red CI: owner waiver with check, run ID, reason, tracking ID, accepted risk. -->
+<!-- Include merge/deploy notes (migration, reindex). A non-required red check only with the owner's "WAIVE <check> on #<PR>": check, run link, reason, tracking issue, residual risk, owner, date. A required check cannot be waived. -->
 
 ## 11. Process metrics
 <!-- Design review rounds; proposed / approved dates; lines +/-, file count; findings per class; whether post-review commits were reviewed. -->

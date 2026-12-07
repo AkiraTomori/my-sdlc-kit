@@ -41,12 +41,13 @@ const ticketReview = (item, sha, rows) =>
     .replace(/(\|---\|---\|---\|---\|\n)[\s\S]*?\n\n## 2/, `$1${rows.map((id) => `| ${id} | Implemented | \`x.ts:1\` | \`x.test.ts\` "t" (unit) |`).join('\n')}\n\n## 2`);
 
 // A copy of the feature fixture with design, tickets and reviews as given; acceptance only when asked.
-function feature({ design = DESIGN, ticketsMd = tickets(), reviews = { 'FEAT-001-T01-aaaaaaa.md': ticketReview('FEAT-001-T01', 'a', ['AC-001']) }, acceptance = false, env = true } = {}) {
+function feature({ design = DESIGN, ticketsMd = tickets(), reviews = { 'FEAT-001-T01-aaaaaaa.md': ticketReview('FEAT-001-T01', 'a', ['AC-001']) }, acceptance = false, acceptanceEdit, env = true } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'check-status-'));
   const dir = join(root, 'FEAT-001-password-reset');
   cpSync(fixture, dir, { recursive: true });
   rmSync(join(dir, 'reviews'), { recursive: true });
   if (!acceptance) rmSync(join(dir, 'acceptance.md'));
+  else if (acceptanceEdit) writeFileSync(join(dir, 'acceptance.md'), acceptanceEdit(readFileSync(join(dir, 'acceptance.md'), 'utf8')));
   if (design !== null) writeFileSync(join(dir, 'design.md'), design);
   if (ticketsMd !== null) writeFileSync(join(dir, 'tickets.md'), ticketsMd);
   const reviewDir = join(dir, 'reviews');
@@ -170,4 +171,40 @@ test('a repair is added with the owner\'s approval, names a real target and owns
 test('a single-slice feature can be repaired with a ticket that repairs the feature', () => {
   const only = `# FEAT-001 — Tickets\n\n> **Status:** Approved 2026-12-08 (owner)\n\n## 1. Tickets\n\n| Ticket | Title | ACs | Depends on | State |\n|---|---|---|---|---|\n| FEAT-001-T01 | Repair | AC-001 | none | READY |\n\n## 2. Ticket details\n\n### FEAT-001-T01: Repair\n\n- **Repairs:** FEAT-001 — CHK-001 failed on main\n- **Added:** 2026-12-08 (owner): post-merge failure\n`;
   assert.deepEqual(feature({ ticketsMd: only, reviews: {} }).errors, []);
+});
+
+// ---- overrides and cancellation
+const T2_DETAILS = '- **Result:** a used link is refused';
+const withT2 = (line, t1 = 'IN-PROGRESS', t2 = 'IN-PROGRESS') => tickets(t1, t2).replace(T2_DETAILS, `${T2_DETAILS}\n${line}`);
+const ALLOW = '- **Override:** 2026-12-08T09:30:00Z allow-work (owner): demo needs both; conditions: FEAT-001-T01 not DONE';
+
+test('OVERRIDE allow-work lets a ticket start before the named dependency is DONE', () => {
+  assert.ok(has(feature({ ticketsMd: tickets('IN-PROGRESS', 'IN-PROGRESS'), reviews: {} }), /T02 is IN-PROGRESS but depends on FEAT-001-T01/));
+  const r = feature({ ticketsMd: withT2(ALLOW), reviews: {} });
+  assert.deepEqual(r.errors, []);
+  assert.ok(r.info.some((i) => /T02 proceeds under allow-work override/.test(i)));
+  assert.ok(has(feature({ ticketsMd: withT2(ALLOW.replace('FEAT-001-T01 not DONE', 'none')), reviews: {} }), /depends on FEAT-001-T01/), 'the override must name the dependency');
+});
+
+test('a malformed override is an error, not silently ignored', () => {
+  assert.ok(has(feature({ ticketsMd: withT2('- **Override:** yesterday allow-work: please'), reviews: {} }), /override must read/));
+});
+
+test('cancellation keeps its line consistent with the State and names a real replacement', () => {
+  const both = tickets('DONE', 'CANCELLED').replace('| AC-001 |', '| AC-001, AC-002 |');
+  const reviews = { 'FEAT-001-T01-aaaaaaa.md': ticketReview('FEAT-001-T01', 'a', ['AC-001', 'AC-002']) };
+  const line = (rest) => both.replace(T2_DETAILS, `${T2_DETAILS}\n- **Cancelled:** 2026-12-06 (owner): ${rest}`);
+  assert.deepEqual(feature({ ticketsMd: line('merged into T01; replaced by FEAT-001-T01'), reviews }).errors, []);
+  assert.ok(has(feature({ ticketsMd: line('split; replaced by FEAT-001-T07'), reviews }), /replaced by FEAT-001-T07, which is not a ticket/));
+  const live = withT2('- **Cancelled:** 2026-12-06 (owner): dropped', 'DONE', 'READY');
+  assert.ok(has(feature({ ticketsMd: live }), /T02 has a Cancelled line but its State is READY/));
+});
+
+test('OVERRIDE accept-incomplete lets acceptance name gaps and unfinished tickets', () => {
+  const reviews = { 'FEAT-001-T01-aaaaaaa.md': ticketReview('FEAT-001-T01', 'a', ['AC-001']) };
+  assert.ok(has(feature({ acceptance: true, reviews }), /FEAT-001-T02 \(IN-PROGRESS\) not DONE/));
+  const r = feature({ acceptance: true, reviews, acceptanceEdit: (t) => t.replace('> **Verified at:**', '> **Override:** 2026-12-08T10:00:00Z accept-incomplete (owner): ship the request flow; gaps: FEAT-001-T02\n> **Verified at:**') });
+  assert.deepEqual(r.errors, []);
+  const bad = feature({ acceptance: true, reviews, acceptanceEdit: (t) => t.replace('> **Verified at:**', '> **Override:** accept it\n> **Verified at:**') });
+  assert.ok(bad.evidenceErrors.some((e) => /Override must read/.test(e)));
 });
