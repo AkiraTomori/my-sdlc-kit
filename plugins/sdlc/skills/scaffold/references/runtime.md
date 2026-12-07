@@ -30,7 +30,7 @@ Always applies. On an existing codebase, record what is there and change only wh
 2. **Runtime.** Toolchain and dependencies at the versions in `tech-stack.md`, lockfiles committed, the smallest code that proves each unit starts (a health endpoint, an empty page). Environment variables are documented by name in `.env.example`; `.env` stays ignored.
 3. **Services.** Development and test services from the blueprint (database, queue, mail catcher…), each with one start command and an isolation rule for tests. A schema baseline only as `database-design.md` defines it; no feature tables.
 4. **Commands.** Run each command on a clean checkout: setup, run, inner loop (one file), verify (the final gate: build, lint, typecheck and tests as they exist now). Record command, SHA and result in §2. A command that has not run is not recorded.
-5. **Instructions.** Fill the `AGENTS.md` *Project settings* this step settles (code folders, spike scripts) and link `docs/environment.md` in *Project records*; commands live there, not in `AGENTS.md`.
+5. **Instructions.** Fill the `AGENTS.md` *Project settings* this step settles (code folders, *Lane B paths* such as the schema, migration and contract folders just created, spike scripts) and link `docs/environment.md` in *Project records*; commands live there, not in `AGENTS.md`.
 
 ## 5. Self-check
 

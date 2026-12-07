@@ -12,7 +12,7 @@
 ## 2. Read set
 
 **Must read**
-- `test-strategy.md`: §2 layers, §4 shared mechanics, §7 when to run what, §8 checks and *Scaffold obligations*.
+- `test-strategy.md`: §2 layers, §4 shared mechanics, §7 when to run what, §8 checks (each with its *Location*), *Scaffold obligations* and *Test data and isolation*.
 - `environment.md` §1–§3; the test conventions.
 
 **Read when**

@@ -38,10 +38,10 @@ Approval of an artifact authorizes only the writes stated at its gate. A push, a
 | Features root | `docs/features` |
 | Tracker | <local / github (`<owner/name>`)> |
 | Code folders (lane B default deny) | `<apps/>`, `<packages/>` |
+| Lane B paths | `<db/schema/>`, `<contracts/>` (added to the built-in lockfiles, migrations, contracts and `auth/` folders; a lane A branch may not change them) |
 | Spike scripts | `<scripts/spikes/>` |
 | Owner-only documents | <documents agents read and cite but never edit, or "none"> |
 | Authority when sources disagree | <owner-signed spec> > <rest of the spec> > <ADR> > <conventions> > <target schema> > <prototype>. When sources conflict, stop and report both; never rewrite a requirement to match code. |
-| UI prototype per feature | <required for new screens / only when the owner asks> |
 | Release (exposure) | <how unfinished behavior stays away from users: feature flags / unreleased builds / none>; conditions: <deployment conditions> |
 | Conversation language | <language> |
 | Documentation language | <language> |

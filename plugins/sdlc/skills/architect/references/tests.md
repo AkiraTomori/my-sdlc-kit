@@ -26,10 +26,11 @@ Always applies.
 ## 4. Procedure
 
 1. **Risks.** List what would hurt most if it broke: critical journeys, data integrity, authorization, contracts between units, concurrency, each High driver. Tie each to its source (`UJ-`, `REQ-`, `INV-`, `DRV-`).
-2. **Checks (§8).** For each risk, one or more `CHK-NNN`: layer (unit, integration, contract, component, E2E, performance, accessibility, manual), the boundary exercised, the pass criterion, when it runs, and the tool. Every `QS-` and `FF-` from the system design maps to a check. Real integration is required where units hand off; mocks and schema validation are labelled as such.
+2. **Checks (§8).** For each risk, one or more `CHK-NNN`: layer (unit, integration, contract, component, E2E, performance, accessibility, manual), the boundary exercised, the pass criterion, when it runs (`local`, `PR`, `post-merge`, `nightly`, `release`, `manual`), the tool, and the **Location** where its tests live (or, for a manual check, the procedure and its verifier role). Every `QS-` and `FF-` from the system design maps to a check. Real integration is required where units hand off; mocks and schema validation are labelled as such.
 3. **Tools.** Choose test tooling compatible with the stack; compare when the choice is open; ADR when significant.
-4. **Scaffold obligations.** What scaffold must set up for each layer, and the proof it must show: a test is discovered, an intentional assertion failure fails the run, restoring it passes.
-5. **Final blueprint check.** Read every foundation document and ADR together:
+4. **Scaffold obligations.** What scaffold must set up for each layer that has a check running on PR or post-merge, and the proof it must show: a test is discovered, an intentional assertion failure fails the run, restoring it passes.
+5. **Test data and isolation.** For each obligation layer: fixtures and data, which dependencies are real and which are substituted (and what a substitute cannot prove), and how runs are isolated and reset. Scaffold builds exactly this; a layer without it is a scaffold decision made by guesswork.
+6. **Final blueprint check.** Read every foundation document and ADR together:
    - every `QR-` → `DRV-` → ADR or section → `QS-`/`FF-` → `CHK-`;
    - every catalog feature sits in a domain area and a building block;
    - terms match the glossary everywhere;
@@ -41,7 +42,8 @@ Always applies.
 
 - [ ] Every risk has a source ID and at least one check.
 - [ ] Every `QS-` and `FF-` maps to a `CHK-`.
-- [ ] Every check states layer, boundary, pass criterion, trigger and tool.
+- [ ] Every check states layer, boundary, pass criterion, trigger, tool and location; manual checks name a verifier role.
+- [ ] Every layer that runs on PR or post-merge has a scaffold obligation, and every obligation has a *Test data and isolation* row.
 - [ ] Scaffold obligations are listed with the proof each must show.
 - [ ] The final blueprint check ran; no Blocker remains.
 

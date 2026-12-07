@@ -4,7 +4,8 @@
 // default branch, reads docs/ (and the features root) from that commit into a temporary directory and
 // runs the existing validators there.
 //
-// Usage: node check-baseline.mjs [--blueprint | --item <FEAT-NNN|FEAT-NNN-TNN>] [--ref <remote>/<branch>] [--no-fetch] <project-root>
+// Usage: node check-baseline.mjs [--product | --blueprint | --item <FEAT-NNN|FEAT-NNN-TNN>] [--ref <remote>/<branch>] [--no-fetch] <project-root>
+//   --product     architect entry: the PRD and the feature catalog are Approved and valid on the baseline.
 //   --blueprint   scaffold entry: the blueprint is complete (check-foundation --complete) on the baseline.
 //   (default)     spec entry: the blueprint is complete and docs/environment.md is Approved on the baseline.
 //   --item <ID>   build entry: the above, plus the feature's spec set is complete, design.md APPROVED, and for a
@@ -76,7 +77,7 @@ export function materialize(git, sha, paths) {
 
 /**
  * Run the entry checks of a stage on a materialized baseline `base` (a directory shaped like the project).
- * stage: 'blueprint' | 'spec' | 'build'. Returns { errors, warnings, info }.
+ * stage: 'product' | 'blueprint' | 'spec' | 'build'. Returns { errors, warnings, info }.
  */
 export function checkBaselineTree(base, { stage = 'spec', item, featuresRel = 'docs/features', local } = {}) {
   const errors = [];
@@ -84,6 +85,16 @@ export function checkBaselineTree(base, { stage = 'spec', item, featuresRel = 'd
   const info = [];
   if (!existsSync(join(base, 'docs'))) {
     errors.push('the baseline has no docs/: nothing is merged yet');
+    return { errors, warnings, info };
+  }
+  if (stage === 'product') {
+    // The product phase (docs/product, merged) is what the architecture phase starts from.
+    for (const e of checkFoundation(base).errors) errors.push(`product: ${e}`);
+    for (const [path, what] of [['docs/product/PRD.md', 'PRD'], ['docs/features/catalog.md', 'feature catalog']]) {
+      const p = join(base, path);
+      if (!existsSync(p)) errors.push(`${path} is not on the baseline: merge the product PR (docs/product) first`);
+      else if (parseStatus(readFileSync(p, 'utf8')).kind !== 'approved') errors.push(`${path} (${what}) is not Approved on the baseline`);
+    }
     return { errors, warnings, info };
   }
   const foundation = checkFoundation(base, { complete: true });
@@ -160,6 +171,7 @@ export function main(argv, env = process.env) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--blueprint') opts.stage = 'blueprint';
+    else if (a === '--product') opts.stage = 'product';
     else if (a === '--no-fetch') opts.noFetch = true;
     else if (a === '--item' || a === '--ref') {
       const v = argv[++i];
@@ -171,7 +183,7 @@ export function main(argv, env = process.env) {
     } else if (a.startsWith('-')) return usage();
     else pos.push(a);
   }
-  if (pos.length !== 1 || (opts.item && argv.includes('--blueprint'))) return usage();
+  if (pos.length !== 1 || ['--product', '--blueprint', '--item'].filter((f) => argv.includes(f)).length > 1) return usage();
   const [root] = pos;
   const featuresRel = env.SDLC_FEATURES_ROOT || 'docs/features';
   const git = makeGit(root);
@@ -184,7 +196,7 @@ export function main(argv, env = process.env) {
     for (const e of errors) console.log(`ERROR ${e}`);
     for (const w of warnings) console.log(`WARN  ${w}`);
     for (const i of info) console.log(`INFO  ${i}`);
-    const what = opts.stage === 'build' ? `build ${opts.item}` : opts.stage === 'blueprint' ? 'scaffold' : 'spec';
+    const what = { build: `build ${opts.item}`, blueprint: 'scaffold', product: 'architect', spec: 'spec' }[opts.stage];
     console.log(errors.length ? `NOT READY ${what}: ${errors.length} unmet entry condition(s) on the baseline` : `OK    ${what} may start from ${sha.slice(0, 7)}`);
     return errors.length ? 1 : 0;
   } catch (err) {
@@ -199,7 +211,7 @@ export function main(argv, env = process.env) {
 }
 
 function usage() {
-  console.error('usage: check-baseline.mjs [--blueprint | --item <FEAT-NNN|FEAT-NNN-TNN>] [--ref <remote>/<branch>] [--no-fetch] <project-root>');
+  console.error('usage: check-baseline.mjs [--product | --blueprint | --item <FEAT-NNN|FEAT-NNN-TNN>] [--ref <remote>/<branch>] [--no-fetch] <project-root>');
   return 2;
 }
 

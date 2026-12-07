@@ -95,6 +95,42 @@ function parseSpecSet(text) {
   return result;
 }
 
+/**
+ * Every feature with a ui step has a prototype: ui-prototype/index.html and a README whose "Browser check"
+ * table records each viewport viewed (states, keyboard, date). Gaps are errors once ui.md is Approved.
+ */
+function checkPrototype(dir, uiText, strict, info) {
+  const errors = [];
+  const gap = (msg) => (strict ? errors : info).push(`ui-prototype: ${msg}`);
+  const header = uiText.match(/^>\s*\*\*Prototype:\*\*\s*(.*)$/m)?.[1] ?? '';
+  if (!/ui-prototype\/README\.md/.test(header)) gap('ui.md "Prototype:" must link ui-prototype/README.md (a prototype is required whenever ui applies)');
+  if (!existsSync(join(dir, 'ui-prototype', 'index.html'))) gap('ui-prototype/index.html does not exist');
+  const readme = join(dir, 'ui-prototype', 'README.md');
+  if (!existsSync(readme)) {
+    gap('ui-prototype/README.md does not exist');
+    return errors;
+  }
+  const rows = tableRowsBy(readFileSync(readme, 'utf8'), 'Browser check');
+  if (rows.length === 0) gap('README.md "Browser check" records no viewport viewed in a real browser');
+  for (const r of rows) {
+    const [viewport, states, keyboard, viewed] = r;
+    if ([viewport, states, keyboard, viewed].some((c) => !c || c.includes('<'))) gap(`README.md "Browser check" row "${viewport}" is incomplete`);
+    else if (!/^\d{4}-\d{2}-\d{2}$/.test(viewed)) gap(`README.md "Browser check" row "${viewport}": Viewed must be a date (YYYY-MM-DD)`);
+  }
+  return errors;
+}
+
+/** Body rows of the first table under "## N. <title>". */
+function tableRowsBy(text, title) {
+  const body = sectionByTitle(text, title);
+  if (body === null) return [];
+  return body
+    .split('\n')
+    .filter((l) => /^\s*\|/.test(l))
+    .slice(2)
+    .map((l) => l.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim()));
+}
+
 function coverageIds(text) {
   const body = sectionByTitle(text, 'Coverage');
   if (body === null) return null;
@@ -155,6 +191,7 @@ export function checkFeature(dir, { complete = false } = {}) {
   const acSeen = new Set();
   const acLayers = new Map();
   const covered = new Set();
+  const acceptanceAc = new Set();
   for (const sc of scenarios) {
     const acs = sc.tags.filter((t) => /^@AC-\d{3,}$/.test(t)).map((t) => t.slice(1));
     const where = `scenario "${sc.title}"`;
@@ -173,17 +210,22 @@ export function checkFeature(dir, { complete = false } = {}) {
       else if (!withdrawn) covered.add(r);
     }
     for (const t of sc.tags) {
-      if (/^@[a-z]/.test(t) && !['@api', '@data', '@ui', '@withdrawn'].includes(t)) {
+      if (/^@[a-z]/.test(t) && !['@api', '@data', '@ui', '@acceptance', '@withdrawn'].includes(t)) {
         errors.push(`spec.md: ${ac} has unknown tag ${t}`);
       }
     }
     if (!withdrawn) acLayers.set(ac, new Set(LAYERS.filter((l) => sc.tags.includes(`@${l}`))));
+    if (!withdrawn && sc.tags.includes('@acceptance')) acceptanceAc.add(ac);
+  }
+  // Whole-feature acceptance: the catalog's demonstration, run end to end through the real entry point.
+  if (scenarios.length && acceptanceAc.size === 0) {
+    (specStatus.kind === 'approved' ? errors : info).push('spec.md: no scenario is tagged @acceptance (the catalog demonstration, end to end through the real entry point)');
   }
   for (const r of activeReq) {
     if (!covered.has(r)) errors.push(`spec.md: ${r} is not covered by any acceptance criterion`);
   }
   // What evidence records (reviews, acceptance) are checked against.
-  const model = { featId, specStatus, allAc: acSeen, activeAc: new Set(acLayers.keys()), allReq, activeReq };
+  const model = { featId, specStatus, allAc: acSeen, activeAc: new Set(acLayers.keys()), acceptanceAc, allReq, activeReq };
 
   // Specification set
   const set = parseSpecSet(spec);
@@ -239,6 +281,7 @@ export function checkFeature(dir, { complete = false } = {}) {
     for (const ac of tagged[layer]) {
       if (!cov.has(ac)) errors.push(`${ARTIFACT[layer]}: ${ac} is tagged @${layer} but missing from Coverage`);
     }
+    if (layer === 'ui') errors.push(...checkPrototype(dir, text, complete || st.kind === 'approved', info));
   }
 
   // Approval order: spec -> api -> data -> ui

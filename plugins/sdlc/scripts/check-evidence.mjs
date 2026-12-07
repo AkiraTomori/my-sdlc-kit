@@ -138,6 +138,7 @@ export function checkReview(file, text, model) {
 /** Check acceptance.md of one feature. `reviews` are the feature's parsed review records. */
 export function checkAcceptance(text, model, reviews = []) {
   const errors = [];
+  const warnings = [];
   const where = 'acceptance.md';
   const h = parseHeader(text);
   const status = h.status ?? '';
@@ -167,18 +168,39 @@ export function checkAcceptance(text, model, reviews = []) {
   const ov = override.match(/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?Z)\s+accept-incomplete\s+\((.+?)\):\s*(.+)$/);
   if (override && !ov) errors.push(`${where}: Override must read "<UTC time>Z accept-incomplete (<owner>): <reason>; gaps: <AC and ticket IDs>"`);
   const waived = ov ? ov[3] : '';
+  // Each @acceptance AC is proven by a feature-level check on the integrated main branch.
+  const checks = table(text, 'Integration and acceptance checks');
+  const acsCol = checks.header.indexOf('acs');
+  const resultCol = checks.header.indexOf('result');
+  const proofOf = new Map();
+  if (acsCol >= 0) {
+    for (const row of checks.rows) {
+      for (const ac of (row[acsCol] ?? '').match(/\bAC-\d{3,}\b/g) ?? []) {
+        if (model && !model.allAc.has(ac)) errors.push(`${where}: check ${row[0]} cites ${ac}, which is not in spec.md`);
+        if (proofOf.get(ac) !== 'passed') proofOf.set(ac, row[resultCol]);
+      }
+    }
+  }
+  // An accepted record is never edited, so one written before the ACs column existed is only reported.
+  const legacy = approved && acsCol < 0;
+  for (const ac of model?.acceptanceAc ?? []) {
+    if (!proofOf.has(ac) && legacy) warnings.push(`${where}: Approved before the ACs column existed; ${ac} (@acceptance) is not linked to a check`);
+    else if (!proofOf.has(ac)) errors.push(`${where}: ${ac} is tagged @acceptance but no row of "## 2. Integration and acceptance checks" lists it under ACs`);
+    else if (approved && proofOf.get(ac) !== 'passed' && !waived.includes(ac)) errors.push(`${where}: Approved but the acceptance check for ${ac} is "${proofOf.get(ac)}"`);
+  }
   if (approved) {
     for (const [ac, result] of seen) if (result !== 'passed' && !waived.includes(ac)) errors.push(`${where}: Approved but ${ac} is "${result}"`);
     if (!isNone(sectionBody(text, 'Gaps')) && !ov) errors.push(`${where}: Approved but "## 3. Gaps" is not "None"`);
     if (model && model.specStatus?.kind !== 'approved') errors.push(`${where}: Approved but spec.md is not`);
     if (!reviews.some((r) => r.verdict === 'ready for PR')) errors.push(`${where}: Approved but the feature has no review record with "ready for PR"`);
   }
-  return { errors, approved: Boolean(approved), override: waived };
+  return { errors, warnings, approved: Boolean(approved), override: waived };
 }
 
 /** Check every evidence record of one feature folder. */
 export function checkFeatureEvidence(dir, model) {
   const errors = [];
+  const warnings = [];
   const reviews = [];
   const reviewDir = join(dir, 'reviews');
   if (existsSync(reviewDir)) {
@@ -195,11 +217,12 @@ export function checkFeatureEvidence(dir, model) {
   if (existsSync(acc)) {
     const r = checkAcceptance(readFileSync(acc, 'utf8'), model, reviews);
     errors.push(...r.errors);
+    warnings.push(...r.warnings);
     accepted = r.approved;
     acceptanceDraft = !r.approved;
     acceptanceOverride = r.override;
   }
-  return { errors, reviews, accepted, acceptanceDraft, acceptanceOverride };
+  return { errors, warnings, reviews, accepted, acceptanceDraft, acceptanceOverride };
 }
 
 // ---------------------------------------------------------------- binding to the branch head
@@ -252,7 +275,7 @@ export function checkReviewBinding({ root, featuresRel, head, base, branch, git 
   const folders = existsSync(featuresAbs) ? featureDirs(featuresAbs) : [];
   const folderOf = new Map(folders.map((d) => [basename(d).match(/^FEAT-\d{3,}/)?.[0], d]));
 
-  // Documentation branches (docs/foundation, docs/FEAT-NNN-<slug>, docs/accept-FEAT-NNN) carry no built
+  // Documentation branches (docs/product, docs/architecture, docs/FEAT-NNN-<slug>, docs/accept-FEAT-NNN) carry no built
   // item, so their names select no review; in exchange they may change nothing outside docs/.
   const docsBranch = /^docs\//.test(branch ?? '');
   const items = new Set(docsBranch ? [] : itemsInBranch(branch));
@@ -369,8 +392,9 @@ export function main(argv, env = process.env) {
   const featuresAbs = join(root, featuresRel);
   for (const dir of existsSync(featuresAbs) ? featureDirs(featuresAbs) : []) {
     const { model } = checkFeature(dir);
-    const { errors } = checkFeatureEvidence(dir, model);
+    const { errors, warnings } = checkFeatureEvidence(dir, model);
     for (const e of errors) console.log(`ERROR ${basename(dir)}: ${e}`);
+    for (const w of warnings) console.log(`WARN  ${basename(dir)}: ${w}`);
     failed ||= errors.length > 0;
   }
   if (opts.head) {

@@ -8,7 +8,9 @@
 //   Drafts are allowed; --complete gates stay with the workflow steps.
 //   With --head (or $SDLC_HEAD_SHA, set by CI on pull requests), the latest review of each item the
 //   branch carries must be "ready for PR" and bound to the head. --base / $SDLC_BASE_SHA is the PR base,
-//   --branch / $SDLC_HEAD_REF the branch name. Needs git and full history.
+//   --branch / $SDLC_HEAD_REF the branch name. Needs git and full history. The same run checks the lane
+//   (check-lane.mjs): a branch without an item is lane A and may not change lane B paths; with the PR body
+//   ($SDLC_PR_BODY) it must declare the lane, answer the lane B triggers and, for code, name its review.
 // Exit code 1 when any error is found, 2 on bad usage. Inside GitHub Actions, errors and warnings are
 // also emitted as annotations and summarized in the job summary. No dependencies; Node >= 18.
 
@@ -19,11 +21,12 @@ import { checkFoundation } from './check-foundation.mjs';
 import { checkFeature, featureDirs } from './check-spec.mjs';
 import { checkCommitSubjects, checkFeatureEvidence, checkReviewBinding } from './check-evidence.mjs';
 import { checkFeatureStatus, environmentState } from './check-status.mjs';
+import { checkLane } from './check-lane.mjs';
 
 const isDir = (p) => existsSync(p) && statSync(p).isDirectory();
 
 /** Run both validators and return one result per checked unit. */
-export function checkArtifacts(root, { features, base, head, branch } = {}) {
+export function checkArtifacts(root, { features, base, head, branch, body } = {}) {
   if (!isDir(root)) throw new Error(`${root}: project root not found`);
   const units = [];
   const notes = [];
@@ -47,7 +50,7 @@ export function checkArtifacts(root, { features, base, head, branch } = {}) {
         const evidence = checkFeatureEvidence(dir, spec.model);
         const status = checkFeatureStatus(dir, spec.model, evidence, { environmentApproved });
         unit.errors.push(...evidence.errors, ...status.errors);
-        unit.warnings.push(...status.warnings);
+        unit.warnings.push(...evidence.warnings, ...status.warnings);
         unit.info.push(...status.info);
       }
       units.push(unit);
@@ -63,6 +66,8 @@ export function checkArtifacts(root, { features, base, head, branch } = {}) {
     const binding = checkReviewBinding({ root, featuresRel: relative(root, featuresRoot) || rel, base, head, branch });
     units.push({ name: 'review binding', errors: binding.errors, warnings: [], info: binding.info });
     units.push({ name: 'commit subjects', errors: checkCommitSubjects({ root, base, head, branch }).errors, warnings: [], info: [] });
+    const lane = checkLane({ root, base, head, branch, body });
+    units.push({ name: 'lane', errors: lane.errors, warnings: [], info: lane.info });
   } else {
     notes.push('no head SHA given: review binding not checked (CI checks it on pull requests)');
   }
@@ -75,6 +80,7 @@ function parseArgs(argv, env) {
     base: env.SDLC_BASE_SHA || undefined,
     head: env.SDLC_HEAD_SHA || undefined,
     branch: env.SDLC_HEAD_REF || undefined,
+    body: env.SDLC_PR_BODY,
     root: undefined,
   };
   for (let i = 0; i < argv.length; i++) {

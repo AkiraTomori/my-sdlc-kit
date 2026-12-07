@@ -129,7 +129,7 @@ These are skill invocations in Claude Code, not shell commands. A feature ID loo
 1. **Invoke** one step. The agent answers with `BEGIN /sdlc:…` (then `DURING` while the step is open). It checks its prerequisites; if one is missing it stops and names the step that produces it. A session has one open step at a time.
 2. **Review** the candidate at the gate: the files, what it decides, coverage, checks that ran (passed / failed / skipped / not run) and open decisions.
 3. **Approve** in words. Approval is recorded only in the artifact's `Status:` line (or the design header). It never authorizes a merge, a deploy or a migration on real data.
-4. **Merge** what the next phase depends on. Approvals count only once merged: the scaffold, spec and build entry checks read the default branch on the remote (`check-baseline.mjs`), not your working tree. Branches: `docs/foundation`, `chore/scaffold`, `docs/FEAT-NNN-<slug>` (spec set, design, tickets), `<type>/<ITEM-ID>-<slug>` (build → review → PR), `docs/accept-FEAT-NNN`.
+4. **Merge** what the next phase depends on. Approvals count only once merged: the architect, scaffold, spec and build entry checks read the default branch on the remote (`check-baseline.mjs`), not your working tree. Branches: `docs/product`, `docs/architecture`, `chore/scaffold`, `docs/FEAT-NNN-<slug>` (spec set, design, tickets), `<type>/<ITEM-ID>-<slug>` (build → review → PR), `docs/accept-FEAT-NNN`.
 5. **Close** the step by sending `END /sdlc:<phase> [<ID>] <step>`; only you can. The agent finishes what was approved and prints the exit report. **Continue** with its `Next` command when you choose to; `/sdlc:handoff` saves an open step to `.sdlc/HANDOFF.md` for another session. An approved artifact is frozen; changing it later is an amendment at its owning step, and everything citing a changed ID returns to Draft.
 
 The step contract, gate format and amendment rules are in [`workflow-control.md`](plugins/sdlc/references/workflow-control.md); IDs and coverage rules in [`ids-and-traceability.md`](plugins/sdlc/references/ids-and-traceability.md); file locations in [`artifact-layout.md`](plugins/sdlc/references/artifact-layout.md).
@@ -188,6 +188,7 @@ node tools/sdlc-kit/plugins/sdlc/scripts/check-evidence.mjs .                   
 node tools/sdlc-kit/plugins/sdlc/scripts/check-status.mjs .                           # ticket states vs evidence; each feature's stage
 node tools/sdlc-kit/plugins/sdlc/scripts/check-baseline.mjs --item FEAT-003-T02 .     # entry check on origin/main (also --blueprint, or none for spec)
 node tools/sdlc-kit/plugins/sdlc/scripts/check-tracker.mjs .                          # github tracker: issues match tickets.md (needs gh)
+node tools/sdlc-kit/plugins/sdlc/scripts/check-lane.mjs --base origin/main --head HEAD --branch fix/x --body-file pr.md .   # lane A stays lane A (CI runs it on PRs)
 node tools/sdlc-kit/plugins/sdlc/scripts/check-artifacts.mjs .                        # all of them, over every feature: what CI runs
 ```
 
@@ -239,7 +240,7 @@ plugins/sdlc/
                  imported: ui-ux-pro-max ui-styling (see Imported skills)
   references/    the process: lanes and stages, workflow control, git publication, work items and evidence,
                  project content, IDs and traceability, artifact layout, writing AGENTS.md
-  scripts/       check-foundation.mjs, check-spec.mjs, check-evidence.mjs, check-status.mjs, check-artifacts.mjs (all, for CI), check-baseline.mjs (entry checks on origin/main), check-tracker.mjs (GitHub issues vs tickets.md)
+  scripts/       check-foundation.mjs, check-spec.mjs, check-evidence.mjs, check-status.mjs, check-artifacts.mjs (all, for CI), check-baseline.mjs (entry checks on origin/main), check-tracker.mjs (GitHub issues vs tickets.md), check-lane.mjs (stage 0 on the PR: lane A stays lane A)
   agents/        repo_explorer implementation_worker test_engineer code_reviewer
   hooks/         guard-actions.mjs + hooks.json (PreToolUse for Bash)
 templates/       AGENTS.md, AGENTS.scoped.md, CLAUDE.md, settings.json,

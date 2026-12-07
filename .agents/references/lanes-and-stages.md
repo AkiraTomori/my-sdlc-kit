@@ -4,7 +4,26 @@
 
 ## 1. Classify: pick a lane
 
-A project without an approved PRD, catalog, blueprint and environment starts with the foundation stages (§4) before any lane B work. Pick a lane first. If unsure, lane B.
+A project without an approved PRD, catalog, blueprint and environment starts with the foundation stages (§4) before any lane B work. Pick a lane **before the first edit**; a wrong lane breaks every later stage, so classification is checked, not trusted.
+
+**Classification checklist.** Answer each trigger *yes* or *no* for the change as asked, and show the answers to the owner:
+
+| Trigger | Typical paths |
+|---|---|
+| API or contract change | contract files (`openapi*`, `*.proto`, `*.graphql`), public interfaces |
+| Database, migration or persisted data shape | `**/migrations/**`, schema files |
+| Security, authentication or authorization | `**/auth/**`, permission rules |
+| Ownership or persistence semantics | who owns or keeps a record, deletion, retention |
+| Concurrency, locking or versioning | races, optimistic versions, idempotency |
+| Architecture (new module, dependency or infrastructure) | lockfiles, new packages or services |
+| New or changed product behavior | anything a user, operator or consumer can observe |
+
+Any *yes*, or any doubt, makes it **lane B**. All *no* allows lane A. A lane A change that touches the project's code folders is confirmed by the owner before the first edit. Mid-way, a change that hits a trigger stops and is reclassified; it is never finished as lane A.
+
+**Enforcement.** CI's *SDLC Artifacts Gate* runs `check-lane.mjs` on every PR. A branch without an item ID (other than `docs/…` and `chore/scaffold`) is lane A, and it fails when it:
+- changes a lane B path: the built-in list (lockfiles, migrations, contract and schema files, `auth/` folders) plus the project's *Lane B paths* in `AGENTS.md` (renames count by both names), unless the PR body carries the owner's `Override: <UTC>Z lane-a (<owner>): <reason>` (for example a security bump of a dependency);
+- has a PR body without `Lane: A — <reason>` or without a *no* for every trigger above;
+- changes a code folder without `Reviewed: <full SHA>` (an ancestor of head with no code change after it) and `Verdict: ready for PR` in the PR body.
 
 - **Lane A, small change:** docs-only fixes (typos, links, stale text, clarifications that change no rule); test-only corrections that change no application behavior; small process-doc adjustments; small maintenance inside an approved and merged scope that the owner asked for. No design document: the PR body is the record and names the lane and why. Verification is proportionate: docs only, link check; test or code maintenance, focused tests then the verify command once before the PR. A change under the project's code folders needs one `/sdlc:review`.
 - **Lane B, slice:** feature work, cross-feature changes, and **always** any API/contract change, database or migration, security or authentication, ownership or persistence semantics, concurrency/locking/versioning, architecture (new module, new dependency, new infrastructure) or new product behavior, however small. Follows the stages in §3.
@@ -22,11 +41,11 @@ Lane A calls capability skills directly (`/sdlc:implement`, `/sdlc:verify`, `/sd
 
 | # | Stage | Exit criteria | Human gate | Skill |
 |---|---|---|---|---|
-| 0 | Classify | Lane stated | — | — |
-| 1a | Behavior | Only if behavior is new or changes. `spec.md` written or amended (keep IDs, never a second spec file); the Specification Set decides which of 1b–1d apply | **owner** approves `spec.md` | `/sdlc:spec <FEAT> behavior` (`/sdlc:grill` if vague) |
+| 0 | Classify | Lane chosen before the first edit, with every trigger of §1 answered; lane A only when all are *no*. The PR body repeats the answers; CI (`check-lane.mjs`) rejects a lane A branch that changes a lane B path or lacks the declaration | **owner** confirms lane A that changes code folders | `/sdlc:guide` |
+| 1a | Behavior | Only if behavior is new or changes. `spec.md` written or amended (keep IDs, never a second spec file); `Claims:` equals the catalog's `Covers:`; every catalog `Quality:` share is an `NFR-`; at least one `@acceptance` scenario; the Specification Set decides which of 1b–1d apply | **owner** approves `spec.md` | `/sdlc:spec <FEAT> behavior` (`/sdlc:grill` if vague) |
 | 1b | API | Only if Required in `spec.md` §11. Contract changed at its source; `api.md` covers every `@api` AC; breaking changes approved or removed; contract validation ran | **owner** approves `api.md` + contract diff | `/sdlc:spec <FEAT> api` |
 | 1c | Data | Only if Required. `data-impact.md` covers every `@data` AC; every stored-state rule and concurrent event has a mechanism; rollout and irreversible points stated | **owner** approves `data-impact.md` | `/sdlc:spec <FEAT> data` |
-| 1d | UI | Only if Required. `ui.md` covers every `@ui` AC; every screen has a full state matrix | **owner** approves `ui.md` | `/sdlc:spec <FEAT> ui` |
+| 1d | UI | Only if Required. `ui.md` covers every `@ui` AC; every screen has a full state matrix; `ui-prototype/` shows every state and its README records each supported viewport viewed in a real browser | **owner** approves `ui.md` after opening the prototype | `/sdlc:spec <FEAT> ui` |
 | 1e | Spec check | `check-spec.mjs --complete` passes; no Blocker in the cross-artifact check | — | `/sdlc:spec <FEAT> check` |
 | 2 | Design | `design.md` in **Proposed** from the [design template](../skills/design/assets/design-template.md), including non-goals, acceptance criteria mapping, test budget with methods, and the exposure boundary (§13). System-wide change: ADR; cross-system contract: conventions. Slice-size check (§6) | — | `/sdlc:plan <FEAT> design` (runs `design`; + `database`, `frontend-ui-design`) |
 | 3 | Design review | Findings classified (§5) and folded into the design; round count in its header. Check testability of criteria, test budget, conflicts with spec/ADR (stop and report), data integrity, ownership, concurrency, failures, contracts, architecture, scope creep. Aim for **two rounds**; a third is a signal to discuss splitting or missing requirements with the owner | — | `/sdlc:plan <FEAT> review` (runs `code-review`) |
@@ -45,19 +64,19 @@ Lane A calls capability skills directly (`/sdlc:implement`, `/sdlc:verify`, `/sd
 |---|---|---|---|---|
 | F1 | Proposal | Problem with evidence; at least two options screened against hard constraints and compared; one chosen | **owner** chooses and approves | `/sdlc:product proposal` |
 | F2 | PRD | Every goal has a metric with an owner-set target; every journey has requirements; every requirement has support; no open decision | **owner** | `/sdlc:product prd` |
-| F3 | Catalog | Every REQ/UJ covered by an outcome-shaped feature; dependencies justified, acyclic; order set | **owner** | `/sdlc:product catalog` |
+| F3 | Catalog | Every REQ/UJ covered by an outcome-shaped feature with beneficiary, exclusions, demonstration and quality share; dependencies justified, acyclic; order set; the product PR (`docs/product`) merged before F4 | **owner** | `/sdlc:product catalog` |
 | F4 | Domain | Language, areas, invariants with owners, scenario walks; Blueprint set decided | **owner** | `/sdlc:architect domain` |
 | F5 | System | Every QR in a driver; every driver addressed (ADR or section) and verified (QS/FF) | **owner** (+ each ADR) | `/sdlc:architect system` |
-| F6 | Stack | Every choice compared (≥ 2 candidates or reason), facts checked with source and date | **owner** (+ ADRs) | `/sdlc:architect stack` |
+| F6 | Stack | Every choice compared (≥ 2 candidates or reason), facts checked with source and date; version, pin and placement (development, CI, staging, production) for each | **owner** (+ ADRs) | `/sdlc:architect stack` |
 | F7 | Data | Entities mapped, invariants enforced, indexes from access patterns, lifecycle stated | **owner** | `/sdlc:architect data` |
 | F8 | UI | Direction chosen; tokens with contrast; component states; prototype checked in a browser at each viewport | **owner** reviews the rendered prototype | `/sdlc:architect ui` |
 | F9 | Conventions | Every rule has scope and enforcement | **owner** | `/sdlc:architect conventions` |
-| F10 | Tests | Risk → check catalogue; every QS/FF has a check; final blueprint check with no Blocker | **owner** | `/sdlc:architect tests` |
+| F10 | Tests | Risk → check catalogue with source, runs, tool and location per check; every QS/FF has a check; every PR or post-merge layer has a scaffold obligation with its test data and isolation; final blueprint check with no Blocker; the architecture PR (`docs/architecture`) merged before F11 | **owner** | `/sdlc:architect tests` |
 | F11 | Runtime | Layout per building block; toolchain at the stack's versions; services start; setup/run/inner-loop/verify commands ran on a clean checkout | **owner** confirms | `/sdlc:scaffold runtime` |
 | F12 | Test harness | Every scaffold obligation of the test strategy has a harness whose smoke test is discovered, fails on a deliberate assertion and passes when restored | **owner** confirms | `/sdlc:scaffold tests` |
 | F13 | CI | Verify job and every PR-time `CHK-` run in CI; *SDLC Artifacts Gate* and the verify job are **required** on the default branch (read back); a deliberate failure turned the required check red and its restoration green on the draft PR; `environment.md` Approved | **owner** approves; **owner merges** the scaffold PR | `/sdlc:scaffold ci` |
 
-F5, F7 and F8 run only when the Blueprint set marks them Required. Validator: `check-foundation.mjs .` before every foundation gate; `--complete` at F10. Changing an approved foundation document is an amendment at its owning stage; every document that cites a changed ID returns to Draft.
+Each phase is one branch and one PR: product (F1–F3) on `docs/product`, merged before F4 (`check-baseline.mjs --product`); architecture (F4–F10) on `docs/architecture`, merged before F11 (`--blueprint`); scaffold (F11–F13) on `chore/scaffold`, merged before the first spec. F5, F7 and F8 run only when the Blueprint set marks them Required. Validator: `check-foundation.mjs .` before every foundation gate; `--complete` at F10. Changing an approved foundation document is an amendment at its owning stage; every document that cites a changed ID returns to Draft.
 
 ## 5. Finding classes
 

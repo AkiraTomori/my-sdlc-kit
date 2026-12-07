@@ -71,7 +71,7 @@ function setup({ remote = true } = {}) {
     cpSync(feature, join(root, FEAT), { recursive: true });
     rmSync(join(root, FEAT, 'reviews'), { recursive: true });
     rmSync(join(root, FEAT, 'acceptance.md'));
-    write(`${FEAT}/spec.md`, readFileSync(join(feature, 'spec.md'), 'utf8').replaceAll('REQ-004', 'REQ-001'));
+    write(`${FEAT}/spec.md`, readFileSync(join(feature, 'spec.md'), 'utf8').replace('**Claims:** REQ-004', '**Claims:** REQ-001, UJ-01').replaceAll('REQ-004', 'REQ-001'));
     write(`${FEAT}/design.md`, DESIGN);
   };
   return { root, write, commit, merge, out, addFeature, envText: readFileSync(join(project, 'docs/environment.md'), 'utf8'), done: () => rmSync(top, { recursive: true, force: true }) };
@@ -101,6 +101,30 @@ test('an approved document counts only once it is merged', () => {
     assert.match(r.out, /environment.md is not Approved on the baseline: merge the scaffold PR first/);
     s.merge('scaffold PR merged');
     assert.equal(s.out([]).code, 0);
+  } finally {
+    s.done();
+  }
+});
+
+test('architect starts only from a merged, approved product phase', () => {
+  const s = setup();
+  try {
+    // Only the product documents exist on main.
+    for (const d of ['docs/architecture', 'docs/conventions']) rmSync(join(s.root, d), { recursive: true });
+    const catalog = readFileSync(join(s.root, 'docs/features/catalog.md'), 'utf8');
+    s.write('docs/features/catalog.md', catalog.replace(/^> \*\*Status:.*$/m, '> **Status:** Draft'));
+    s.merge('product with a draft catalog');
+    let r = s.out(['--product']);
+    assert.equal(r.code, 1);
+    assert.match(r.out, /docs\/features\/catalog\.md \(feature catalog\) is not Approved on the baseline/);
+    assert.match(r.out, /^NOT READY architect/m);
+    s.write('docs/features/catalog.md', catalog);
+    s.commit('catalog approved on the branch only');
+    assert.equal(s.out(['--product']).code, 1, 'an approval on a branch does not count');
+    s.merge('product PR merged');
+    r = s.out(['--product']);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /^OK {4}architect may start/m);
   } finally {
     s.done();
   }
@@ -170,6 +194,7 @@ test('bad usage and an unknown ref', () => {
     s.merge('foundation');
     assert.equal(s.out(['--item']).code, 2);
     assert.equal(s.out(['--blueprint', '--item', 'FEAT-001']).code, 2);
+    assert.equal(s.out(['--product', '--blueprint']).code, 2);
     assert.equal(s.out(['--ref', 'origin/nope', '--no-fetch']).code, 3);
     assert.equal(s.out(['--item', 'FEAT-1']).code, 1);
   } finally {

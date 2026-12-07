@@ -80,15 +80,29 @@ There is no numeric cap. A new test must show an incremental benefit under §1. 
 
 ## 8. Risk and check catalogue
 
-<!-- Filled by /sdlc:architect tests. One row per check. Every QS- and FF- from the system design maps to a check. -->
+<!-- Filled by /sdlc:architect tests. One row per check. Every QS- and FF- from the system design maps to a check.
+Risk and source cites at least one ID (UJ-, REQ-, QR-, INV-, DRV-, QS-, FF-). Runs: one or more of local, PR, post-merge,
+nightly, release, manual. Location: where the check's tests live (folder or file pattern) or, for a manual check, the
+procedure and "verifier: <role>". Every layer that runs on PR or post-merge has a Scaffold obligations row. -->
 
-| Check | Risk and source | Layer | Boundary exercised | Pass criterion | Runs | Tool |
-|---|---|---|---|---|---|---|
-| CHK-001 | <member data isolation, INV-03, DRV-02> | API integration | <HTTP API + real database> | <a member never reads another member's notes> | PR | <…> |
-| CHK-002 | <search latency, QS-01> | performance | <deployed staging build> | <p95 ≤ 1 s at 200 concurrent users for 15 min> | nightly | <…> |
+| Check | Risk and source | Layer | Boundary exercised | Pass criterion | Runs | Tool | Location |
+|---|---|---|---|---|---|---|---|
+| CHK-001 | <member data isolation, INV-03, DRV-02> | API integration | <HTTP API + real database> | <a member never reads another member's notes> | PR | <…> | <`apps/api/test/integration/`> |
+| CHK-002 | <search latency, QS-01> | performance | <deployed staging build> | <p95 ≤ 1 s at 200 concurrent users for 15 min> | nightly | <…> | <`perf/`> |
+| CHK-003 | <screen-reader flow of sign-up, UJ-01> | manual | <staging, real browser> | <every step announced; no trap> | release | <checklist> | <`docs/checks/a11y.md`; verifier: <role>> |
 
 ### Scaffold obligations
 
 | Layer | What scaffold sets up | Proof required |
 |---|---|---|
 | <API integration> | <test database, reset between tests> | <a test is discovered; a deliberate failing assertion fails the run; restoring it passes> |
+
+### Test data and isolation
+
+<!-- One row per scaffold obligation layer: what data the tests use, which dependencies are real and which are
+substituted (and what a substitute cannot prove), and how runs are kept apart and reset. Scaffold's services and tests
+steps build exactly this. -->
+
+| Layer | Fixtures and data | Real or substituted dependencies | Isolation and reset |
+|---|---|---|---|
+| <API integration> | <factories per test; no shared seed> | <real PostgreSQL 17; mail is a local catcher (proves sending, not delivery)> | <one database per worker, truncated between tests> |

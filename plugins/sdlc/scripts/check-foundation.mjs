@@ -7,9 +7,10 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseStatus } from './check-spec.mjs';
-import { tableRows } from './check-evidence.mjs';
+import { table, tableRows } from './check-evidence.mjs';
 
 const ID_RE = /\b(?:OPT|G|UJ|REQ|QR|CON|SC|A|DEP|FEAT|INV|DRV|QS|FF|ADR|STK|CHK)-\d+\b/g;
+const RUNS = ['local', 'pr', 'post-merge', 'nightly', 'release', 'manual'];
 const idsIn = (s) => [...(s ?? '').matchAll(ID_RE)].map((m) => m[0]);
 const prefixOf = (id) => id.replace(/-\d+$/, '');
 
@@ -159,6 +160,18 @@ export function checkFoundation(root, { complete = false } = {}) {
       for (const field of ['outcome', 'covers', 'depends on', 'priority']) {
         if (!f.fields[field]) errors.push(`${P.catalog}: ${f.id} has no "${field}:"`);
       }
+      // What spec, acceptance and quality checks build on: required once the catalog is approved.
+      const catalogGap = status.catalog?.kind === 'approved' ? errors : warnings;
+      for (const field of ['beneficiary', 'excludes', 'demonstration', 'quality']) {
+        if (!f.fields[field]) catalogGap.push(`${P.catalog}: ${f.id} has no "${field}:"`);
+        else placeholder('catalog', f, field);
+      }
+      const quality = f.fields.quality ?? '';
+      if (quality && !/^none\b/i.test(quality)) {
+        const qrs = idsIn(quality).filter((id) => id.startsWith('QR-'));
+        if (qrs.length === 0 && !quality.includes('<')) errors.push(`${P.catalog}: ${f.id} "Quality:" must be "none" or name QR- IDs from the PRD`);
+        for (const id of qrs) if (prd.size && !prd.has(id)) errors.push(`${P.catalog}: ${f.id} quality cites ${id}, which is not in the PRD`);
+      }
       for (const id of idsIn(f.fields.covers)) {
         if (prd.size && !prd.has(id)) errors.push(`${P.catalog}: ${f.id} covers ${id}, which is not in the PRD`);
         covered.add(id);
@@ -201,12 +214,29 @@ export function checkFoundation(root, { complete = false } = {}) {
       if (!m || !statSync(join(featRoot, name)).isDirectory()) continue;
       if (text.catalog !== null && !feats.has(m[1])) errors.push(`docs/features/${name}: ${m[1]} is not in the catalog`);
       const spec = read(join(featRoot, name, 'spec.md'));
-      const claims = spec?.match(/^>\s*\*\*Claims:\*\*\s*(.*)$/m)?.[1];
-      if (!claims || !prd.size) continue;
-      const coversOf = new Set(idsIn(feats.get(m[1])?.fields.covers));
-      for (const id of idsIn(claims)) {
-        if (!prd.has(id)) errors.push(`docs/features/${name}/spec.md: claims ${id}, which is not in the PRD`);
-        else if (feats.has(m[1]) && !coversOf.has(id)) warnings.push(`docs/features/${name}/spec.md: claims ${id}, which the catalog does not list under ${m[1]} "Covers:"`);
+      if (!spec || !prd.size) continue;
+      const where = `docs/features/${name}/spec.md`;
+      // What the catalog promises is what the spec owes: an approved spec that drifts is an error.
+      const gap = parseStatus(spec).kind === 'approved' ? errors : warnings;
+      const claims = spec.match(/^>\s*\*\*Claims:\*\*\s*(.*)$/m)?.[1];
+      if (!claims) {
+        gap.push(`${where}: no "Claims:" line (the REQ-/UJ- IDs the catalog lists under ${m[1]} "Covers:")`);
+        continue;
+      }
+      const claimed = new Set(idsIn(claims));
+      for (const id of claimed) if (!prd.has(id)) errors.push(`${where}: claims ${id}, which is not in the PRD`);
+      const feat = feats.get(m[1]);
+      if (!feat || withdrawn(feat)) continue;
+      const covers = new Set(idsIn(feat.fields.covers));
+      for (const id of claimed) {
+        if (prd.has(id) && !covers.has(id)) gap.push(`${where}: claims ${id}, which the catalog does not list under ${m[1]} "Covers:" (amend the catalog first)`);
+      }
+      for (const id of covers) {
+        if (!claimed.has(id)) gap.push(`${where}: does not claim ${id}, which the catalog lists under ${m[1]} "Covers:" (claim it, or amend the catalog)`);
+      }
+      const nfrs = parseEntries(spec).filter((e) => e.id.startsWith('NFR-') && !withdrawn(e));
+      for (const qr of idsIn(feat.fields.quality).filter((id) => id.startsWith('QR-'))) {
+        if (!nfrs.some((n) => idsIn(n.fields.source).includes(qr))) gap.push(`${where}: the catalog gives ${m[1]} a share of ${qr} but no NFR- in §7 has "Source: ${qr}"`);
       }
     }
   }
@@ -292,6 +322,17 @@ export function checkFoundation(root, { complete = false } = {}) {
         errors.push(`${P.stack}: ${s.id} needs at least two candidates, or "Only: <reason>"`);
       }
       for (const id of idsIn(s.fields['decided by'])) if (id.startsWith('ADR-') && !adrs.has(id)) errors.push(`${P.stack}: ${s.id} is decided by ${id}, which does not exist`);
+      // What scaffold installs and pins comes from here, so it must be exact before approval.
+      const stackGap = status.stack?.kind === 'approved' ? errors : warnings;
+      for (const field of ['version', 'pinned by', 'runs on', 'facts checked']) {
+        if (!s.fields[field]) stackGap.push(`${P.stack}: ${s.id} has no "${field}:"`);
+        else placeholder('stack', s, field);
+      }
+      const version = s.fields.version ?? '';
+      if (version && !version.includes('<') && !/\d/.test(version)) errors.push(`${P.stack}: ${s.id} "Version:" must name a version or range (found "${version}")`);
+      const facts = s.fields['facts checked'] ?? '';
+      if (facts && !facts.includes('<') && !/\d{4}-\d{2}-\d{2}/.test(facts) && !/unverified/i.test(facts)) errors.push(`${P.stack}: ${s.id} "Facts checked:" needs a source with the date checked (YYYY-MM-DD), or "unverified"`);
+      else if (/unverified/i.test(facts)) warnings.push(`${P.stack}: ${s.id} has unverified facts; they cannot decide the choice alone`);
     }
   }
 
@@ -308,6 +349,34 @@ export function checkFoundation(root, { complete = false } = {}) {
     const ts = new Set(idsIn(text.tests));
     for (const id of sysIds) {
       if ((id.startsWith('QS-') || id.startsWith('FF-')) && !ts.has(id)) errors.push(`${P.tests}: ${id} from the system design has no check`);
+    }
+  }
+  if (text.tests !== null) {
+    // Scaffold builds from this table: each check says where it lives, when it runs and what sets it up.
+    const testGap = status.tests?.kind === 'approved' ? errors : warnings;
+    const catalogue = table(text.tests, 'Risk and check catalogue');
+    const col = (name) => catalogue.header.indexOf(name);
+    const [cLayer, cRuns, cLocation] = [col('layer'), col('runs'), col('location')];
+    if (catalogue.rows.length && cLocation < 0) testGap.push(`${P.tests}: §8 Risk and check catalogue has no "Location" column (where each check's tests or procedure live)`);
+    const obligations = new Set(tableRows(text.tests, 'Scaffold obligations').map((r) => (r[0] ?? '').toLowerCase()).filter((l) => l && !l.includes('<')));
+    const isolated = new Set(tableRows(text.tests, 'Test data and isolation').map((r) => (r[0] ?? '').toLowerCase()).filter((l) => l && !l.includes('<')));
+    for (const row of catalogue.rows) {
+      const [chk, risk] = row;
+      if (!/^CHK-\d+$/.test(chk ?? '')) continue;
+      const layer = (row[cLayer] ?? '').trim();
+      const runs = (row[cRuns] ?? '').split(/[,;]/).map((x) => x.trim()).filter(Boolean);
+      const bad = runs.filter((r) => !RUNS.includes(r.toLowerCase()));
+      if (runs.length === 0 || bad.length) errors.push(`${P.tests}: ${chk} Runs must be one or more of ${RUNS.join(', ')} (found "${row[cRuns] ?? ''}")`);
+      if (idsIn(risk).length === 0) testGap.push(`${P.tests}: ${chk} risk cites no source ID (UJ-, REQ-, QR-, INV-, DRV-, QS-, FF-)`);
+      if (cLocation >= 0 && !(row[cLocation] ?? '').trim()) testGap.push(`${P.tests}: ${chk} has no Location`);
+      const manual = /^manual$/i.test(layer) || runs.some((r) => /^manual$/i.test(r));
+      if (manual && !/verifier/i.test(row.join(' '))) testGap.push(`${P.tests}: ${chk} is manual but names no verifier role ("verifier: <role>" in Location)`);
+      if (!manual && runs.some((r) => /^(pr|post-merge)$/i.test(r)) && layer && !obligations.has(layer.toLowerCase())) {
+        testGap.push(`${P.tests}: ${chk} runs on ${runs.join(', ')} at layer "${layer}", which has no row in Scaffold obligations`);
+      }
+    }
+    for (const layer of obligations) {
+      if (!isolated.has(layer)) testGap.push(`${P.tests}: scaffold obligation "${layer}" has no row in "Test data and isolation" (fixtures, real or substituted dependencies, isolation and reset)`);
     }
   }
 

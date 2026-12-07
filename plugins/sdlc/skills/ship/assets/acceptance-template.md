@@ -24,11 +24,13 @@ Approved requires every row "passed". Mock-backed tests do not prove real integr
 
 ## 2. Integration and acceptance checks
 
-<!-- The feature-level checks from test-strategy.md and design.md that ran on the SHA above. -->
+<!-- The feature-level checks from test-strategy.md and design.md that ran on the SHA above, against the real
+entry point. ACs: the ACs each check proves. Every AC tagged @acceptance in spec.md appears here; Approved requires
+its check "passed". -->
 
-| Check | Command | Result |
-|---|---|---|
-| CHK-NNN | `<command>` | passed |
+| Check | ACs | Command | Result |
+|---|---|---|---|
+| CHK-NNN | AC-NNN | `<command>` | passed |
 
 ## 3. Gaps
 

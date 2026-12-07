@@ -80,6 +80,19 @@ test('acceptance lists every active AC with merged PR, code, test and a passed r
   assert.deepEqual(errs(draft.replace(/passed \|\n\| AC-002/, 'not run |\n| AC-002'), []), []);
 });
 
+test('every @acceptance AC is proven by a feature-level check', () => {
+  const a = read('acceptance.md');
+  const reviews = checkFeatureEvidence(fixture, model).reviews;
+  const errs = (text) => checkAcceptance(text, model, reviews).errors;
+  assert.ok(has(errs(a.replace('| CHK-001 | AC-001 |', '| CHK-001 | none |')), /AC-001 is tagged @acceptance but no row/));
+  assert.ok(has(errs(a.replace('| `npm run test:e2e -- reset` | passed |', '| `npm run test:e2e -- reset` | not run |')), /acceptance check for AC-001 is "not run"/));
+  assert.ok(has(errs(a.replace('| CHK-001 | AC-001 |', '| CHK-001 | AC-001, AC-009 |')), /check CHK-001 cites AC-009, which is not in spec.md/));
+  const old = a.replace('| Check | ACs | Command | Result |\n|---|---|---|---|\n| CHK-001 | AC-001 |', '| Check | Command | Result |\n|---|---|---|\n| CHK-001 |');
+  assert.ok(has(errs(old.replace(/^> \*\*Status:.*$/m, '> **Status:** Draft')), /AC-001 is tagged @acceptance but no row/), 'a new record needs the ACs column');
+  const legacy = checkAcceptance(old, model, reviews);
+  assert.ok(!has(legacy.errors, /@acceptance/) && legacy.warnings.some((w) => /Approved before the ACs column existed; AC-001/.test(w)), 'an accepted record is never edited, so it only warns');
+});
+
 test('evidence paths and branch items', () => {
   assert.ok(isEvidencePath('docs/features/FEAT-001-x/reviews/FEAT-001-1234567.md', 'docs/features'));
   assert.ok(isEvidencePath('docs/features/FEAT-001-x/acceptance.md', 'docs/features'));

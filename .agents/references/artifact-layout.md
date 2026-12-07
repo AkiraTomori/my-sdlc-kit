@@ -36,7 +36,7 @@ docs/
       api.md                      AC→operation coverage, residual semantics        (owner: spec api)
       data-impact.md              baseline, changes, migration intent, checks      (owner: spec data)
       ui.md                       screens, state matrix, AC→screen coverage        (owner: spec ui)
-      ui-prototype/               optional HTML/CSS/JS demonstration               (owner: spec ui)
+      ui-prototype/               required HTML/CSS/JS demonstration + README      (owner: spec ui)
       design.md                   slice design, D-list, test budget, work order    (owner: plan design/review)
       tickets.md                  FEAT-NNN-TNN tickets, ACs, dependencies, State   (owner: plan tickets; State: build/review/ship)
       reviews/<ITEM>-<sha7>.md    evidence: one confirmed review of one SHA        (owner: review assess)

@@ -92,6 +92,24 @@ test('a missing required artifact is info while drafting and an error with --com
 });
 
 test('unknown lower-case tags are errors', () => {
-  const r = variant({ 'spec.md': (t) => t.replace('@api @ui\n  Scenario: Request', '@api @frontend\n  Scenario: Request') });
+  const r = variant({ 'spec.md': (t) => t.replace('@api @ui @acceptance\n  Scenario: Request', '@api @frontend @acceptance\n  Scenario: Request') });
   assert.ok(hasError(r, /unknown tag @frontend/));
+});
+
+test('an approved spec needs at least one @acceptance scenario', () => {
+  const r = variant({ 'spec.md': (t) => t.replace(' @acceptance\n', '\n') });
+  assert.ok(hasError(r, /no scenario is tagged @acceptance/));
+  const d = variant({ 'spec.md': (t) => t.replace(' @acceptance\n', '\n').replace(/^> \*\*Status:.*$/m, '> **Status:** Draft') });
+  assert.ok(!hasError(d, /@acceptance/) && d.info.some((i) => /@acceptance/.test(i)), 'a Draft spec is only told');
+  assert.deepEqual([...variant({}).model.acceptanceAc], ['AC-001']);
+});
+
+test('a feature with a ui step must have a prototype viewed in a browser', () => {
+  assert.ok(hasError(variant({ 'ui-prototype/index.html': null }), /ui-prototype\/index\.html does not exist/));
+  assert.ok(hasError(variant({ 'ui.md': (t) => t.replace(/^> \*\*Prototype:.*\n/m, '> **Prototype:** none\n') }), /"Prototype:" must link ui-prototype\/README\.md/));
+  assert.ok(hasError(variant({ 'ui-prototype/README.md': (t) => t.replace(/^\| 375×812 .*\n\| 1280×800 .*\n/m, '') }), /records no viewport viewed/));
+  assert.ok(hasError(variant({ 'ui-prototype/README.md': (t) => t.replace('| 2026-12-04 |\n| 1280', '| yesterday |\n| 1280') }), /Viewed must be a date/));
+  assert.ok(hasError(variant({ 'ui-prototype/README.md': (t) => t.replace('| 375×812 | all |', '| 375×812 | <states> |') }), /row "375×812" is incomplete/));
+  const d = variant({ 'ui-prototype/index.html': null, 'ui.md': (t) => t.replace(/^> \*\*Status:.*$/m, '> **Status:** Draft') });
+  assert.ok(!hasError(d, /ui-prototype/) && d.info.some((i) => /index\.html does not exist/.test(i)), 'a Draft ui.md is only told');
 });

@@ -64,10 +64,38 @@ test('catalog: uncovered requirement, unknown cover, dependency cycle and order'
   assert.ok(hasError(variant({ [c]: (t) => t.replace('- **Depends on:** none', '- **Depends on:** FEAT-001') }), /FEAT-001 depends on itself/));
 });
 
+test('catalog: beneficiary, exclusions, demonstration and quality are required once approved', () => {
+  const c = 'docs/features/catalog.md';
+  assert.ok(hasError(variant({ [c]: (t) => t.replace(/- \*\*Demonstration:\*\* a signed-in.*\n/, '') }), /FEAT-001 has no "demonstration:"/));
+  const d = variant({ [c]: (t) => t.replace('Approved 2026-11-22 (owner)', 'Draft').replace(/- \*\*Excludes:\*\* sharing.*\n/, '') });
+  assert.ok(!hasError(d, /has no "excludes:"/) && d.warnings.some((w) => /FEAT-001 has no "excludes:"/.test(w)), 'a Draft catalog only warns');
+  assert.ok(hasError(variant({ [c]: (t) => t.replace('- **Quality:** none', '- **Quality:** fast') }), /"Quality:" must be "none" or name QR- IDs/));
+  assert.ok(hasError(variant({ [c]: (t) => t.replace('- **Quality:** QR-01', '- **Quality:** QR-07') }), /quality cites QR-07, which is not in the PRD/));
+  assert.ok(hasError(variant({ [c]: (t) => t.replace('- **Beneficiary:** student', '- **Beneficiary:** <role>') }), /"beneficiary" still has a placeholder/));
+});
+
 test('feature folders must be in the catalog and claims must exist in the PRD', () => {
   assert.ok(hasError(variant({ 'docs/features/FEAT-009-x/spec.md': '# FEAT-009: X\n' }), /FEAT-009 is not in the catalog/));
   const r = variant({ 'docs/features/FEAT-001-write/spec.md': '# FEAT-001: Write\n\n> **Claims:** REQ-001, REQ-007\n' });
   assert.ok(hasError(r, /claims REQ-007, which is not in the PRD/));
+});
+
+const SPEC = (status, claims, nfr = '') => `# FEAT-002: Search\n\n> **Status:** ${status}\n> **Claims:** ${claims}\n\n## 7. Quality requirements\n\n${nfr}`;
+const NFR = '### NFR-001: Search latency\n\nThe search MUST answer in time.\n\n- **Source:** QR-01\n- **Assessed by:** load test\n';
+const specAt = (s) => ({ 'docs/features/FEAT-002-search/spec.md': s });
+
+test('spec claims must equal the catalog covers, both ways', () => {
+  assert.deepEqual(variant(specAt(SPEC('Approved 2026-12-01 (owner)', 'REQ-002, UJ-01', NFR))).errors, []);
+  assert.ok(hasError(variant(specAt(SPEC('Approved 2026-12-01 (owner)', 'REQ-002', NFR))), /does not claim UJ-01, which the catalog lists/));
+  assert.ok(hasError(variant(specAt(SPEC('Approved 2026-12-01 (owner)', 'REQ-001, REQ-002, UJ-01', NFR))), /claims REQ-001, which the catalog does not list under FEAT-002/));
+  assert.ok(hasError(variant(specAt('# FEAT-002: Search\n\n> **Status:** Approved 2026-12-01 (owner)\n')), /no "Claims:" line/));
+  const d = variant(specAt(SPEC('Draft', 'REQ-002', NFR)));
+  assert.ok(!hasError(d, /does not claim/) && d.warnings.some((w) => /does not claim UJ-01/.test(w)), 'a Draft spec only warns');
+});
+
+test('a quality share in the catalog needs an NFR with that source', () => {
+  assert.ok(hasError(variant(specAt(SPEC('Approved 2026-12-01 (owner)', 'REQ-002, UJ-01'))), /share of QR-01 but no NFR- in §7 has "Source: QR-01"/));
+  assert.ok(hasError(variant(specAt(SPEC('Approved 2026-12-01 (owner)', 'REQ-002, UJ-01', NFR.replace('QR-01', 'CON-01')))), /share of QR-01/));
 });
 
 test('system design: every QR appears, drivers cite real IDs and ADRs', () => {
@@ -88,9 +116,35 @@ test('stack choices need two candidates or a reason', () => {
   assert.ok(hasError(r, /STK-01 needs at least two candidates/));
 });
 
+test('stack choices carry version, pin, placement and dated facts', () => {
+  const s = 'docs/architecture/tech-stack.md';
+  assert.ok(hasError(variant({ [s]: (t) => t.replace(/- \*\*Pinned by:\*\* `engines`.*\n/, '') }), /STK-01 has no "pinned by:"/));
+  assert.ok(hasError(variant({ [s]: (t) => t.replace('- **Version:** 17.x', '- **Version:** latest') }), /STK-02 "Version:" must name a version/));
+  assert.ok(hasError(variant({ [s]: (t) => t.replace('(postgresql.org versioning policy, checked 2026-11-24)', '(postgresql.org)').replace('until 2029-11-08 ', '') }), /STK-02 "Facts checked:" needs a source with the date/));
+  const u = variant({ [s]: (t) => t.replace(/- \*\*Facts checked:\*\* PostgreSQL.*$/m, '- **Facts checked:** unverified') });
+  assert.ok(!hasError(u, /Facts checked/) && u.warnings.some((w) => /STK-02 has unverified facts/.test(w)));
+  const d = variant({ [s]: (t) => t.replace('Approved 2026-11-25 (owner)', 'Draft').replace(/- \*\*Runs on:\*\* managed.*\n/, '') });
+  assert.ok(!hasError(d, /has no "runs on:"/) && d.warnings.some((w) => /STK-02 has no "runs on:"/.test(w)), 'a Draft stack only warns');
+});
+
 test('test strategy must check every quality scenario and fitness function', () => {
   const r = variant({ 'docs/conventions/test-strategy.md': (t) => t.replace(/\| CHK-002.*\n/, '') });
   assert.ok(hasError(r, /FF-01 from the system design has no check/));
+});
+
+test('test strategy: runs, sources, locations, verifiers, obligations and isolation', () => {
+  const s = 'docs/conventions/test-strategy.md';
+  const row2 = (fn) => variant({ [s]: (t) => t.replace(/^\| CHK-002 .*$/m, fn) });
+  assert.ok(hasError(row2((l) => l.replace('| PR |', '| sometimes |')), /CHK-002 Runs must be one or more of local, pr/));
+  assert.ok(hasError(row2((l) => l.replace('module boundaries, FF-01', 'module boundaries')), /CHK-002 risk cites no source ID/));
+  assert.ok(hasError(row2((l) => l.replace('| `eslint.config.js` boundary rule |', '|  |')), /CHK-002 has no Location/));
+  assert.ok(hasError(row2((l) => l.replace('| static |', '| integration |')), /CHK-002 runs on PR at layer "integration", which has no row in Scaffold obligations/));
+  assert.ok(hasError(row2((l) => l.replace('| static |', '| manual |')), /CHK-002 is manual but names no verifier role/));
+  assert.ok(!hasError(row2((l) => l.replace('| static |', '| manual |').replace('boundary rule', 'procedure; verifier: tech lead')), /CHK-002/));
+  assert.ok(hasError(variant({ [s]: (t) => t.replace(/^\| static \| none .*\n/m, '') }), /scaffold obligation "static" has no row in "Test data and isolation"/));
+  assert.ok(hasError(variant({ [s]: (t) => t.replace(' Location |', '').replace(/\| `perf\/search\.k6\.js` \|/, '').replace(/ `eslint\.config\.js` boundary rule \|/, '').replace('|---|---|---|---|---|---|---|---|', '|---|---|---|---|---|---|---|') }), /has no "Location" column/));
+  const d = variant({ [s]: (t) => t.replace('Approved 2026-11-28 (owner)', 'Draft').replace('module boundaries, FF-01', 'module boundaries, FF-01').replace(/^\| static \| none .*\n/m, '') }, {});
+  assert.ok(!hasError(d, /Test data and isolation/) && d.warnings.some((w) => /Test data and isolation/.test(w)), 'a Draft strategy only warns');
 });
 
 test('blueprint set governs which documents may exist and are required', () => {

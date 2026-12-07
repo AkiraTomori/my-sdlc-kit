@@ -8,7 +8,7 @@ Keep section numbers; write "None" where a section does not apply.
 > **Status:** Draft
 > **Owner:** <person or role>
 > **Global UI rules:** <link to the project's global UI document>
-> **Prototype:** <ui-prototype/README.md, or "none">
+> **Prototype:** [ui-prototype/README.md](ui-prototype/README.md)
 
 ## 1. Summary
 
@@ -77,4 +77,4 @@ None.
 - [ ] Every error type from `api.md` §4 that can reach a screen has a state and copy.
 - [ ] Every state names its focus target.
 - [ ] No new token or shared component defined here.
-- [ ] Prototype (if any) shows every state and was viewed in a browser.
+- [ ] The prototype shows every state; its README records each viewport viewed in a browser.

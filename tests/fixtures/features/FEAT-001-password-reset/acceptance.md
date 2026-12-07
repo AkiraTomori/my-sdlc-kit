@@ -12,9 +12,9 @@
 
 ## 2. Integration and acceptance checks
 
-| Check | Command | Result |
-|---|---|---|
-| CHK-001 | `npm run test:e2e -- reset` | passed |
+| Check | ACs | Command | Result |
+|---|---|---|---|
+| CHK-001 | AC-001 | `npm run test:e2e -- reset` | passed |
 
 ## 3. Gaps
 
