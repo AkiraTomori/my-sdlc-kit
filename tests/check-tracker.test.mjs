@@ -133,4 +133,7 @@ test('a task needs an Issue that is a sub-issue of its ticket, in the same state
   assert.ok(has(runTasks(withTasks(ROWS), [KIDS[0], sub(52, 'FEAT-001-T02-K02', 'open', 'status:done')]), /label status:done but the ticket is TODO/));
   assert.ok(has(runTasks(withTasks(ROWS.slice(0, 1)), KIDS), /sub-issue #52 "FEAT-001-T02-K02: title" is not a task in tickets\.md/));
   assert.deepEqual(expected('CANCELLED'), { open: false, reason: 'NOT_PLANNED', label: 'status:cancelled' });
+  const built = withTasks([ROWS[0], ROWS[1].replace('| TODO |', '| IN-REVIEW |')]);
+  assert.deepEqual(runTasks(built, [KIDS[0], sub(52, 'FEAT-001-T02-K02', 'open', 'status:in-review')]).errors, [], 'a built task waits open, labelled status:in-review');
+  assert.ok(has(runTasks(built, [KIDS[0], sub(52, 'FEAT-001-T02-K02', 'done', 'status:in-review')]), /issue is closed but the ticket is IN-REVIEW/));
 });

@@ -280,7 +280,7 @@ test('a ticket under review has every task DONE and every AC covered by a task',
 test('task IDs, states and tests are well formed', () => {
   assert.ok(has(feature({ ticketsMd: withTasks([K(1, 'AC-001'), K(1, 'AC-001')]) }), /duplicate task FEAT-001-T01-K01/));
   assert.ok(has(feature({ ticketsMd: withTasks([K(1, 'AC-001').replace('FEAT-001-T01-K01', 'FEAT-001-T02-K01')]) }), /task "FEAT-001-T02-K01" must be FEAT-001-T01-KNN/));
-  assert.ok(has(feature({ ticketsMd: withTasks([K(1, 'AC-001', 'WIP')]) }), /state "WIP" must be one of TODO, DONE, CANCELLED/));
+  assert.ok(has(feature({ ticketsMd: withTasks([K(1, 'AC-001', 'WIP')]) }), /state "WIP" must be one of TODO, IN-REVIEW, DONE, CANCELLED/));
   assert.ok(has(feature({ ticketsMd: withTasks([K(1, 'AC-001', 'DONE', '—')]) }), /task FEAT-001-T01-K01 names no test/));
   assert.ok(has(feature({ ticketsMd: tickets('DONE', 'IN-PROGRESS', '\n#### Tasks\n\n| Task | Covers | Test first | State |\n|---|---|---|---|\n') }), /has a Tasks section with no rows/));
 });
@@ -318,4 +318,14 @@ test('with the github tracker a task row carries its sub-issue as #N', () => {
   const md = tickets('DONE', 'IN-PROGRESS', '\n#### Tasks\n\n| Task | Covers | Test first | State | Issue |\n|---|---|---|---|---|\n| FEAT-001-T01-K01 | AC-001 | `a.test.ts` "x" | DONE | 51 |\n');
   assert.ok(has(feature({ ticketsMd: md }), /task FEAT-001-T01-K01 Issue must be "#N" \(got "51"\)/));
   assert.equal(parseTasks(md.replace('| 51 |', '| #51 |'), 'FEAT-001-T01').tasks[0].issue, '#51');
+});
+
+test('a built task is IN-REVIEW; only the ticket review makes it DONE', () => {
+  const building = withTasks([K(1, 'AC-001', 'IN-REVIEW')], 'IN-PROGRESS', 'BLOCKED');
+  assert.deepEqual(feature({ ticketsMd: building, reviews: {} }).errors, []);
+  assert.ok(has(feature({ ticketsMd: withTasks([K(1, 'AC-001', 'DONE')], 'IN-PROGRESS', 'BLOCKED'), reviews: {} }), /task FEAT-001-T01-K01 is DONE but the ticket has no review record with "ready for PR"/));
+  assert.ok(has(feature({ ticketsMd: withTasks([K(1, 'AC-001', 'IN-REVIEW')]) }), /FEAT-001-T01 is DONE but task FEAT-001-T01-K01 \(IN-REVIEW\) not DONE/));
+  // The review record commit turns IN-REVIEW tasks DONE: a state-only change review binding allows.
+  assert.equal(withoutStates(withTasks([K(1, 'AC-001', 'IN-REVIEW')], 'IN-PROGRESS')), withoutStates(withTasks([K(1, 'AC-001', 'DONE')], 'IN-REVIEW')));
+  assert.notEqual(withoutStates(withTasks([K(1, 'AC-001')])), withoutStates(withTasks([K(1, 'AC-001'), K(2, 'AC-001', 'TODO')])), 'a new task is not a state change');
 });

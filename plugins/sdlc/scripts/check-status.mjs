@@ -37,7 +37,7 @@ export function checkTestMethods(design, approved) {
 }
 
 export const STATES = ['READY', 'BLOCKED', 'IN-PROGRESS', 'IN-REVIEW', 'DONE', 'CANCELLED'];
-export const TASK_STATES = ['TODO', 'DONE', 'CANCELLED'];
+export const TASK_STATES = ['TODO', 'IN-REVIEW', 'DONE', 'CANCELLED'];
 
 /**
  * The tasks of one ticket: the "#### Tasks" table build prepare writes into its details. Columns by header:
@@ -63,7 +63,7 @@ export function parseTasks(ticketsText, id) {
 }
 
 /** Task rules for one ticket: IDs, states, coverage of the ticket's ACs, and a test (or method) per task. */
-function checkTasks(ticketsText, t, reopened) {
+function checkTasks(ticketsText, t, reopened, reviewedReady) {
   const errors = [];
   const warnings = [];
   const { found, tasks } = parseTasks(ticketsText, t.id);
@@ -77,6 +77,8 @@ function checkTasks(ticketsText, t, reopened) {
     if (!TASK_STATES.includes(k.state)) errors.push(`${where}: task ${k.id} state "${k.state}" must be one of ${TASK_STATES.join(', ')}`);
     for (const ac of k.acs) if (!t.acs.includes(ac)) errors.push(`${where}: task ${k.id} covers ${ac}, which is not an AC of the ticket`);
     if (k.issue && !/^#\d+$/.test(k.issue)) errors.push(`${where}: task ${k.id} Issue must be "#N" (got "${k.issue}")`);
+    // A task is built to IN-REVIEW; only the ticket's "ready for PR" review makes it DONE.
+    if (k.state === 'DONE' && !reviewedReady) errors.push(`${where}: task ${k.id} is DONE but the ticket has no review record with "ready for PR"; a built task is IN-REVIEW until the ticket's review passes`);
     if (!k.test || k.test === '—' || k.test === '-' || k.test.includes('<')) errors.push(`${where}: task ${k.id} names no test (the failing test it starts from, or "manual: <verifier>" / "test-after: <reason>" as design §10 allows)`);
   }
   const live = tasks.filter((k) => k.state !== 'CANCELLED');
@@ -214,7 +216,7 @@ export function checkFeatureStatus(dir, model, evidence, { environmentApproved }
     // A ticket reopened for a repair does not invalidate work that started while it was DONE.
     const underRepair = new Set(tickets.filter((x) => x.repairs && x.state !== 'DONE' && x.state !== 'CANCELLED').map((x) => x.repairs));
     for (const t of tickets) {
-      const tk = checkTasks(ticketsText, t, underRepair.has(t.id));
+      const tk = checkTasks(ticketsText, t, underRepair.has(t.id), readyReview(t.id));
       errors.push(...tk.errors);
       warnings.push(...tk.warnings);
       const missing = [];

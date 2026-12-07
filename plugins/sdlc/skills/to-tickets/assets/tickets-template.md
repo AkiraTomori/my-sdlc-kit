@@ -37,7 +37,8 @@ Remove these comments.
 - **Completion:** <the tests and checks that prove it, from design §10>
 
 <!-- Written by /sdlc:build FEAT-NNN-T01 prepare, not at planning. Every AC of the ticket in a live task;
-State TODO | DONE | CANCELLED; the ticket goes IN-REVIEW only when all are DONE or CANCELLED.
+State TODO | IN-REVIEW (built, waiting for the ticket review) | DONE (set by the ticket's ready-for-PR review) | CANCELLED.
+The ticket's review starts when no task is TODO; the ticket is DONE only when every task is DONE or CANCELLED.
 With the github tracker add a last column "Issue" holding each task's sub-issue as #N.
 #### Tasks
 

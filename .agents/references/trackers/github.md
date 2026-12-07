@@ -5,7 +5,7 @@ Use when *Project settings* say `Tracker: github`. Each ticket is mirrored by on
 ## Setup (once, with the owner's approval)
 
 - `gh auth status` succeeds for the repository; the session can create issues and labels (`gh repo view --json viewerPermission`).
-- Create the labels once: `status:ready`, `status:blocked`, `status:in-progress`, `status:in-review`, `status:done`, `status:cancelled`, `status:todo` (tasks), and `feature:FEAT-NNN` per feature as it is planned (`gh label create <name> --repo <owner/name> --color <hex>`). Changing existing labels needs the owner's approval.
+- Create the labels once: `status:ready`, `status:blocked`, `status:in-progress`, `status:in-review`, `status:done`, `status:cancelled`, `status:todo` (tasks; a task also uses `status:in-review`, `status:done` and `status:cancelled`), and `feature:FEAT-NNN` per feature as it is planned (`gh label create <name> --repo <owner/name> --color <hex>`). Changing existing labels needs the owner's approval.
 
 ## Publish tickets
 
@@ -42,7 +42,8 @@ A ticket's tasks (`FEAT-NNN-TNN-KNN`, written by `build prepare`) are **sub-issu
 | Task State | Sub-issue | When |
 |---|---|---|
 | `TODO` | open, `status:todo` | created at `build prepare`; a fix task added after *changes required* the same way |
-| `DONE` | closed as **completed**, `status:done` | with the commit that finishes the task (a task does not wait for the merge; its ticket does) |
+| `IN-REVIEW` | open, `status:in-review` | with the commit that finishes the task (built, its test green) |
+| `DONE` | closed as **completed**, `status:done` | with the ticket's *ready for PR* review record commit (the ticket itself still waits for the merge) |
 | `CANCELLED` | closed as **not planned**, `status:cancelled` | with the commit that cancels it |
 
 ## Check consistency
