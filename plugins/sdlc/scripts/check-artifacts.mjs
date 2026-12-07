@@ -1,0 +1,112 @@
+#!/usr/bin/env node
+// Validate every workflow document of a project in one run: the CI gate and the local pre-push check.
+// Usage: node check-artifacts.mjs [--features <dir>] <project-root>
+//   Foundation documents (check-foundation.mjs) are checked once docs/ exists.
+//   Every FEAT-NNN-* folder under the features root (default docs/features, or $SDLC_FEATURES_ROOT)
+//   is checked with check-spec.mjs. Drafts are allowed; --complete gates stay with the workflow steps.
+// Exit code 1 when any error is found, 2 on bad usage. Inside GitHub Actions, errors and warnings are
+// also emitted as annotations and summarized in the job summary. No dependencies; Node >= 18.
+
+import { appendFileSync, existsSync, statSync } from 'node:fs';
+import { basename, isAbsolute, join, relative } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { checkFoundation } from './check-foundation.mjs';
+import { checkFeature, featureDirs } from './check-spec.mjs';
+
+const isDir = (p) => existsSync(p) && statSync(p).isDirectory();
+
+/** Run both validators and return one result per checked unit. */
+export function checkArtifacts(root, { features } = {}) {
+  if (!isDir(root)) throw new Error(`${root}: project root not found`);
+  const units = [];
+  const notes = [];
+
+  if (isDir(join(root, 'docs'))) {
+    units.push({ name: 'foundation', ...checkFoundation(root) });
+  } else {
+    notes.push('no docs/ folder yet: foundation check skipped');
+  }
+
+  const rel = features ?? 'docs/features';
+  const featuresRoot = isAbsolute(rel) ? rel : join(root, rel);
+  if (isDir(featuresRoot)) {
+    const dirs = featureDirs(featuresRoot);
+    if (dirs.length === 0) notes.push(`${rel}: no feature folders yet`);
+    for (const dir of dirs) units.push({ name: relative(root, dir) || basename(dir), ...checkFeature(dir) });
+  } else if (features) {
+    // An explicitly configured root that does not exist is a misconfiguration, not an empty project.
+    units.push({ name: rel, errors: [`features root ${rel} not found`], warnings: [], info: [] });
+  } else {
+    notes.push(`no ${rel} folder yet: specification check skipped`);
+  }
+  return { units, notes };
+}
+
+function parseArgs(argv, env) {
+  const out = { features: env.SDLC_FEATURES_ROOT || undefined, root: undefined };
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === '--features') {
+      out.features = argv[++i];
+      if (!out.features) return null;
+    } else if (argv[i].startsWith('-')) return null;
+    else if (out.root === undefined) out.root = argv[i];
+    else return null;
+  }
+  return out.root === undefined ? null : out;
+}
+
+// GitHub workflow commands need %, CR and LF escaped in the message.
+const escape = (s) => s.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+
+export function main(argv, env = process.env) {
+  const args = parseArgs(argv, env);
+  if (!args) {
+    console.error('usage: check-artifacts.mjs [--features <dir>] <project-root>');
+    return 2;
+  }
+  let result;
+  try {
+    result = checkArtifacts(args.root, { features: args.features });
+  } catch (err) {
+    console.error(`ERROR ${err.message}`);
+    return 1;
+  }
+  const gha = env.GITHUB_ACTIONS === 'true';
+  let errors = 0;
+  let warnings = 0;
+  for (const note of result.notes) console.log(`INFO  ${note}`);
+  for (const u of result.units) {
+    for (const e of u.errors) {
+      console.log(`ERROR ${u.name}: ${e}`);
+      if (gha) console.log(`::error title=SDLC artifacts::${escape(`${u.name}: ${e}`)}`);
+    }
+    for (const w of u.warnings) {
+      console.log(`WARN  ${u.name}: ${w}`);
+      if (gha) console.log(`::warning title=SDLC artifacts::${escape(`${u.name}: ${w}`)}`);
+    }
+    for (const i of u.info) console.log(`INFO  ${u.name}: ${i}`);
+    if (u.errors.length === 0) console.log(`OK    ${u.name}`);
+    errors += u.errors.length;
+    warnings += u.warnings.length;
+  }
+  const verdict = errors ? 'failed' : 'passed';
+  console.log(`\n${result.units.length} checked, ${errors} error(s), ${warnings} warning(s): ${verdict}`);
+
+  if (gha && env.GITHUB_STEP_SUMMARY) {
+    const rows = result.units.map((u) => `| \`${u.name}\` | ${u.errors.length ? 'failed' : 'passed'} | ${u.errors.length} | ${u.warnings.length} |`);
+    const summary = [
+      `### SDLC artifacts: ${verdict}`,
+      '',
+      ...result.notes.map((n) => `- ${n}`),
+      '',
+      rows.length ? '| Unit | Result | Errors | Warnings |\n|---|---|---|---|\n' + rows.join('\n') : '_Nothing to check yet._',
+      '',
+    ].join('\n');
+    appendFileSync(env.GITHUB_STEP_SUMMARY, summary);
+  }
+  return errors ? 1 : 0;
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  process.exitCode = main(process.argv.slice(2));
+}

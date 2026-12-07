@@ -271,7 +271,7 @@ export function checkFeature(dir, { complete = false } = {}) {
   return { errors, warnings, info };
 }
 
-function featureDirs(target) {
+export function featureDirs(target) {
   if (existsSync(join(target, 'spec.md'))) return [target];
   return readdirSync(target)
     .filter((n) => /^FEAT-\d{3,}/.test(n) && statSync(join(target, n)).isDirectory())

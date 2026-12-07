@@ -38,6 +38,7 @@ cp tools/sdlc-kit/templates/CLAUDE.md   CLAUDE.md
 mkdir -p .claude && cp tools/sdlc-kit/templates/settings.json .claude/settings.json
 mkdir -p .github && cp tools/sdlc-kit/templates/pull_request_template.md .github/pull_request_template.md
 mkdir -p docs/conventions && cp tools/sdlc-kit/templates/test-strategy.md docs/conventions/test-strategy.md   # /sdlc:architect tests fills its §8
+mkdir -p .github/workflows && cp tools/sdlc-kit/templates/workflows/sdlc-artifacts.yml .github/workflows/sdlc-artifacts.yml   # CI gate, see below
 
 # 3. Register the marketplace and install the plugin (once per machine)
 claude plugin marketplace add ./tools/sdlc-kit
@@ -45,7 +46,7 @@ claude plugin install sdlc@sdlc-kit --scope project
 claude plugin list
 ```
 
-If you change the submodule path, update `path` under `extraKnownMarketplaces` in `.claude/settings.json`. Restart Claude Code, then ask:
+If you change the submodule path, update `path` under `extraKnownMarketplaces` in `.claude/settings.json` and `SDLC_KIT_PATH` in `.github/workflows/sdlc-artifacts.yml`. After the first push, make **SDLC Artifacts Gate** a required status check on the default branch ([CI gate](#ci-gate)). Restart Claude Code, then ask:
 
 ```
 /sdlc:guide
@@ -62,7 +63,7 @@ git submodule update --remote tools/sdlc-kit
 git add tools/sdlc-kit && git commit -m "chore: update sdlc-kit"
 ```
 
-Each project pins a commit, so updating this repository breaks no project until it upgrades on purpose. Templates already copied into a project do not change: merge the managed region of `AGENTS.md` (`<!-- sdlc:begin -->` … `<!-- sdlc:end -->`) and the PR template by hand.
+Each project pins a commit, so updating this repository breaks no project until it upgrades on purpose. The CI gate runs the validators of the pinned commit, so bumping the submodule updates the rules for the agent and for CI together. Templates already copied into a project do not change: merge the managed region of `AGENTS.md` (`<!-- sdlc:begin -->` … `<!-- sdlc:end -->`), the PR template and the CI workflow by hand.
 
 <details>
 <summary>Migrating a project that used to copy the skills into its repo</summary>
@@ -176,9 +177,20 @@ node tools/sdlc-kit/plugins/sdlc/scripts/check-foundation.mjs .                 
 node tools/sdlc-kit/plugins/sdlc/scripts/check-foundation.mjs --complete .            # at /sdlc:architect tests
 node tools/sdlc-kit/plugins/sdlc/scripts/check-spec.mjs docs/features                 # before each spec gate
 node tools/sdlc-kit/plugins/sdlc/scripts/check-spec.mjs --complete docs/features/FEAT-003-x   # at /sdlc:spec FEAT-003 check
+node tools/sdlc-kit/plugins/sdlc/scripts/check-artifacts.mjs .                        # both, over every feature: what CI runs
 ```
 
 Worked examples: a project in [`tests/fixtures/project/`](tests/fixtures/project/) and a feature in [`tests/fixtures/features/FEAT-001-password-reset/`](tests/fixtures/features/FEAT-001-password-reset/).
+
+### CI gate
+
+The validators above only run when a step calls them. The CI gate runs them on every pull request, merge-queue group and push to the default branch, so a document that breaks traceability cannot merge unnoticed.
+
+- **What it runs:** `check-artifacts.mjs`, which runs `check-foundation.mjs` once `docs/` exists and `check-spec.mjs` on every `FEAT-NNN-*` folder under `docs/features` (or `SDLC_FEATURES_ROOT`). Drafts pass; the `--complete` checks stay with `/sdlc:architect tests` and `/sdlc:spec <FEAT> check`. A new project with no `docs/` passes and says what it skipped. A feature folder without `spec.md`, or a configured features root that does not exist, fails.
+- **Which rules:** those of the sdlc-kit commit the project pins as a submodule. No separate version to keep in step.
+- **Enforcement:** copy [`templates/workflows/sdlc-artifacts.yml`](templates/workflows/sdlc-artifacts.yml) to `.github/workflows/`, then in **Settings → Rules → Rulesets** require the status check **SDLC Artifacts Gate** on the default branch (enable *merge queue* there too if you use one; the workflow already listens to `merge_group`). A gate that is not required is only advice.
+- **Private sdlc-kit repository:** the default step fetches the submodule without credentials. For a private repository, follow the comment in the workflow: check out with `submodules: true` and a read-only `SDLC_KIT_TOKEN` secret.
+- The workflow has no path filters on purpose (a required check that does not run cannot prove anything), pins `actions/checkout` to a commit SHA and grants `contents: read` only. Errors appear as annotations on the PR and in the job summary.
 
 ## Guard (`guard-actions.mjs`)
 
@@ -213,11 +225,12 @@ plugins/sdlc/
                    diagnose code-review pr handoff
                  imported: ui-ux-pro-max ui-styling (see Imported skills)
   references/    shared rules: workflow control, IDs and traceability, artifact layout, writing AGENTS.md
-  scripts/       check-foundation.mjs, check-spec.mjs
+  scripts/       check-foundation.mjs, check-spec.mjs, check-artifacts.mjs (both, for CI)
   agents/        repo_explorer implementation_worker test_engineer code_reviewer
   hooks/         guard-actions.mjs + hooks.json (PreToolUse for Bash)
 templates/       AGENTS.md, AGENTS.scoped.md, CLAUDE.md, settings.json,
-                 pull_request_template.md, test-strategy.md to copy into a project
+                 pull_request_template.md, test-strategy.md, workflows/sdlc-artifacts.yml to copy into a project
+.github/         this repository's own CI (npm test on Node 18 and 22)
 .agents/         verbatim mirror of the skills (+ index README) and references, to browse the workflow
 tests/           guard, validators (with worked examples in tests/fixtures/), mirror and link tests
 ```

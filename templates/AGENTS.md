@@ -134,7 +134,7 @@ The `spec` skill and its shared references own the procedure (`<path>/plugins/sd
 - **IDs:** `FEAT-NNN` per feature folder; `BR-`, `FR-`, `NFR-`, `AC-` per feature; `OD-NN` per artifact. Never reused or renumbered; withdrawn items are marked, not deleted.
 - **Layer tags:** each AC carries `@api`, `@data`, `@ui` as applicable. They decide which of 1b–1d are Required and what each must cover.
 - **Approval:** only in each artifact's `Status:` line as `Approved YYYY-MM-DD (<owner>)`, after the owner says so. Spec approval does not authorize code, migrations, commits or PRs.
-- **Validator:** `node <path>/plugins/sdlc/scripts/check-spec.mjs <docs/features>` before every spec gate; `--complete` at 1e. <Optional: also run in CI.>
+- **Validator:** `node <path>/plugins/sdlc/scripts/check-spec.mjs <docs/features>` before every spec gate; `--complete` at 1e. CI runs `check-artifacts.mjs` (both validators, every feature) as the required check **SDLC Artifacts Gate** (`.github/workflows/sdlc-artifacts.yml`); a red gate is a red CI under stage 10.
 - **UI prototype:** <required for new screens | only when the owner asks>.
 
 ### 5.8 Foundation phase (once per project; amended as needed)
