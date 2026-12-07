@@ -22,3 +22,46 @@ Entry checks that depend on merged work run `node <sdlc-kit>/plugins/sdlc/script
 - Exit 1: an entry condition is unmet on the baseline; the step stops and `Next` names what must merge first.
 - Exit 3 (**blocked**): no remote, the fetch failed or the ref is unknown. The step reports *blocked*; it never falls back to local files. The owner may name another ref (`--ref`) or resolve the remote.
 - A warning that a local copy differs from the merged one means the build follows the merged version; a needed change is an amendment at its owning step ([Workflow Control §7](workflow-control.md#7-amending-an-approved-artifact)).
+
+## 2. Commits and pull requests
+
+| Purpose | Format | Example |
+|---|---|---|
+| Commit on an item branch (build, review record, State changes) | `<type>(<scope>): <summary> [<ITEM-ID>]` | `feat(reset): refuse a used link [FEAT-003-T02]` |
+| Commit on a feature's docs branch | `docs(<step>): <summary> [FEAT-NNN]` | `docs(spec): add reset behavior [FEAT-003]` |
+| Commit on `docs/accept-FEAT-NNN` | `docs(accept): <summary> [FEAT-NNN]` | `docs(accept): record acceptance [FEAT-003]` |
+| Foundation and scaffold commits | `docs(<step>): <summary>`, `chore(scaffold): <summary>` | `chore(scaffold): require the verify job` |
+| PR title | `<ITEM-ID>: <title>` | `FEAT-003-T02: Refuse a used reset link` |
+
+- The type follows the change (`feat`, `fix`, `test`, `refactor`, `docs`, `chore`); the scope is a module or area from the project's conventions. Use the body for the why when the summary cannot carry it.
+- On a branch named after an item, CI fails a PR whose commits (merge commits excepted) do not end with `[<ITEM-ID>]`.
+- The PR body follows the project's PR template, links the review record and the requirements it delivers, and lists what ran (with SHA), what did not, and deferred findings. Ticket references stay non-closing until the ticket is DONE on the default branch.
+
+## 3. Publish the approved candidate
+
+What the owner approved at a gate is a **candidate**: an exact commit (or tree) on an exact base. Publish that, not something near it.
+
+1. Before the gate, check the whole intended diff (`git diff <base>...HEAD`), exclude secrets and unrelated changes, run the required local checks, and present the candidate SHA and its base.
+2. After approval, before pushing, compare what will be pushed with the candidate: `git diff --name-only <candidate> HEAD` must be empty, or touch only what the approval itself named (the review record, a State change, a returned URL). Anything else is a new candidate and goes back through its gate.
+3. Push and read the remote back: `git ls-remote origin <branch>` (or `gh pr view --json headRefOid`) must show the SHA you meant to publish. If a push or PR write may have half-succeeded, read the remote state before retrying; never repeat a confirmed write.
+
+## 4. Bind review and CI to the head
+
+- A review counts only for the head it is bound to ([Work Items and Evidence §2](work-items-and-evidence.md#2-evidence-records)); CI enforces it on pull requests.
+- A check that passed on an earlier head proves nothing about the current one. Read the checks of the PR's current head: `gh pr view <PR> --json headRefOid,statusCheckRollup` and compare `headRefOid` with the approved SHA. A skipped, missing, cancelled, pending or stale required check is not green.
+- When the repository uses a merge queue, the checks that count are the ones on the queue's merge group (the workflow listens to `merge_group`).
+
+## 5. Merge the approved head
+
+The owner merges, or authorizes the agent to merge **one exact PR at one exact head** (`/sdlc:ship <ID> merge`). An approval of a document, a review verdict or a request for a PR is not that authorization.
+
+1. Refresh: the PR's head equals the authorized SHA, its review record is bound to that head, its required checks passed on that head, and it is not a draft.
+2. Merge with the project's merge method (*Project settings*; a merge commit keeps reviewed SHAs on the default branch) and the head pinned:
+   `gh pr merge <PR> --merge --match-head-commit <full SHA>`
+3. Never `--auto` (it merges a head nobody approved) and never `--admin` (it bypasses protection). The plugin's guard denies `gh pr merge` without a 40-character `--match-head-commit`, and with `--auto` or `--admin`.
+4. With a required merge queue, submit the same pinned head; it is *pending merge* until the queue merges it. Report it that way.
+5. Read back the merge: the PR is merged and the default branch contains its merge commit.
+
+## 6. Clean up branches
+
+After the merge and the post-merge checks are confirmed, look at the local and remote topic branch separately. Keep a branch that is checked out in a worktree, has unpushed or divergent commits, or is needed by pending work, and say why. For each other branch, name it (and its remote) and ask the owner whether to delete it; a merge authorization is not a deletion authorization. Cleanup never blocks delivery.

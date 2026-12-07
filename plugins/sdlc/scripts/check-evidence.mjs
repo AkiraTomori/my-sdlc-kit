@@ -304,6 +304,27 @@ export function checkReviewBinding({ root, featuresRel, head, base, branch, git 
   return { errors, info };
 }
 
+/**
+ * On a branch named after an item (feat/FEAT-003-T02-…, docs/FEAT-003-…, docs/accept-FEAT-003), every commit
+ * the branch adds (merge commits excepted) ends its subject with "[<item>]", so history maps to work items.
+ */
+export function checkCommitSubjects({ root, head, base, branch, git = makeGit(root) }) {
+  const errors = [];
+  const items = itemsInBranch(branch);
+  if (items.length !== 1 || !base) return { errors };
+  const item = items[0];
+  const headSha = tryGit(git, 'rev-parse', '--verify', `${head}^{commit}`);
+  const mb = headSha && tryGit(git, 'merge-base', base, headSha);
+  if (!mb) return { errors };
+  const log = git('log', '--no-merges', '--format=%h %s', `${mb}..${headSha}`).split('\n').filter(Boolean);
+  const bad = log.filter((l) => !l.trimEnd().endsWith(`[${item}]`));
+  if (bad.length) {
+    const shown = bad.slice(0, 5).join('; ') + (bad.length > 5 ? `; … (${bad.length})` : '');
+    errors.push(`commit subjects on ${branch} must end with [${item}] (Git Publication §2): ${shown}`);
+  }
+  return { errors };
+}
+
 // ---------------------------------------------------------------- CLI
 
 export function main(argv, env = process.env) {

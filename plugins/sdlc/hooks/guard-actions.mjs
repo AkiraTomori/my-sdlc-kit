@@ -12,9 +12,10 @@
 // message or grep pattern that merely *mentions* `git push --force` is fine.
 //
 // Policy (see README for the table):
-//   deny  force-push (--force, -f, +refspec)
+//   deny  force-push (--force, -f, +refspec); `gh pr merge` without
+//         --match-head-commit <40-hex SHA>, or with --auto / --admin
 //   ask   push to a protected/unknown branch, --force-with-lease, deleting or
-//         mass-pushing refs, PR merge, deploy/publish, destructive SQL,
+//         mass-pushing refs, PR merge of an exact head, deploy/publish, destructive SQL,
 //         risky ORM/migration actions, anything aimed at prod/staging or a
 //         non-local database, `docker volume prune`.
 //   allow everyday local work: feature-branch pushes, `prisma migrate dev`,
@@ -370,8 +371,7 @@ function evalWords(input, ctx, assigns = []) {
   const hint = remoteTargetHint([...w, ...env].join(' '));
 
   if (prog === 'git') return gitRule(args, ctx);
-  if (prog === 'gh') return args[0] === 'pr' && args[1] === 'merge'
-    ? ask('Opening a PR does not authorize merging it.') : null;
+  if (prog === 'gh') return args[0] === 'pr' && args[1] === 'merge' ? ghMergeRule(args.slice(2)) : null;
   if (DEPLOY_CLIS.has(prog)) return deployRule(prog, args);
   if (PKG_MANAGERS.has(prog)) return pkgRule(prog, args, ctx, env, hint);
   if (PRISMA_LIKE.has(prog)) return prismaRule(args, hint);
@@ -384,6 +384,18 @@ function evalWords(input, ctx, assigns = []) {
   if (prog === 'dropdb' || prog === 'dropuser') return ask('Dropping a database/role is destructive; confirm the target.');
   if (prog === 'docker' || prog === 'docker-compose') return dockerRule(args);
   return null;
+}
+
+// A merge must name the exact head that was reviewed and checked, and never bypass protections.
+function ghMergeRule(args) {
+  if (args.some((a) => a === '--auto' || a.startsWith('--auto='))) return deny('gh pr merge --auto merges a head nobody approved; merge the exact approved head instead.');
+  if (args.some((a) => a === '--admin' || a.startsWith('--admin='))) return deny('gh pr merge --admin bypasses branch protection; that is never authorized.');
+  const i = args.findIndex((a) => a === '--match-head-commit' || a.startsWith('--match-head-commit='));
+  const sha = i === -1 ? null : args[i].includes('=') ? args[i].split('=')[1] : args[i + 1];
+  if (!sha || !/^[0-9a-f]{40}$/.test(sha)) {
+    return deny('gh pr merge needs --match-head-commit <full 40-character SHA> of the approved head (Git Publication §5).');
+  }
+  return ask(`Merging requires the owner's authorization for this PR at head ${sha.slice(0, 7)}; opening a PR does not authorize merging it.`);
 }
 
 function evaluateWith(command, ctx) {

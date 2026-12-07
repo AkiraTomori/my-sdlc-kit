@@ -1,7 +1,7 @@
 ---
 name: ship
-description: Ship a reviewed slice, ticket or feature in gated steps (pr, accept), opening the pull request without merging and checking feature acceptance across merged work into an acceptance record, by running the pr and verify skills with entry checks; use only when the owner invokes a ship step.
-argument-hint: "<FEAT-ID|TICKET-ID|branch> <pr|accept>"
+description: Ship a reviewed slice, ticket or feature in gated steps (pr, merge, accept), opening the pull request, merging one exact authorized head, and checking feature acceptance across merged work into an acceptance record, by running the pr and verify skills with entry checks; use only when the owner invokes a ship step.
+argument-hint: "<FEAT-ID|TICKET-ID|branch> <pr|merge|accept>"
 disable-model-invocation: true
 ---
 
@@ -9,7 +9,7 @@ disable-model-invocation: true
 
 **Invocation:** $ARGUMENTS
 
-Take a reviewed change into a pull request, and confirm a feature is complete once its work is merged. This skill is a **router** over [pr](../pr/SKILL.md) and [verify](../verify/SKILL.md), which can also be called on their own. Review is its own phase before this one: `/sdlc:review <ID> assess`.
+Take a reviewed change into a pull request, merge it when the owner authorizes that exact head, and confirm a feature is complete once its work is merged. This skill is a **router** over [pr](../pr/SKILL.md) and [verify](../verify/SKILL.md), which can also be called on their own. Review is its own phase before this one: `/sdlc:review <ID> assess`.
 
 Shared rules: [Workflow Control](../../references/workflow-control.md), [Lanes and Stages](../../references/lanes-and-stages.md) (stages 9–10, finding classes), [Git Publication](../../references/git-publication.md), [Work Items and Evidence](../../references/work-items-and-evidence.md).
 
@@ -18,9 +18,10 @@ Shared rules: [Workflow Control](../../references/workflow-control.md), [Lanes a
 | Invocation | Runs | Produces | Requires | Gate |
 |---|---|---|---|---|
 | `/sdlc:ship <ID> pr` | [pr](../pr/SKILL.md) | an open PR (never merged) with evidence, findings by class, reviewed SHA, deferred items, a link to the review record | lane B: the item's latest review record says *ready for PR* and is bound to HEAD (only evidence records committed since; otherwise a delta review or a waiver record); lane A: a review in the response at the current HEAD; the owner asked for the PR | **owner** merges after green CI |
+| `/sdlc:ship <ID> merge` | [Git Publication §5](../../references/git-publication.md#5-merge-the-approved-head) | the PR merged at the authorized head; the merge read back | the owner authorized merging **this PR at this SHA**; head unchanged, review bound, required checks green on that head | the authorization itself |
 | `/sdlc:ship <FEAT> accept` | [verify](../verify/SKILL.md) on the integrated main branch + [spec-compliance](../code-review/references/spec-compliance.md) over the whole feature | `acceptance.md` ([template](assets/acceptance-template.md)): every AC in `spec.md` → merged PR, code, passing test, at a recorded main SHA; its PR | every ticket in `tickets.md` on the default branch is `DONE` or `CANCELLED` (single slice: its PR merged) | **owner** accepts the feature; then merges the acceptance PR |
 
-`<ID>` is a feature ID, a ticket ID or, for lane A, a branch name (`accept` takes a feature ID only).
+`<ID>` is a feature ID, a ticket ID or, for lane A, a branch name (`accept` takes a feature ID only). The owner may always merge by hand instead of `merge`.
 
 ## Step rules
 
@@ -30,7 +31,15 @@ Shared rules: [Workflow Control](../../references/workflow-control.md), [Lanes a
 - The branch name contains the item ID (`<type>/<ITEM-ID>-<slug>`, e.g. `feat/FEAT-003-T02-reset-link`): that is how CI knows which review must be bound.
 - For a ticket, set its State to `DONE` in a commit that changes only that cell, before opening the PR. The default branch shows `DONE` only once the PR is merged; a closed PR never makes it true. The review binding allows this commit.
 - Pushing the slice branch and opening the PR need the owner's request. The guard asks before protected pushes.
-- The PR body states what ran (with SHA), what did not run, findings by class and the reviewed SHA. Failing CI is never called green; merge stays with the owner.
+- Commits end with `[<ITEM-ID>]` and the PR title is `<ITEM-ID>: <title>` ([Git Publication §2](../../references/git-publication.md#2-commits-and-pull-requests)). Before pushing, compare what will be pushed with the approved candidate ([§3](../../references/git-publication.md#3-publish-the-approved-candidate)) and read the remote back.
+- The PR body states what ran (with SHA), what did not run, findings by class and the reviewed SHA. Failing, pending or stale CI is never called green; checks on an earlier head do not count ([§4](../../references/git-publication.md#4-bind-review-and-ci-to-the-head)). Merging is the owner's, or `/sdlc:ship <ID> merge` with the owner's authorization for that exact head.
+
+### merge
+
+- Run only after the owner names the PR and the head SHA to merge, in words. Approving a document, a verdict or a PR is not that.
+- Refresh and check before merging: `gh pr view <PR> --json headRefOid,isDraft,statusCheckRollup` shows the authorized SHA, not a draft, every required check passed on that SHA; `check-artifacts.mjs --base <base> --head <SHA> --branch <branch> .` passes. Any difference stops the step and goes back to the owner.
+- Merge with `gh pr merge <PR> --merge --match-head-commit <SHA>` (the project's merge method from *Project settings*). Never `--auto`, never `--admin`; the guard denies both and any merge without a full `--match-head-commit`.
+- Read back the merge and report it. With a merge queue, report *pending merge* until the queue merges it.
 
 ### accept
 

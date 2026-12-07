@@ -105,7 +105,7 @@ flowchart TD
 | **Plan** | The slice design, its review and owner approval, and tickets when the work must be split. | `/sdlc:plan <FEAT-ID> <design\|review\|tickets>` |
 | **Build** | Reuse inventory and test plan, test-first increments with a simplify pass, self-check against the spec and verification. | `/sdlc:build <FEAT-ID\|TICKET-ID> <prepare\|run\|check>` |
 | **Review** | Assess the built change against its spec set and design: requirement matrix with code and test evidence, layer conformance, findings, reviewed SHA, verdict. Changes no code; after the owner confirms, commits the review record bound to that SHA. | `/sdlc:review <FEAT-ID\|TICKET-ID\|branch> assess` |
-| **Ship** | Open the pull request (never merged by the agent), and accept the feature once all its work is merged, through an acceptance record merged by its own PR. | `/sdlc:ship <FEAT-ID\|TICKET-ID\|branch> <pr\|accept>` |
+| **Ship** | Open the pull request; merge it only at the exact head the owner authorizes (or the owner merges); accept the feature once all its work is merged, through an acceptance record merged by its own PR. | `/sdlc:ship <FEAT-ID\|TICKET-ID\|branch> <pr\|merge\|accept>` |
 
 These are skill invocations in Claude Code, not shell commands. A feature ID looks like `FEAT-001`, a ticket ID `FEAT-001-T01`; use the IDs allocated in your project. Steps recorded as *Not applicable* (architect's Blueprint set, spec's Specification set, plan's slice-size check) are skipped.
 
@@ -120,7 +120,7 @@ These are skill invocations in Claude Code, not shell commands. A feature ID loo
 | Plan | `design`: `design.md` Proposed, linked to the spec set, with test budget · `review`: design review rounds, **owner approval** · `tickets`: `FEAT-NNN-TNN` vertical slices in `tickets.md`, each with a State (`READY`/`BLOCKED` → `IN-PROGRESS` → `IN-REVIEW` → `DONE`, or `CANCELLED`) that the validators check against evidence |
 | Build | `prepare`: reuse inventory, test plan, **owner confirms** · `run`: Red → Green → Refactor per plan item, layer conformance, `simplify` · `check`: requirement matrix, sensitivity review, final gate at a recorded SHA |
 | Review | `assess`: requirement matrix with code and test evidence, API/data/UI conformance, findings by class, reviewed SHA, verdict, **owner confirms** → `reviews/<ID>-<sha7>.md`; again as a delta after each fix |
-| Ship | `pr`: branch `<type>/<ITEM-ID>-<slug>`, PR linking the bound review record; **owner merges** · `accept`: `acceptance.md`, every AC → merged code → passing test on main, **owner accepts**, merged by its own PR |
+| Ship | `pr`: branch `<type>/<ITEM-ID>-<slug>`, commits `… [<ITEM-ID>]`, PR linking the bound review record · `merge`: only the exact PR and head the owner authorized, `--match-head-commit`, never `--auto`/`--admin` · `accept`: `acceptance.md`, every AC → merged code → passing test on main, **owner accepts**, merged by its own PR |
 
 ### Working with a step
 
@@ -210,7 +210,8 @@ The hook ships with the plugin, so a project needs no extra configuration. It sp
 | `git push --force`, `-f`, `+refspec` | **Deny** |
 | Push to a protected branch (`main`, `master`, `develop`, `production`, `staging`, `release/*`…), bare `git push` on a protected branch or when the branch cannot be determined, `--force-with-lease`, `--delete`, `--tags`, `--mirror`, `--all`, push to a `heroku`/`dokku` remote | Ask |
 | Push to an ordinary branch (`git push -u origin feat/x`, `git push` while on `feat/x`) | Allow |
-| `gh pr merge` | Ask |
+| `gh pr merge` without `--match-head-commit <40-hex SHA>`, or with `--auto` / `--admin` | **Deny** |
+| `gh pr merge … --match-head-commit <SHA>` | Ask |
 | `prisma migrate reset/deploy/resolve`, `db push --accept-data-loss`, `db execute`; ORM commands with `drop/reset/rollback/undo/flush…` | Ask |
 | `prisma migrate dev/status/diff`, `generate`, `db push`, `npm run seed`, `db:migrate`, `db:seed` | Allow |
 | Any DB/seed/migrate command mentioning `prod`/`production`/`staging` or pointing at a non-local host | Ask |

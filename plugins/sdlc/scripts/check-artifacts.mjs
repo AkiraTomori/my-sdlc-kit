@@ -17,7 +17,7 @@ import { basename, isAbsolute, join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { checkFoundation } from './check-foundation.mjs';
 import { checkFeature, featureDirs } from './check-spec.mjs';
-import { checkFeatureEvidence, checkReviewBinding } from './check-evidence.mjs';
+import { checkCommitSubjects, checkFeatureEvidence, checkReviewBinding } from './check-evidence.mjs';
 import { checkFeatureStatus, environmentState } from './check-status.mjs';
 
 const isDir = (p) => existsSync(p) && statSync(p).isDirectory();
@@ -62,6 +62,7 @@ export function checkArtifacts(root, { features, base, head, branch } = {}) {
   if (head) {
     const binding = checkReviewBinding({ root, featuresRel: relative(root, featuresRoot) || rel, base, head, branch });
     units.push({ name: 'review binding', errors: binding.errors, warnings: [], info: binding.info });
+    units.push({ name: 'commit subjects', errors: checkCommitSubjects({ root, base, head, branch }).errors, warnings: [], info: [] });
   } else {
     notes.push('no head SHA given: review binding not checked (CI checks it on pull requests)');
   }
