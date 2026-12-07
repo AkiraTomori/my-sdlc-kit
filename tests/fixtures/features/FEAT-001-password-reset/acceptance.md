@@ -1,0 +1,21 @@
+# Acceptance: FEAT-001 Password reset
+
+> **Status:** Approved 2026-12-07 (owner)
+> **Verified at:** 2222222222222222222222222222222222222222
+
+## 1. Acceptance matrix
+
+| AC | Merged in | Code | Test | Result |
+|---|---|---|---|---|
+| AC-001 | #12 | `src/reset/request.ts:18` | `password-reset.spec.ts` "sends one email, same response" | passed |
+| AC-002 | #12 | `src/reset/complete.ts:41` | `password-reset.spec.ts` "refuses a used link" | passed |
+
+## 2. Integration and acceptance checks
+
+| Check | Command | Result |
+|---|---|---|
+| CHK-001 | `npm run test:e2e -- reset` | passed |
+
+## 3. Gaps
+
+None.

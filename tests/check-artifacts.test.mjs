@@ -114,3 +114,18 @@ test('in GitHub Actions, errors become annotations and a job summary is written'
     assert.match(text, /\| `foundation` \| passed \|/);
   });
 });
+
+test('evidence records are checked, and --head turns on review binding', () => {
+  withProject((root) => {
+    const acc = join(root, 'docs/features/FEAT-001-password-reset/acceptance.md');
+    writeFileSync(acc, readFileSync(acc, 'utf8').replace(/^\| AC-002 .*\n/m, ''));
+    const r = run([root]);
+    assert.equal(r.code, 1);
+    assert.match(r.out, /AC-002 is missing from the acceptance matrix/);
+    assert.match(r.out, /review binding not checked/);
+    // Not a git repository: binding cannot be established, which fails rather than passes.
+    const b = run(['--head', 'HEAD', root]);
+    assert.equal(b.code, 1);
+    assert.match(b.out, /ERROR review binding: head HEAD is not a commit/);
+  });
+});

@@ -1,4 +1,7 @@
-# SDLC artifacts gate: validates the product, architecture and feature documents on every PR.
+# SDLC artifacts gate: validates the product, architecture and feature documents and their evidence
+# records on every PR. On a pull request it also requires, for a branch named after an item
+# (feat/FEAT-003-T02-...), that the item's latest review record says "ready for PR" and is bound to the
+# PR head: commits after the reviewed SHA may only add evidence records.
 #
 # Copy to .github/workflows/sdlc-artifacts.yml, then make the check "SDLC Artifacts Gate" required
 # in the default branch's ruleset (Settings → Rules → Rulesets → Require status checks to pass).
@@ -42,8 +45,11 @@ jobs:
       SDLC_KIT_PATH: tools/sdlc-kit
       SDLC_FEATURES_ROOT: docs/features
     steps:
+      # The PR head itself, not the synthetic merge commit, with full history so reviewed SHAs resolve.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
           persist-credentials: false
 
       # Fetches exactly the commit recorded in the project's gitlink. For a private sdlc-kit repository,
@@ -56,5 +62,11 @@ jobs:
           node --version
 
       # A missing validator fails the job (node exits non-zero); it is never treated as a pass.
+      # The SHAs and branch name are empty outside pull requests: after a squash merge the reviewed SHAs
+      # are no longer on main, so push and merge-queue runs check the records' format only.
       - name: Validate workflow documents
+        env:
+          SDLC_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          SDLC_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          SDLC_HEAD_REF: ${{ github.head_ref }}
         run: node "$SDLC_KIT_PATH/plugins/sdlc/scripts/check-artifacts.mjs" .

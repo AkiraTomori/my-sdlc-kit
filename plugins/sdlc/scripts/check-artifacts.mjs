@@ -1,9 +1,13 @@
 #!/usr/bin/env node
 // Validate every workflow document of a project in one run: the CI gate and the local pre-push check.
-// Usage: node check-artifacts.mjs [--features <dir>] <project-root>
+// Usage: node check-artifacts.mjs [--features <dir>] [--base <rev>] [--head <rev>] [--branch <name>] <project-root>
 //   Foundation documents (check-foundation.mjs) are checked once docs/ exists.
 //   Every FEAT-NNN-* folder under the features root (default docs/features, or $SDLC_FEATURES_ROOT)
-//   is checked with check-spec.mjs. Drafts are allowed; --complete gates stay with the workflow steps.
+//   is checked with check-spec.mjs, and its review and acceptance records with check-evidence.mjs.
+//   Drafts are allowed; --complete gates stay with the workflow steps.
+//   With --head (or $SDLC_HEAD_SHA, set by CI on pull requests), the latest review of each item the
+//   branch carries must be "ready for PR" and bound to the head. --base / $SDLC_BASE_SHA is the PR base,
+//   --branch / $SDLC_HEAD_REF the branch name. Needs git and full history.
 // Exit code 1 when any error is found, 2 on bad usage. Inside GitHub Actions, errors and warnings are
 // also emitted as annotations and summarized in the job summary. No dependencies; Node >= 18.
 
@@ -12,11 +16,12 @@ import { basename, isAbsolute, join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { checkFoundation } from './check-foundation.mjs';
 import { checkFeature, featureDirs } from './check-spec.mjs';
+import { checkFeatureEvidence, checkReviewBinding } from './check-evidence.mjs';
 
 const isDir = (p) => existsSync(p) && statSync(p).isDirectory();
 
 /** Run both validators and return one result per checked unit. */
-export function checkArtifacts(root, { features } = {}) {
+export function checkArtifacts(root, { features, base, head, branch } = {}) {
   if (!isDir(root)) throw new Error(`${root}: project root not found`);
   const units = [];
   const notes = [];
@@ -32,22 +37,40 @@ export function checkArtifacts(root, { features } = {}) {
   if (isDir(featuresRoot)) {
     const dirs = featureDirs(featuresRoot);
     if (dirs.length === 0) notes.push(`${rel}: no feature folders yet`);
-    for (const dir of dirs) units.push({ name: relative(root, dir) || basename(dir), ...checkFeature(dir) });
+    for (const dir of dirs) {
+      const spec = checkFeature(dir);
+      const evidence = spec.model ? checkFeatureEvidence(dir, spec.model).errors : [];
+      units.push({ name: relative(root, dir) || basename(dir), ...spec, errors: [...spec.errors, ...evidence] });
+    }
   } else if (features) {
     // An explicitly configured root that does not exist is a misconfiguration, not an empty project.
     units.push({ name: rel, errors: [`features root ${rel} not found`], warnings: [], info: [] });
   } else {
     notes.push(`no ${rel} folder yet: specification check skipped`);
   }
+
+  if (head) {
+    const binding = checkReviewBinding({ root, featuresRel: relative(root, featuresRoot) || rel, base, head, branch });
+    units.push({ name: 'review binding', errors: binding.errors, warnings: [], info: binding.info });
+  } else {
+    notes.push('no head SHA given: review binding not checked (CI checks it on pull requests)');
+  }
   return { units, notes };
 }
 
 function parseArgs(argv, env) {
-  const out = { features: env.SDLC_FEATURES_ROOT || undefined, root: undefined };
+  const out = {
+    features: env.SDLC_FEATURES_ROOT || undefined,
+    base: env.SDLC_BASE_SHA || undefined,
+    head: env.SDLC_HEAD_SHA || undefined,
+    branch: env.SDLC_HEAD_REF || undefined,
+    root: undefined,
+  };
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === '--features') {
-      out.features = argv[++i];
-      if (!out.features) return null;
+    const flag = argv[i].match(/^--(features|base|head|branch)$/);
+    if (flag) {
+      out[flag[1]] = argv[++i];
+      if (!out[flag[1]]) return null;
     } else if (argv[i].startsWith('-')) return null;
     else if (out.root === undefined) out.root = argv[i];
     else return null;
@@ -61,12 +84,12 @@ const escape = (s) => s.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g
 export function main(argv, env = process.env) {
   const args = parseArgs(argv, env);
   if (!args) {
-    console.error('usage: check-artifacts.mjs [--features <dir>] <project-root>');
+    console.error('usage: check-artifacts.mjs [--features <dir>] [--base <rev>] [--head <rev>] [--branch <name>] <project-root>');
     return 2;
   }
   let result;
   try {
-    result = checkArtifacts(args.root, { features: args.features });
+    result = checkArtifacts(args.root, args);
   } catch (err) {
     console.error(`ERROR ${err.message}`);
     return 1;

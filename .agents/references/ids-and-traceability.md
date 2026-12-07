@@ -1,6 +1,6 @@
 # IDs and Traceability
 
-Stable IDs let a test, a contract, a migration or a review finding point at the exact obligation it serves. The validators enforce the rules marked **[checked]**: `scripts/check-foundation.mjs` for product and architecture documents, `scripts/check-spec.mjs` for feature specifications.
+Stable IDs let a test, a contract, a migration or a review finding point at the exact obligation it serves. The validators enforce the rules marked **[checked]**: `scripts/check-foundation.mjs` for product and architecture documents, `scripts/check-spec.mjs` for feature specifications, `scripts/check-evidence.mjs` for review and acceptance records.
 
 ## 1. ID formats
 
@@ -78,6 +78,8 @@ Each link is recorded by the artifact on its **right**, citing IDs on its left:
 | AC → data | Coverage table in `data-impact.md` | Every AC tagged `@data` appears there. **[checked]** |
 | AC → UI | Coverage table in `ui.md` | Every AC tagged `@ui` appears there with a screen and state. **[checked]** |
 | AC → test | test names or tags in code, cited in `design.md` §10 | Implementation work, not part of the spec phase. |
+| AC/FR/BR → code, test (reviewed) | requirement matrix of `reviews/<ITEM>-<sha7>.md` | Every ID cited exists in `spec.md`; a full feature review lists every active AC; *ready for PR* has no Missing/Incorrect row and no Blocker. On a PR, the item's latest review is bound to the head. **[checked]** |
+| AC → merged PR, test (accepted) | acceptance matrix of `acceptance.md` | Every active AC appears once with a merged change, code and test; Approved needs every result *passed*, no gap, an Approved spec and a *ready for PR* review. **[checked]** |
 
 Every ID cited in a coverage table must exist in `spec.md`. **[checked]**
 

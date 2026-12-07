@@ -56,6 +56,7 @@ Then wait. Requested changes are applied, affected checks are rerun, and a new g
 - Approval is recorded **only** in the artifact's status line, as `Approved YYYY-MM-DD (<owner>)`, and only after the owner's explicit statement. A draft, a passing validator or earlier code is never approval.
 - An approved artifact is **frozen**. Later edits are amendments (§7).
 - Recording approval does not authorize a commit, push, PR, merge or migration. Those follow `AGENTS.md`.
+- Review and acceptance outcomes are recorded as **evidence records** ([Artifact Layout](artifact-layout.md)): `reviews/<ITEM>-<sha7>.md` and `acceptance.md`, each with `Confirmed`/`Status` naming the owner and date, bound to a full commit SHA and never edited afterwards.
 
 ## 6. Exit report
 

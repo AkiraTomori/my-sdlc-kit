@@ -19,10 +19,10 @@
 <!-- Command, HEAD, clean tree or not, result, duration, test counts. Keep local and remote CI separate; if CI has no result yet, say so. -->
 
 ## 7. Review findings
-<!-- Review rounds, reviewed SHA. Blocker / Should fix / Deferred, one line each with how it was handled. -->
+<!-- Link the review record(s) (`reviews/<ITEM>-<sha7>.md`) and give the reviewed SHA and verdict. Blocker / Should fix / Deferred, one line each with how it was handled. Lane A: the findings themselves. -->
 
 ## 8. Commits after review
-<!-- `<reviewed sha>..HEAD`: reviewed again (result), or the owner accepts them unreviewed (risk). -->
+<!-- `<reviewed sha>..HEAD`: only evidence records; or the delta review record; or the owner's waiver record (risk). CI's "SDLC Artifacts Gate" checks this binding. -->
 
 ## 9. Deferred findings
 <!-- Each item: why it is deferred; issue number when the owner allows opening one. Not written into documents. -->

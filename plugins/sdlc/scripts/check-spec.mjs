@@ -182,12 +182,14 @@ export function checkFeature(dir, { complete = false } = {}) {
   for (const r of activeReq) {
     if (!covered.has(r)) errors.push(`spec.md: ${r} is not covered by any acceptance criterion`);
   }
+  // What evidence records (reviews, acceptance) are checked against.
+  const model = { featId, specStatus, allAc: acSeen, activeAc: new Set(acLayers.keys()), allReq, activeReq };
 
   // Specification set
   const set = parseSpecSet(spec);
   if (!set) {
     errors.push('spec.md: §11 Specification set table is missing');
-    return { errors, warnings, info };
+    return { errors, warnings, info, model };
   }
   const tagged = Object.fromEntries(LAYERS.map((l) => [l, [...acLayers].filter(([, s]) => s.has(l)).map(([ac]) => ac)]));
   for (const layer of LAYERS) {
@@ -268,7 +270,7 @@ export function checkFeature(dir, { complete = false } = {}) {
     }
   }
 
-  return { errors, warnings, info };
+  return { errors, warnings, info, model };
 }
 
 export function featureDirs(target) {

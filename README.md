@@ -8,7 +8,8 @@ The plugin contains no business logic, stack or deadline from any project. What 
 
 - **One command grammar.** Seven workflow phases, each run one step at a time: `/sdlc:<phase> [<ID>] <step>`.
 - **Gated, not automatic.** Every step checks its prerequisites, does one job, self-checks, and stops for the owner. It suggests exactly one next command and never runs it.
-- **Traceable.** Stable IDs link the chosen option to goals, requirements, features, drivers, ADRs, acceptance criteria, contracts, data changes, screens, tests and review findings. Two validators check the links.
+- **Traceable.** Stable IDs link the chosen option to goals, requirements, features, drivers, ADRs, acceptance criteria, contracts, data changes, screens, tests and review findings. Validators check the links, and a CI gate runs them on every PR.
+- **Evidence, not claims.** Each confirmed review is recorded against the exact SHA it reviewed, and CI refuses a PR whose head drifted from it; a feature is accepted only when its acceptance record (every AC → merged PR → passing test) is merged.
 - **Spec-driven to the end.** Code is planned test-first from the spec, written reuse-first, and reviewed against the spec with a requirement matrix.
 - **Methods stay reusable.** Workflow steps run named parts of focused capability skills (`tdd`, `code-review`, `api-contract-design`…), which you can also call on their own.
 - **Safe by default.** A shell guard asks before protected pushes, merges, destructive database commands and deploys.
@@ -101,8 +102,8 @@ flowchart TD
 | **Spec** | A feature's behavior and acceptance criteria, then its API, data and UI contracts, then a consistency check. | `/sdlc:spec <FEAT-ID> <behavior\|api\|data\|ui\|check>` |
 | **Plan** | The slice design, its review and owner approval, and tickets when the work must be split. | `/sdlc:plan <FEAT-ID> <design\|review\|tickets>` |
 | **Build** | Reuse inventory and test plan, test-first increments with a simplify pass, self-check against the spec and verification. | `/sdlc:build <FEAT-ID\|TICKET-ID> <prepare\|run\|check>` |
-| **Review** | Assess the built change against its spec set and design: requirement matrix with code and test evidence, layer conformance, findings, reviewed SHA, verdict. Read-only. | `/sdlc:review <FEAT-ID\|TICKET-ID\|branch> assess` |
-| **Ship** | Open the pull request (never merged by the agent), and accept the feature once all its work is merged. | `/sdlc:ship <FEAT-ID\|TICKET-ID\|branch> <pr\|accept>` |
+| **Review** | Assess the built change against its spec set and design: requirement matrix with code and test evidence, layer conformance, findings, reviewed SHA, verdict. Changes no code; after the owner confirms, commits the review record bound to that SHA. | `/sdlc:review <FEAT-ID\|TICKET-ID\|branch> assess` |
+| **Ship** | Open the pull request (never merged by the agent), and accept the feature once all its work is merged, through an acceptance record merged by its own PR. | `/sdlc:ship <FEAT-ID\|TICKET-ID\|branch> <pr\|accept>` |
 
 These are skill invocations in Claude Code, not shell commands. A feature ID looks like `FEAT-001`, a ticket ID `FEAT-001-T01`; use the IDs allocated in your project. Steps recorded as *Not applicable* (architect's Blueprint set, spec's Specification set, plan's slice-size check) are skipped.
 
@@ -115,8 +116,8 @@ These are skill invocations in Claude Code, not shell commands. A feature ID loo
 | Spec | `behavior`: `BR-`, `FR-`, `NFR-`, Gherkin `AC-` with layer tags `@api @data @ui` · `api`: AC → operation → status and error type · `data`: AC → entity, invariants, concurrency, rollout · `ui`: AC → screen and state, state matrix, copy, accessibility · `check` |
 | Plan | `design`: `design.md` Proposed, linked to the spec set, with test budget · `review`: design review rounds, **owner approval** · `tickets`: `FEAT-NNN-TNN` vertical slices |
 | Build | `prepare`: reuse inventory, test plan, **owner confirms** · `run`: Red → Green → Refactor per plan item, layer conformance, `simplify` · `check`: requirement matrix, sensitivity review, final gate at a recorded SHA |
-| Review | `assess`: requirement matrix with code and test evidence, API/data/UI conformance, findings by class, reviewed SHA, verdict; again as a delta after each fix |
-| Ship | `pr`: PR with evidence, findings and reviewed SHA; **owner merges** · `accept`: every AC → merged code → passing test on main |
+| Review | `assess`: requirement matrix with code and test evidence, API/data/UI conformance, findings by class, reviewed SHA, verdict, **owner confirms** → `reviews/<ID>-<sha7>.md`; again as a delta after each fix |
+| Ship | `pr`: branch `<type>/<ITEM-ID>-<slug>`, PR linking the bound review record; **owner merges** · `accept`: `acceptance.md`, every AC → merged code → passing test on main, **owner accepts**, merged by its own PR |
 
 ### Working with a step
 
@@ -169,7 +170,7 @@ Four optional agents can be chosen for delegated work: `repo_explorer` (read-onl
 
 ```
 OPT ─► G / UJ / REQ / QR / CON ─► FEAT ─► DRV ─► ADR / STK ─► QS / FF ─► CHK        (once per project)
-REQ / UJ ─► FR / BR / NFR ─► AC ─► operation / data change / screen ─► test ─► review matrix   (per feature)
+REQ / UJ ─► FR / BR / NFR ─► AC ─► operation / data change / screen ─► test ─► review record ─► acceptance record   (per feature)
 ```
 
 ```bash
@@ -177,7 +178,8 @@ node tools/sdlc-kit/plugins/sdlc/scripts/check-foundation.mjs .                 
 node tools/sdlc-kit/plugins/sdlc/scripts/check-foundation.mjs --complete .            # at /sdlc:architect tests
 node tools/sdlc-kit/plugins/sdlc/scripts/check-spec.mjs docs/features                 # before each spec gate
 node tools/sdlc-kit/plugins/sdlc/scripts/check-spec.mjs --complete docs/features/FEAT-003-x   # at /sdlc:spec FEAT-003 check
-node tools/sdlc-kit/plugins/sdlc/scripts/check-artifacts.mjs .                        # both, over every feature: what CI runs
+node tools/sdlc-kit/plugins/sdlc/scripts/check-evidence.mjs .                         # review and acceptance records
+node tools/sdlc-kit/plugins/sdlc/scripts/check-artifacts.mjs .                        # all of them, over every feature: what CI runs
 ```
 
 Worked examples: a project in [`tests/fixtures/project/`](tests/fixtures/project/) and a feature in [`tests/fixtures/features/FEAT-001-password-reset/`](tests/fixtures/features/FEAT-001-password-reset/).
@@ -186,7 +188,8 @@ Worked examples: a project in [`tests/fixtures/project/`](tests/fixtures/project
 
 The validators above only run when a step calls them. The CI gate runs them on every pull request, merge-queue group and push to the default branch, so a document that breaks traceability cannot merge unnoticed.
 
-- **What it runs:** `check-artifacts.mjs`, which runs `check-foundation.mjs` once `docs/` exists and `check-spec.mjs` on every `FEAT-NNN-*` folder under `docs/features` (or `SDLC_FEATURES_ROOT`). Drafts pass; the `--complete` checks stay with `/sdlc:architect tests` and `/sdlc:spec <FEAT> check`. A new project with no `docs/` passes and says what it skipped. A feature folder without `spec.md`, or a configured features root that does not exist, fails.
+- **What it runs:** `check-artifacts.mjs`, which runs `check-foundation.mjs` once `docs/` exists, and `check-spec.mjs` plus `check-evidence.mjs` (review and acceptance records) on every `FEAT-NNN-*` folder under `docs/features` (or `SDLC_FEATURES_ROOT`). Drafts pass; the `--complete` checks stay with `/sdlc:architect tests` and `/sdlc:spec <FEAT> check`. A new project with no `docs/` passes and says what it skipped. A feature folder without `spec.md`, or a configured features root that does not exist, fails.
+- **Review binding (pull requests only):** for a branch named after an item (`feat/FEAT-003-T02-…`), or one that adds a review record, the item's latest review record must say *ready for PR*, its reviewed SHA must be an ancestor of the PR head, and every commit since may only add evidence records. Anything else (more code, a merge of `main`, a rebase) needs a delta review or an owner waiver record. The workflow checks out the PR head with full history for this. After a squash merge the reviewed SHAs are gone from `main`, so push and merge-queue runs check the records' format only. Locally: `check-artifacts.mjs --base origin/main --head HEAD --branch "$(git branch --show-current)" .`
 - **Which rules:** those of the sdlc-kit commit the project pins as a submodule. No separate version to keep in step.
 - **Enforcement:** copy [`templates/workflows/sdlc-artifacts.yml`](templates/workflows/sdlc-artifacts.yml) to `.github/workflows/`, then in **Settings → Rules → Rulesets** require the status check **SDLC Artifacts Gate** on the default branch (enable *merge queue* there too if you use one; the workflow already listens to `merge_group`). A gate that is not required is only advice.
 - **Private sdlc-kit repository:** the default step fetches the submodule without credentials. For a private repository, follow the comment in the workflow: check out with `submodules: true` and a read-only `SDLC_KIT_TOKEN` secret.
@@ -225,7 +228,7 @@ plugins/sdlc/
                    diagnose code-review pr handoff
                  imported: ui-ux-pro-max ui-styling (see Imported skills)
   references/    shared rules: workflow control, IDs and traceability, artifact layout, writing AGENTS.md
-  scripts/       check-foundation.mjs, check-spec.mjs, check-artifacts.mjs (both, for CI)
+  scripts/       check-foundation.mjs, check-spec.mjs, check-evidence.mjs, check-artifacts.mjs (all, for CI)
   agents/        repo_explorer implementation_worker test_engineer code_reviewer
   hooks/         guard-actions.mjs + hooks.json (PreToolUse for Bash)
 templates/       AGENTS.md, AGENTS.scoped.md, CLAUDE.md, settings.json,

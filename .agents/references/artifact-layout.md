@@ -38,6 +38,8 @@ docs/
       ui-prototype/               optional HTML/CSS/JS demonstration               (owner: spec ui)
       design.md                   slice design, D-list, test budget, work order    (owner: plan design/review)
       tickets.md                  FEAT-NNN-TNN tickets, when the work is split     (owner: plan tickets)
+      reviews/<ITEM>-<sha7>.md    evidence: one confirmed review of one SHA        (owner: review assess)
+      acceptance.md               evidence: AC → merged PR → passing test on main  (owner: ship accept)
 ```
 
 Rules:
@@ -46,3 +48,4 @@ Rules:
 - A feature artifact that does not apply is **not created**. Its absence is explained by the Specification Set table in `spec.md`, not by an empty file.
 - Generated files (bundled contracts, generated clients, ORM output) are derived. Edit the source, never the derived file.
 - No status, progress, test results or review findings in any of these documents. The only status a document carries is its own `Status:` line.
+- **Evidence records** are the one exception: `reviews/*.md` and `acceptance.md`. Each is bound to a commit SHA, written only after the owner confirms at a gate, and never edited (a later review is a new file). They hold the confirmed outcome of a gate, not progress notes; `check-evidence.mjs` validates them.

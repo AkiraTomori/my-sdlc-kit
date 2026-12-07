@@ -27,8 +27,8 @@ product ──► architect ──► spec ──► plan ──► build ──
 | Spec | `/sdlc:spec <FEAT> <step>` | `behavior` → `api`* → `data`* → `ui`* → `check` | spec set with traceable IDs |
 | Plan | `/sdlc:plan <FEAT> <step>` | `design` → `review` → `tickets`* | approved design (+ tickets) |
 | Build | `/sdlc:build <FEAT\|TICKET> <step>` | `prepare` → `run` → `check` | reuse inventory, test plan, test-first code, verification |
-| Review | `/sdlc:review <FEAT\|TICKET\|branch> assess` | `assess` (again after every fix, as a delta) | requirement matrix, findings, reviewed SHA, verdict |
-| Ship | `/sdlc:ship <FEAT\|TICKET\|branch> <step>` | `pr`; per feature `accept` | PR (owner merges); accepted feature |
+| Review | `/sdlc:review <FEAT\|TICKET\|branch> assess` | `assess` (again after every fix, as a delta) | requirement matrix, findings, verdict; review record `reviews/<ID>-<sha7>.md` bound to the reviewed SHA |
+| Ship | `/sdlc:ship <FEAT\|TICKET\|branch> <step>` | `pr`; per feature `accept` | PR (owner merges); `acceptance.md`, merged by its own PR |
 
 \* applies only when recorded as Required (architect: Blueprint set; spec: Specification set; plan: slice-size check).
 

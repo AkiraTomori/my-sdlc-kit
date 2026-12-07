@@ -1,6 +1,6 @@
 ---
 name: ship
-description: Ship a reviewed slice, ticket or feature in gated steps (pr, accept), opening the pull request without merging and checking feature acceptance across merged work, by running the pr and verify skills with entry checks; use only when the owner invokes a ship step.
+description: Ship a reviewed slice, ticket or feature in gated steps (pr, accept), opening the pull request without merging and checking feature acceptance across merged work into an acceptance record, by running the pr and verify skills with entry checks; use only when the owner invokes a ship step.
 argument-hint: "<FEAT-ID|TICKET-ID|branch> <pr|accept>"
 disable-model-invocation: true
 ---
@@ -17,8 +17,8 @@ Shared rules: [Workflow Control](../../references/workflow-control.md), the proj
 
 | Invocation | Runs | Produces | Requires | Gate |
 |---|---|---|---|---|
-| `/sdlc:ship <ID> pr` | [pr](../pr/SKILL.md) | an open PR (never merged) with evidence, findings by class, reviewed SHA, deferred items | `/sdlc:review <ID> assess` verdict *ready for PR* at the current HEAD (or a delta review / owner waiver for later commits); the owner asked for the PR | **owner** merges after green CI |
-| `/sdlc:ship <FEAT> accept` | [verify](../verify/SKILL.md) on the integrated main branch + [spec-compliance](../code-review/references/spec-compliance.md) over the whole feature | acceptance report: every AC in `spec.md` → merged PR, code, passing test | every ticket / slice of the feature merged | **owner** accepts the feature |
+| `/sdlc:ship <ID> pr` | [pr](../pr/SKILL.md) | an open PR (never merged) with evidence, findings by class, reviewed SHA, deferred items, a link to the review record | lane B: the item's latest review record says *ready for PR* and is bound to HEAD (only evidence records committed since; otherwise a delta review or a waiver record); lane A: a review in the response at the current HEAD; the owner asked for the PR | **owner** merges after green CI |
+| `/sdlc:ship <FEAT> accept` | [verify](../verify/SKILL.md) on the integrated main branch + [spec-compliance](../code-review/references/spec-compliance.md) over the whole feature | `acceptance.md` ([template](assets/acceptance-template.md)): every AC in `spec.md` → merged PR, code, passing test, at a recorded main SHA; its PR | every ticket / slice of the feature merged | **owner** accepts the feature; then merges the acceptance PR |
 
 `<ID>` is a feature ID, a ticket ID or, for lane A, a branch name (`accept` takes a feature ID only).
 
@@ -26,13 +26,15 @@ Shared rules: [Workflow Control](../../references/workflow-control.md), the proj
 
 ### pr
 
-- Commits after the reviewed SHA need a delta review (`/sdlc:review <ID> assess` again) or an owner waiver stated in the PR.
+- Read the item's review records and confirm the binding before pushing: `node <sdlc-kit>/plugins/sdlc/scripts/check-artifacts.mjs --base <base> --head HEAD --branch <branch> .` Commits after the reviewed SHA need a delta review (`/sdlc:review <ID> assess` again) or a waiver record; CI repeats this check on the PR.
+- The branch name contains the item ID (`<type>/<ITEM-ID>-<slug>`, e.g. `feat/FEAT-003-T02-reset-link`): that is how CI knows which review must be bound.
 - Pushing the slice branch and opening the PR need the owner's request (`AGENTS.md` permissions). The guard asks before protected pushes.
 - The PR body states what ran (with SHA), what did not run, findings by class and the reviewed SHA. Failing CI is never called green; merge stays with the owner.
 
 ### accept
 
-- Read-only on the merged main branch. For every AC in `spec.md`: the merged change that implements it and the passing test that proves it. Run the feature's acceptance and integration checks named in `test-strategy.md` and `design.md`; mock-backed checks do not prove real integration.
-- A gap is a new slice or ticket (back to `/sdlc:plan`), not a silent fix. No document records the acceptance; it goes in the response and the tracker if the owner uses one.
+- Work from the refreshed main branch and record its SHA. For every AC in `spec.md`: the merged change that implements it and the passing test that proves it. Run the feature's acceptance and integration checks named in `test-strategy.md` and `design.md`; mock-backed checks do not prove real integration.
+- Write `acceptance.md` from the [template](assets/acceptance-template.md) in **Draft** on the branch `docs/accept-FEAT-NNN`, run `check-evidence.mjs`, and present it at the gate. A gap is a new slice or ticket (back to `/sdlc:plan`), not a silent fix, and keeps the record in Draft.
+- After the owner accepts, set `Status: Approved <date> (<owner>)`, commit, and open the acceptance PR when the owner asks. The feature counts as accepted only once that PR is merged. The record is never edited afterwards.
 
 **Handoff:** end with the exit report ([Workflow Control §6](../../references/workflow-control.md#6-exit-report)); `Next` names exactly one command and is not run. After `accept`, `Next` is `/sdlc:spec <next FEAT in catalog order> behavior`.
