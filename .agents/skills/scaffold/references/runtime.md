@@ -6,7 +6,7 @@
 
 ## 1. Entry check
 
-- [ ] Every foundation document is **Approved and merged**: `check-baseline.mjs --blueprint <project-root>` exits 0 ([Workflow Control §9](../../../references/workflow-control.md#9-merged-baseline-and-branches)); exit 3 makes this step *blocked*.
+- [ ] Every foundation document is **Approved and merged**: `check-baseline.mjs --blueprint <project-root>` exits 0 ([Git Publication §1](../../../references/git-publication.md#1-branches-and-the-merged-baseline)); exit 3 makes this step *blocked*.
 - [ ] Work is on `chore/scaffold`, branched from the refreshed default branch (record its SHA as `Base`).
 
 ## 2. Read set
@@ -30,7 +30,7 @@ Always applies. On an existing codebase, record what is there and change only wh
 2. **Runtime.** Toolchain and dependencies at the versions in `tech-stack.md`, lockfiles committed, the smallest code that proves each unit starts (a health endpoint, an empty page). Environment variables are documented by name in `.env.example`; `.env` stays ignored.
 3. **Services.** Development and test services from the blueprint (database, queue, mail catcher…), each with one start command and an isolation rule for tests. A schema baseline only as `database-design.md` defines it; no feature tables.
 4. **Commands.** Run each command on a clean checkout: setup, run, inner loop (one file), verify (the final gate: build, lint, typecheck and tests as they exist now). Record command, SHA and result in §2. A command that has not run is not recorded.
-5. **Instructions.** Fill `AGENTS.md` placeholders that this step settles (environment setup command, code folders, `<verify command>`).
+5. **Instructions.** Fill the `AGENTS.md` *Project settings* this step settles (code folders, spike scripts) and link `docs/environment.md` in *Project records*; commands live there, not in `AGENTS.md`.
 
 ## 5. Self-check
 

@@ -16,7 +16,7 @@
 - `spec.md`: §3 actors and permissions, §4 rules, §5 requirements, §6 transitions, and every scenario tagged `@api`.
 - [api-contract-design](../../api-contract-design/SKILL.md) and the references it tells you to load.
 - The contract source and `docs/contracts/README.md` (layout, entry point, validate/lint commands), if they exist.
-- The project's API conventions and authentication design (from the `AGENTS.md` docs map).
+- The project's API conventions and authentication design (from *Project records* in `AGENTS.md`).
 
 **Read when**
 - An `@api` scenario touches an existing operation → that operation's current definition and its consumers (search the repository for its `operationId` or path).

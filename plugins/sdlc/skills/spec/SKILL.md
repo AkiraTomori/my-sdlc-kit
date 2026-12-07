@@ -47,7 +47,7 @@ Steps load these skills for their part of the work. Load only the parts named by
 ## Rules for every step
 
 1. **One feature, one step, one artifact.** Do not draft a later step's artifact "while you are there".
-2. **Upstream is read-only.** A step never edits an approved upstream artifact. If it must change, stop and follow [Amending an approved artifact](../../references/workflow-control.md#8-amending-an-approved-artifact).
+2. **Upstream is read-only.** A step never edits an approved upstream artifact. If it must change, stop and follow [Amending an approved artifact](../../references/workflow-control.md#7-amending-an-approved-artifact).
 3. **Cover exactly what behavior declared.** The layer tags on each AC (`@api`, `@data`, `@ui`) are the contract between steps. A downstream step covers every AC with its tag. If it finds an AC that needs its layer but has no tag, that is an amendment to `spec.md`, not a silent addition.
 4. **Facts from the repository, decisions from the owner.** Never invent a requirement, provider guarantee, command or approval.
 5. **Validate before the gate.** Run `node <sdlc-kit>/plugins/sdlc/scripts/check-spec.mjs <feature-folder>` when Node is available (`<sdlc-kit>` is where the kit is checked out, e.g. the submodule path in `AGENTS.md`). Report its real output. If it cannot run, say so and do its checks by hand.

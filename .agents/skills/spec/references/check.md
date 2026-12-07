@@ -10,7 +10,7 @@
 
 ## 2. Read set
 
-Every artifact in the feature folder, the contract operations listed in `api.md` §3, and the project's `AGENTS.md` docs map.
+Every artifact in the feature folder, the contract operations listed in `api.md` §3, and the project's *Project records* in `AGENTS.md`.
 
 ## 3. Procedure
 
@@ -21,7 +21,7 @@ Every artifact in the feature folder, the contract operations listed in `api.md`
    - **No orphans:** every operation, stored field, error type and screen traces back to an AC, FR or NFR.
    - **Freshness:** no downstream artifact was approved before the latest amendment of an artifact it cites.
    - **Open decisions:** no blocking `OD` remains in any artifact.
-3. Classify each problem found as **Blocker** (the set contradicts itself or misses a required coverage), **Should fix**, or **Deferred**, following `AGENTS.md` §5.3.
+3. Classify each problem found as **Blocker** (the set contradicts itself or misses a required coverage), **Should fix**, or **Deferred**, following [Lanes and Stages §5](../../../references/lanes-and-stages.md#5-finding-classes).
 
 ## 4. Result
 

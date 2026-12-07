@@ -1,0 +1,84 @@
+# Lanes and Stages
+
+*When* each workflow step runs and *what must exist at the end* of it. Skills say *how* to do a step; [Workflow Control](workflow-control.md) says how any step runs. Project values this file refers to (the owner, code folders, the verify command) come from the project's `AGENTS.md` *Project settings* and from `docs/environment.md`.
+
+## 1. Classify: pick a lane
+
+A project without an approved PRD, catalog, blueprint and environment starts with the foundation stages (§4) before any lane B work. Pick a lane first. If unsure, lane B.
+
+- **Lane A, small change:** docs-only fixes (typos, links, stale text, clarifications that change no rule); test-only corrections that change no application behavior; small process-doc adjustments; small maintenance inside an approved and merged scope that the owner asked for. No design document: the PR body is the record and names the lane and why. Verification is proportionate: docs only, link check; test or code maintenance, focused tests then the verify command once before the PR. A change under the project's code folders needs one `/sdlc:review`.
+- **Lane B, slice:** feature work, cross-feature changes, and **always** any API/contract change, database or migration, security or authentication, ownership or persistence semantics, concurrency/locking/versioning, architecture (new module, new dependency, new infrastructure) or new product behavior, however small. Follows the stages in §3.
+
+Lane A calls capability skills directly (`/sdlc:implement`, `/sdlc:verify`, `/sdlc:review <branch> assess`, `/sdlc:ship <branch> pr` or `/sdlc:pr`). Outside the stages, when needed: `/sdlc:diagnose <symptom>` (hard bug, flaky test; diagnosing is not permission to fix), `/sdlc:handoff <next focus>` (switch sessions). `/sdlc:guide` answers "what next?".
+
+## 2. Implementation scope
+
+- **Default deny:** application code is written only for a slice whose `design.md` header records an **explicit owner approval** (with date), on the merged baseline. Read that header before touching code.
+- Follow the approved scope in `design.md` §2. Do not introduce functionality from later slices or unrelated refactoring.
+- A proposed or drafted document is not approval, and earlier implementation never implies approval.
+- If approval, scope or requirements are unclear, stop before changing code and ask the owner.
+
+## 3. Lane B stages
+
+| # | Stage | Exit criteria | Human gate | Skill |
+|---|---|---|---|---|
+| 0 | Classify | Lane stated | — | — |
+| 1a | Behavior | Only if behavior is new or changes. `spec.md` written or amended (keep IDs, never a second spec file); the Specification Set decides which of 1b–1d apply | **owner** approves `spec.md` | `/sdlc:spec <FEAT> behavior` (`/sdlc:grill` if vague) |
+| 1b | API | Only if Required in `spec.md` §11. Contract changed at its source; `api.md` covers every `@api` AC; breaking changes approved or removed; contract validation ran | **owner** approves `api.md` + contract diff | `/sdlc:spec <FEAT> api` |
+| 1c | Data | Only if Required. `data-impact.md` covers every `@data` AC; every stored-state rule and concurrent event has a mechanism; rollout and irreversible points stated | **owner** approves `data-impact.md` | `/sdlc:spec <FEAT> data` |
+| 1d | UI | Only if Required. `ui.md` covers every `@ui` AC; every screen has a full state matrix | **owner** approves `ui.md` | `/sdlc:spec <FEAT> ui` |
+| 1e | Spec check | `check-spec.mjs --complete` passes; no Blocker in the cross-artifact check | — | `/sdlc:spec <FEAT> check` |
+| 2 | Design | `design.md` in **Proposed** from the [design template](../skills/design/assets/design-template.md), including non-goals, acceptance criteria mapping and test budget. System-wide change: ADR; cross-system contract: conventions. Slice-size check (§6) | — | `/sdlc:plan <FEAT> design` (runs `design`; + `database`, `frontend-ui-design`) |
+| 3 | Design review | Findings classified (§5) and folded into the design; round count in its header. Check testability of criteria, test budget, conflicts with spec/ADR (stop and report), data integrity, ownership, concurrency, failures, contracts, architecture, scope creep. Aim for **two rounds**; a third is a signal to discuss splitting or missing requirements with the owner | — | `/sdlc:plan <FEAT> review` (runs `code-review`) |
+| 4 | Approval | Only an explicit owner statement. Record date, D-list and chosen options in the design header; this is the only place design approval is recorded. The design is frozen. Tickets, when the work is split, are approved next | **owner** | gate of `/sdlc:plan <FEAT> review`, then `/sdlc:plan <FEAT> tickets`; `/sdlc:sign-off` if a choice needs framing |
+| 5 | Spike (optional) | Only for a question that could change the design: question, method, evidence, result, consequence in design §9; the owner accepts consequences before code depends on them. Scripts only in the project's spike folder, never product behavior | **owner** if a decision changes | `/sdlc:verify`, `/sdlc:diagnose` |
+| 6 | Implementation + TDD | The spec set, design and tickets are merged ([Git Publication](git-publication.md)). Reuse inventory and test plan presented before the first production edit; design §11 done in order, inside §2, test-first; `simplify` pass; self-check requirement matrix all Implemented with tests; focused tests green | owner confirms the plan | `/sdlc:build <ID> prepare` → `run` (runs `implement` with `clean-code`, `tdd`, `simplify`; UI: `frontend-ui-design`, `ui-styling`) |
+| 7 | Verification | The verify command green once at a recorded HEAD (SHA, clean/dirty tree, result, duration, test counts) | — | `/sdlc:build <ID> check` (runs `verify`) |
+| 8 | Review | Independent review against the approved **spec set** (spec.md, api.md + contract, data-impact.md, ui.md) and design: requirement matrix with code and test evidence for every AC/FR/BR in scope, layer conformance, then correctness, data integrity, ownership, authorization, security, contracts, concurrency, recovery, architecture, test gaps and redundant tests, scope deviations. Findings classified; Blockers fixed; after the owner confirms the verdict, the **review record** is committed on the item's branch ([Work Items and Evidence](work-items-and-evidence.md)). Later commits get a **delta review** or an owner **waiver record** | **owner** confirms the verdict | `/sdlc:review <ID> assess` (runs `code-review`) |
+| 9 | PR | Branch, commit and PR per [Git Publication](git-publication.md). Documents named in design §12 updated when their owned content really changed, never to record progress; deferred and unverified items listed in the PR, issues opened when the owner authorizes; PR body per the project's PR template, linking the review record. Every claim has evidence; what did not run is written as not run | owner asks for the PR | `/sdlc:ship <ID> pr` (runs `pr`) |
+| 10 | Merge and closure | CI green on the PR's last commit, **or** an owner waiver in the PR naming the failing check and test, run ID, reason, tracking issue and accepted risk. The owner merges. No document is updated to record the merge; close or update related issues. When every slice of a feature is merged, `acceptance.md` is written from main and merged through its own PR (`docs/accept-FEAT-NNN`); the feature is accepted when that PR merges | **owner merges**; **owner accepts** the feature | `/sdlc:ship <FEAT> accept` |
+
+## 4. Foundation stages (once per project; amended as needed)
+
+| # | Stage | Exit criteria | Human gate | Skill |
+|---|---|---|---|---|
+| F1 | Proposal | Problem with evidence; at least two options screened against hard constraints and compared; one chosen | **owner** chooses and approves | `/sdlc:product proposal` |
+| F2 | PRD | Every goal has a metric with an owner-set target; every journey has requirements; every requirement has support; no open decision | **owner** | `/sdlc:product prd` |
+| F3 | Catalog | Every REQ/UJ covered by an outcome-shaped feature; dependencies justified, acyclic; order set | **owner** | `/sdlc:product catalog` |
+| F4 | Domain | Language, areas, invariants with owners, scenario walks; Blueprint set decided | **owner** | `/sdlc:architect domain` |
+| F5 | System | Every QR in a driver; every driver addressed (ADR or section) and verified (QS/FF) | **owner** (+ each ADR) | `/sdlc:architect system` |
+| F6 | Stack | Every choice compared (≥ 2 candidates or reason), facts checked with source and date | **owner** (+ ADRs) | `/sdlc:architect stack` |
+| F7 | Data | Entities mapped, invariants enforced, indexes from access patterns, lifecycle stated | **owner** | `/sdlc:architect data` |
+| F8 | UI | Direction chosen; tokens with contrast; component states; prototype checked in a browser at each viewport | **owner** reviews the rendered prototype | `/sdlc:architect ui` |
+| F9 | Conventions | Every rule has scope and enforcement | **owner** | `/sdlc:architect conventions` |
+| F10 | Tests | Risk → check catalogue; every QS/FF has a check; final blueprint check with no Blocker | **owner** | `/sdlc:architect tests` |
+| F11 | Runtime | Layout per building block; toolchain at the stack's versions; services start; setup/run/inner-loop/verify commands ran on a clean checkout | **owner** confirms | `/sdlc:scaffold runtime` |
+| F12 | Test harness | Every scaffold obligation of the test strategy has a harness whose smoke test is discovered, fails on a deliberate assertion and passes when restored | **owner** confirms | `/sdlc:scaffold tests` |
+| F13 | CI | Verify job and every PR-time `CHK-` run in CI; *SDLC Artifacts Gate* and the verify job are **required** on the default branch (read back); a deliberate failure turned the required check red and its restoration green on the draft PR; `environment.md` Approved | **owner** approves; **owner merges** the scaffold PR | `/sdlc:scaffold ci` |
+
+F5, F7 and F8 run only when the Blueprint set marks them Required. Validator: `check-foundation.mjs .` before every foundation gate; `--complete` at F10. Changing an approved foundation document is an amendment at its owning stage; every document that cites a changed ID returns to Draft.
+
+## 5. Finding classes
+
+Used by every design review, code review and PR body. A project may rename them in its *Project settings*; the meaning stays.
+
+| Class | Meaning | Before merge |
+|---|---|---|
+| **Blocker** | Wrong behavior, data loss or integrity risk, security/ownership hole, violated invariant, approved decision not implemented | Must be fixed |
+| **Should fix** | Real defect or missing test with limited impact | Fixed, unless the owner accepts deferral; then it is Deferred |
+| **Deferred** | Accepted as open work, with a reason | Listed in the review record and the PR with origin and reason; tracked as an issue when the owner authorizes |
+
+Reviews do not report what CI checks deterministically (format, lint, types, generated-file drift…).
+
+## 6. Slice size
+
+One approved slice = one PR, unless the owner approves otherwise. These signs are reasons to **discuss with the owner** whether to split (they are not hard limits; file or line counts alone are not a reason): several features plus new infrastructure; independent domains without one shared gate behavior; more than two design review rounds; a spike result that changes the original decision; cross-feature fixes folded into a small slice; a scope that is hard to review in one pass. Splitting means tickets (`/sdlc:plan <FEAT> tickets`).
+
+## 7. Always-on rules
+
+- **Inner loop:** after each step run only the affected tests (the inner-loop command in `docs/environment.md`), plus typecheck/lint when types or imports changed. Never the whole suite after a small change. One heavy run at a time per machine.
+- **Final gate:** the verify command once when implementation is complete; again only if a later fix touched shared code (shared folders, contracts, migrations) or several modules. Review and PR reuse that evidence while HEAD is unchanged or only docs changed.
+- **Local vs CI:** state what CI runs differently from a local machine. A local green is never reported as CI green; red CI is never called green, or "flaky" without a tracking issue. If a PR touches only paths CI ignores, say CI did not run.
+- **Processes:** note the PID of every long-running process you start (dev servers, watchers, tests, background shells) and stop exactly those. Never kill by name or pattern without verifying the process is yours.
+- **Evidence:** report only checks that actually ran and their real results.
+- **Subagents** (`sdlc:repo_explorer`, `implementation_worker`, `test_engineer`, `code_reviewer`): use only when the work is large enough. Never let two agents edit the same file; the main agent keeps authority over git, PRs and deployment.

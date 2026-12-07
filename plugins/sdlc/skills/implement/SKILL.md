@@ -15,7 +15,7 @@ Deliver the approved behavior through the layers it needs, with the smallest rea
 
 ## 1. Entry check
 
-- [ ] Implementation was requested. State the lane (`AGENTS.md` §5.1).
+- [ ] Implementation was requested. State the lane ([Lanes and Stages §1](../../references/lanes-and-stages.md#1-classify-pick-a-lane)).
 - [ ] **Lane B:** `design.md` header records the owner's approval with a date; the feature's spec set passed `/sdlc:spec <FEAT> check`. A proposed design or earlier code is not approval.
 - [ ] The scope is `design.md` §2 (lane B) or the owner's request (lane A). Work outside it is a question for the owner, not an addition.
 - [ ] Runtime foundations exist. **Lane B:** `docs/environment.md` is Approved (the scaffold phase is merged); its §2 commands are the ones to run. Lane A: the app builds and tests run. Never claim a product is ready because documents exist.

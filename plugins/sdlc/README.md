@@ -48,7 +48,7 @@ Workflow steps check prerequisites, run named parts of capability skills and sto
 
 - `.claude-plugin/plugin.json`: Claude Code metadata.
 - `skills/<name>/SKILL.md`: eight workflow skills (`guide`, `product`, `architect`, `spec`, `plan`, `build`, `review`, `ship`), twenty capability skills (two imported, with `UPSTREAM.md`); some carry `references/` and `assets/` they load on demand.
-- `references/`: shared rules for workflow skills (step contract, IDs and traceability, artifact layout, writing `AGENTS.md`).
+- `references/`: the process: lanes and stages, workflow control, git publication, work items and evidence, project content, IDs and traceability, artifact layout, writing `AGENTS.md`.
 - `scripts/check-foundation.mjs` and `scripts/check-spec.mjs`: validators for the product/architecture documents and for a feature's specification set (Node >= 18, no dependencies).
 - `agents/*.md`: four optional agents — `repo_explorer` (read-only), `implementation_worker` (scoped writes), `test_engineer` (approved tests), `code_reviewer` (read-only). Manual choices, never automatic routes.
 - `hooks/hooks.json` + `hooks/guard-actions.mjs`: a `PreToolUse` guard for Bash, active whenever the plugin is enabled. Needs Node.js. It is a best-effort backstop, not a security boundary.
@@ -59,7 +59,7 @@ Installation is required before the namespaced slash commands exist. See the rep
 
 - Read actual project context and approvals, not another product's stack.
 - Choose one bounded result, then the relevant skills.
-- Follow the project's lanes, approval gates and finding classes; the skills describe a step, the project's `AGENTS.md` decides when it applies.
+- Follow the project's lanes, approval gates and finding classes; the skills describe a step, [Lanes and Stages](references/lanes-and-stages.md) decides when it applies, the project's `AGENTS.md` supplies its settings.
 - Verify the real state and label checks passed / failed / skipped / not run.
 - Propose at most one next exact command and never auto-execute it.
 - Keep branch strategy and business rules in the host project, not in this package.

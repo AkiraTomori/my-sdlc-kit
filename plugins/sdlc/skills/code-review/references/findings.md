@@ -14,7 +14,7 @@
 
 Number findings per class: `B1…` Blockers, `S1…` Should fix, `D1…` Deferred. Order by impact within a class.
 
-## Classes (project classes win when `AGENTS.md` defines them)
+## Classes (from [Lanes and Stages §5](../../../references/lanes-and-stages.md#5-finding-classes); project classes win when *Project settings* renames them)
 
 | Class | Use for | Before merge |
 |---|---|---|

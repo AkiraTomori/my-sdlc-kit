@@ -2,7 +2,7 @@
 
 A gated, traceable software-delivery workflow for **Claude Code**, packaged as a plugin you attach to any project as a **git submodule**. It takes a product from a first proposal to accepted features: decide the direction, write the PRD and feature catalog, establish the architecture, scaffold a codebase whose CI provably enforces its checks, then specify, plan, build, review and ship each feature, with a human gate at every decision.
 
-The plugin contains no business logic, stack or deadline from any project. What is specific to a project lives in that project's own `AGENTS.md` (a template is provided). Distilled from the way of working in Fablewelf, AskPay, DataMate and G-Scores.
+The plugin contains no business logic, stack or deadline from any project. What is specific to a project lives in that project's own short `AGENTS.md` (what the project is, its settings and where its records are; a template is provided); the process itself lives in the plugin's [references](plugins/sdlc/references/). Distilled from the way of working in Fablewelf, AskPay, DataMate and G-Scores.
 
 ## Why sdlc-kit?
 
@@ -64,7 +64,7 @@ git submodule update --remote tools/sdlc-kit
 git add tools/sdlc-kit && git commit -m "chore: update sdlc-kit"
 ```
 
-Each project pins a commit, so updating this repository breaks no project until it upgrades on purpose. The CI gate runs the validators of the pinned commit, so bumping the submodule updates the rules for the agent and for CI together. Templates already copied into a project do not change: merge the managed region of `AGENTS.md` (`<!-- sdlc:begin -->` … `<!-- sdlc:end -->`), the PR template and the CI workflow by hand.
+Each project pins a commit, so updating this repository breaks no project until it upgrades on purpose. The CI gate runs the validators of the pinned commit, so bumping the submodule updates the rules for the agent and for CI together. Process rules live in the plugin's references, so most upgrades need no change in the project. Templates already copied into a project do not change: merge the managed region of `AGENTS.md` (`<!-- sdlc:begin -->` … `<!-- sdlc:end -->`, a short pointer to the plugin), the PR template and the CI workflow by hand.
 
 <details>
 <summary>Migrating a project that used to copy the skills into its repo</summary>
@@ -134,12 +134,12 @@ The step contract, gate format and amendment rules are in [`workflow-control.md`
 
 ### Lanes
 
-Every task is put in a lane first (`AGENTS.md` §5.1).
+Every task is put in a lane first ([Lanes and Stages](plugins/sdlc/references/lanes-and-stages.md#1-classify-pick-a-lane)).
 
 - **Lane B**: features and any change to contracts, data, security, concurrency, architecture or behavior. It goes through the workflow above.
 - **Lane A**: a small change inside merged scope (docs, test fixes, small maintenance). Call the capability skills directly: `/sdlc:implement <change>` → `/sdlc:verify` → `/sdlc:review <branch> assess` (optional for docs-only changes) → `/sdlc:ship <branch> pr`. A bug starts with `/sdlc:diagnose <symptom>`.
 
-Review findings have three classes: **Blocker**, **Should fix**, **Deferred**. The project's `AGENTS.md` is the rule; skills say how to do one step.
+Review findings have three classes: **Blocker**, **Should fix**, **Deferred** ([Lanes and Stages §5](plugins/sdlc/references/lanes-and-stages.md#5-finding-classes)). The references are the rules, the project's `AGENTS.md` supplies its settings, and skills say how to do one step.
 
 ## Capability skills
 
@@ -221,7 +221,7 @@ The hook ships with the plugin, so a project needs no extra configuration. It sp
 
 Change the protected branch list with an environment variable (comma-separated, a trailing `*` is supported): `SDLC_PROTECTED_BRANCHES="main,release/*"`.
 
-This is an extra layer of defence, **not** a security boundary: indirect scripts, other tools and hand-typed commands still need controls in the repo or environment. "Do not commit, push, create a PR, merge or deploy unless the owner asked" remains a rule in `AGENTS.md`; the hook is only a backstop. The hook cannot stop reads of `.env`, so the `Read(./.env)` ban is in `templates/settings.json`.
+This is an extra layer of defence, **not** a security boundary: indirect scripts, other tools and hand-typed commands still need controls in the repo or environment. "Do not commit, push, create a PR, merge or deploy unless the owner asked" remains a rule (`AGENTS.md` guardrails, [Git Publication](plugins/sdlc/references/git-publication.md)); the hook is only a backstop. The hook cannot stop reads of `.env`, so the `Read(./.env)` ban is in `templates/settings.json`.
 
 ## What is inside
 
@@ -233,7 +233,8 @@ plugins/sdlc/
                    frontend-ui-design design to-tickets implement clean-code tdd simplify verify
                    diagnose code-review pr handoff
                  imported: ui-ux-pro-max ui-styling (see Imported skills)
-  references/    shared rules: workflow control, IDs and traceability, artifact layout, writing AGENTS.md
+  references/    the process: lanes and stages, workflow control, git publication, work items and evidence,
+                 project content, IDs and traceability, artifact layout, writing AGENTS.md
   scripts/       check-foundation.mjs, check-spec.mjs, check-evidence.mjs, check-status.mjs, check-artifacts.mjs (all, for CI), check-baseline.mjs (entry checks on origin/main)
   agents/        repo_explorer implementation_worker test_engineer code_reviewer
   hooks/         guard-actions.mjs + hooks.json (PreToolUse for Bash)

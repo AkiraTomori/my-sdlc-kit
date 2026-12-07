@@ -11,7 +11,7 @@ disable-model-invocation: true
 
 Decide, with evidence, whether a built change does exactly what was approved and is ready for a pull request. This skill is a **router** over [code-review](../code-review/SKILL.md), which holds the method and can also be called on its own (`/sdlc:code-review <change>`). It runs between `build` and `ship`, and again after every fix.
 
-Shared rules: [Workflow Control](../../references/workflow-control.md), the project's `AGENTS.md` (§5.2 stage 8, §5.3 finding classes).
+Shared rules: [Workflow Control](../../references/workflow-control.md), [Lanes and Stages](../../references/lanes-and-stages.md) (stage 8, finding classes), [Work Items and Evidence](../../references/work-items-and-evidence.md).
 
 ## Steps
 

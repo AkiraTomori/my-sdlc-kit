@@ -79,7 +79,7 @@ Each link is recorded by the artifact on its **right**, citing IDs on its left:
 | AC → data | Coverage table in `data-impact.md` | Every AC tagged `@data` appears there. **[checked]** |
 | AC → UI | Coverage table in `ui.md` | Every AC tagged `@ui` appears there with a screen and state. **[checked]** |
 | AC → test | test names or tags in code, cited in `design.md` §10 | Implementation work, not part of the spec phase. |
-| AC → ticket | ACs column of `tickets.md` | Every active AC in exactly one ticket that is not CANCELLED; dependencies exist, no self-dependency, no cycle; each State matches its evidence ([Workflow Control §7](workflow-control.md#7-work-item-state)). **[checked]** by `check-status.mjs` |
+| AC → ticket | ACs column of `tickets.md` | Every active AC in exactly one ticket that is not CANCELLED; dependencies exist, no self-dependency, no cycle; each State matches its evidence ([Work Items and Evidence §1](work-items-and-evidence.md#1-work-item-state)). **[checked]** by `check-status.mjs` |
 | AC/FR/BR → code, test (reviewed) | requirement matrix of `reviews/<ITEM>-<sha7>.md` | Every ID cited exists in `spec.md`; a full feature review lists every active AC; *ready for PR* has no Missing/Incorrect row and no Blocker. On a PR, the item's latest review is bound to the head. **[checked]** |
 | AC → merged PR, test (accepted) | acceptance matrix of `acceptance.md` | Every active AC appears once with a merged change, code and test; Approved needs every result *passed*, no gap, an Approved spec and a *ready for PR* review. **[checked]** |
 

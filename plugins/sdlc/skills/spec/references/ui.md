@@ -15,7 +15,7 @@
 **Must read**
 - `spec.md`: §3 actors and flow, §6 transitions, §7 accessibility or performance requirements, every scenario tagged `@ui`.
 - `api.md` §3 Coverage and §4 errors: every error type a screen must present.
-- The project's global UI document and token source (from the docs map), and its frontend conventions.
+- The project's global UI document and token source (from *Project records*), and its frontend conventions.
 - [frontend-ui-design](../../frontend-ui-design/SKILL.md), [state-matrix.md](../../frontend-ui-design/references/state-matrix.md) and [accessibility.md](../../frontend-ui-design/references/accessibility.md).
 
 **Read when**
@@ -37,7 +37,7 @@ Applies exactly when at least one AC carries `@ui`.
 4. **Interaction rules (§5).** Form validation timing (on blur, on submit), what is preserved after an error, double-submit protection, optimistic updates and how they roll back, keyboard shortcuts, navigation guards for unsaved changes.
 5. **Copy and localisation (§6).** Every user-visible string as a key with its source-language text, including errors. Note long-text and plural cases for each required locale.
 6. **Accessibility and responsive behavior (§7).** Apply [accessibility.md](../../frontend-ui-design/references/accessibility.md) to this feature: landmarks and headings, labels, focus order and focus return, announcements for async results, contrast exceptions, target sizes. Breakpoint behavior for each screen at the project's supported viewports.
-7. **Prototype (optional).** Build `ui-prototype/` only when the project's `AGENTS.md` requires one or the owner asks. Static HTML/CSS/JS, synthetic data, a scenario switcher that shows every state in §3, and the project's tokens. Open it in a real browser at each supported viewport and check keyboard navigation. Report what you actually looked at. A prototype is design evidence, never production code.
+7. **Prototype (optional).** Build `ui-prototype/` only when the project's *Project settings* require one or the owner asks. Static HTML/CSS/JS, synthetic data, a scenario switcher that shows every state in §3, and the project's tokens. Open it in a real browser at each supported viewport and check keyboard navigation. Report what you actually looked at. A prototype is design evidence, never production code.
 8. **Validate.** Run `check-spec.mjs`. Read the template's checklist line by line.
 
 ## 5. Self-check

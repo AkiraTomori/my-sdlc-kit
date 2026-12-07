@@ -11,7 +11,7 @@ disable-model-invocation: true
 
 Deliver an approved design (or one of its tickets) as code. This skill is a **router** over [implement](../implement/SKILL.md): each step runs specific sections of it and of the skills it uses, and stops at a gate. `implement` can still be called on its own, for example in lane A.
 
-Shared rules: [Workflow Control](../../references/workflow-control.md), the project's `AGENTS.md` (§5.2 stages 5–7, permissions).
+Shared rules: [Workflow Control](../../references/workflow-control.md), [Lanes and Stages](../../references/lanes-and-stages.md) (stages 5–7), [Git Publication](../../references/git-publication.md).
 
 ## Steps
 

@@ -11,7 +11,7 @@ disable-model-invocation: true
 
 Take a reviewed change into a pull request, and confirm a feature is complete once its work is merged. This skill is a **router** over [pr](../pr/SKILL.md) and [verify](../verify/SKILL.md), which can also be called on their own. Review is its own phase before this one: `/sdlc:review <ID> assess`.
 
-Shared rules: [Workflow Control](../../references/workflow-control.md), the project's `AGENTS.md` (§5.2 stages 9–10, §5.3 finding classes).
+Shared rules: [Workflow Control](../../references/workflow-control.md), [Lanes and Stages](../../references/lanes-and-stages.md) (stages 9–10, finding classes), [Git Publication](../../references/git-publication.md), [Work Items and Evidence](../../references/work-items-and-evidence.md).
 
 ## Steps
 
@@ -29,7 +29,7 @@ Shared rules: [Workflow Control](../../references/workflow-control.md), the proj
 - Read the item's review records and confirm the binding before pushing: `node <sdlc-kit>/plugins/sdlc/scripts/check-artifacts.mjs --base <base> --head HEAD --branch <branch> .` Commits after the reviewed SHA need a delta review (`/sdlc:review <ID> assess` again) or a waiver record; CI repeats this check on the PR.
 - The branch name contains the item ID (`<type>/<ITEM-ID>-<slug>`, e.g. `feat/FEAT-003-T02-reset-link`): that is how CI knows which review must be bound.
 - For a ticket, set its State to `DONE` in a commit that changes only that cell, before opening the PR. The default branch shows `DONE` only once the PR is merged; a closed PR never makes it true. The review binding allows this commit.
-- Pushing the slice branch and opening the PR need the owner's request (`AGENTS.md` permissions). The guard asks before protected pushes.
+- Pushing the slice branch and opening the PR need the owner's request. The guard asks before protected pushes.
 - The PR body states what ran (with SHA), what did not run, findings by class and the reviewed SHA. Failing CI is never called green; merge stays with the owner.
 
 ### accept
