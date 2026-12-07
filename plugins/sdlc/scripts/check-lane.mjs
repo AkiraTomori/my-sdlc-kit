@@ -5,7 +5,7 @@
 //
 // A branch that names no item (FEAT-NNN[-TNN]) and is neither a docs/ branch nor chore/scaffold is lane A.
 //   1. Lane A may not change a lane B path: lockfiles, migrations, contract and schema files, auth code
-//      (built-in defaults) and the project's own list in AGENTS.md "Lane B paths". Renames count by both
+//      (built-in defaults) and the project's own list in AGENTS.md "Lane B paths", read at the merge base. Renames count by both
 //      names. Such a change needs a FEAT item, its spec and design, on <type>/<ITEM-ID>-<slug>, unless the
 //      PR body carries the owner's "Override: <UTC>Z lane-a (<owner>): <reason>".
 //   2. With the PR body ($SDLC_PR_BODY or --body-file): it declares "Lane: A — <reason>" and answers every
@@ -17,8 +17,7 @@
 // Exit code 1 when any error is found, 2 on bad usage. No dependencies; Node >= 18 and git.
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 export const DEFAULT_LANE_B_PATHS = [
@@ -120,7 +119,8 @@ export function checkLane({ root, base, head, branch, body, git = makeGit(root) 
     return { errors, info };
   }
 
-  const agents = existsSync(join(root, 'AGENTS.md')) ? readFileSync(join(root, 'AGENTS.md'), 'utf8') : '';
+  // Settings come from the merge base: a PR cannot loosen the rules it is checked against.
+  const agents = tryGit(git, 'show', `${mb}:AGENTS.md`) ?? '';
   const own = settingPaths(agents, 'Lane B paths') ?? [];
   if (own.length === 0) info.push('AGENTS.md sets no "Lane B paths": only the built-in defaults apply');
   const patterns = [...DEFAULT_LANE_B_PATHS, ...own].map(globToRegExp);
@@ -142,7 +142,7 @@ export function checkLane({ root, base, head, branch, body, git = makeGit(root) 
   else if (/^B\b/i.test(lane)) errors.push(`PR body declares lane B but branch ${name} names no item; lane B work lives on <type>/<ITEM-ID>-<slug>`);
   else if (!/^A\s*[—–:-]+\s*\S/.test(lane) || lane.includes('<')) errors.push('PR body "Lane:" must read "A — <why it is lane A>"');
   for (const [label, re] of TRIGGERS) {
-    const line = text.split('\n').find((l) => re.test(l));
+    const line = text.split('\n').find((l) => /^\s*[-*]\s+/.test(l) && re.test(l.replace(/^\s*[-*]\s+/, '').split(':')[0]));
     const answer = line?.split(':').slice(1).join(':').trim().toLowerCase();
     if (!line) errors.push(`PR body does not answer the lane B trigger "${label}" (lane A needs "no" for every trigger)`);
     else if (!/^no\b/.test(answer ?? '')) errors.push(`PR body answers "${label}" with "${answer}": any trigger other than "no" makes the change lane B`);

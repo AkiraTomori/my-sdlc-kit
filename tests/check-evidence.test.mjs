@@ -88,7 +88,9 @@ test('every @acceptance AC is proven by a feature-level check', () => {
   assert.ok(has(errs(a.replace('| `npm run test:e2e -- reset` | passed |', '| `npm run test:e2e -- reset` | not run |')), /acceptance check for AC-001 is "not run"/));
   assert.ok(has(errs(a.replace('| CHK-001 | AC-001 |', '| CHK-001 | AC-001, AC-009 |')), /check CHK-001 cites AC-009, which is not in spec.md/));
   const old = a.replace('| Check | ACs | Command | Result |\n|---|---|---|---|\n| CHK-001 | AC-001 |', '| Check | Command | Result |\n|---|---|---|\n| CHK-001 |');
-  assert.ok(has(errs(old), /AC-001 is tagged @acceptance but no row/), 'a table without the ACs column proves nothing');
+  assert.ok(has(errs(old.replace(/^> \*\*Status:.*$/m, '> **Status:** Draft')), /AC-001 is tagged @acceptance but no row/), 'a new record needs the ACs column');
+  const legacy = checkAcceptance(old, model, reviews);
+  assert.ok(!has(legacy.errors, /@acceptance/) && legacy.warnings.some((w) => /Approved before the ACs column existed; AC-001/.test(w)), 'an accepted record is never edited, so it only warns');
 });
 
 test('evidence paths and branch items', () => {

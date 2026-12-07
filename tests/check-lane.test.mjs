@@ -90,6 +90,18 @@ test('lane A may not change a lane B path, built in or from AGENTS.md', () => {
   });
 });
 
+test('a PR cannot loosen its own lane settings: AGENTS.md is read at the merge base', () => {
+  withRepo(({ write, commit, run }) => {
+    write('AGENTS.md', AGENTS('`docs/never/`', '`nothing/`'));
+    write('db/schema/users.sql', 'create table u();\n');
+    write('src/app.js', 'export const a = 9;\n');
+    const head = commit('loosen and sneak');
+    const r = run(head, BODY());
+    assert.ok(has(r, /changes lane B paths: db\/schema\/users\.sql/));
+    assert.ok(has(r, /lane A changes code \(.*src\/app\.js/));
+  });
+});
+
 test('a rename out of a lane B path counts by its old name', () => {
   withRepo(({ root, git, write, commit }) => {
     write('db/schema/users.sql', 'create table u();\n');
@@ -111,6 +123,7 @@ test('the PR body declares lane A and answers every trigger with no', () => {
     assert.ok(has(run(head, BODY({ lane: 'A' })), /must read "A — <why it is lane A>"/));
     assert.ok(has(run(head, BODY({ answers: '<no | yes>' })), /answers "API or contract" with "<no \| yes>"/));
     assert.ok(has(run(head, BODY().replace(/- Concurrency.*\n/, '')), /does not answer the lane B trigger "Concurrency, locking or versioning"/));
+    assert.ok(has(run(head, BODY().replace(/- Concurrency.*\n/, 'There is no concurrency, locking or versioning change: no\n')), /does not answer the lane B trigger "Concurrency/), 'prose is not an answer');
     assert.ok(has(run(head, `<!-- **Lane:** A — x -->\n${BODY().split('\n').slice(1).join('\n')}`), /no "Lane: A/), 'comments do not count');
   });
 });

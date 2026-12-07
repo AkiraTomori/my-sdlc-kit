@@ -138,6 +138,7 @@ export function checkReview(file, text, model) {
 /** Check acceptance.md of one feature. `reviews` are the feature's parsed review records. */
 export function checkAcceptance(text, model, reviews = []) {
   const errors = [];
+  const warnings = [];
   const where = 'acceptance.md';
   const h = parseHeader(text);
   const status = h.status ?? '';
@@ -180,8 +181,11 @@ export function checkAcceptance(text, model, reviews = []) {
       }
     }
   }
+  // An accepted record is never edited, so one written before the ACs column existed is only reported.
+  const legacy = approved && acsCol < 0;
   for (const ac of model?.acceptanceAc ?? []) {
-    if (!proofOf.has(ac)) errors.push(`${where}: ${ac} is tagged @acceptance but no row of "## 2. Integration and acceptance checks" lists it under ACs`);
+    if (!proofOf.has(ac) && legacy) warnings.push(`${where}: Approved before the ACs column existed; ${ac} (@acceptance) is not linked to a check`);
+    else if (!proofOf.has(ac)) errors.push(`${where}: ${ac} is tagged @acceptance but no row of "## 2. Integration and acceptance checks" lists it under ACs`);
     else if (approved && proofOf.get(ac) !== 'passed' && !waived.includes(ac)) errors.push(`${where}: Approved but the acceptance check for ${ac} is "${proofOf.get(ac)}"`);
   }
   if (approved) {
@@ -190,12 +194,13 @@ export function checkAcceptance(text, model, reviews = []) {
     if (model && model.specStatus?.kind !== 'approved') errors.push(`${where}: Approved but spec.md is not`);
     if (!reviews.some((r) => r.verdict === 'ready for PR')) errors.push(`${where}: Approved but the feature has no review record with "ready for PR"`);
   }
-  return { errors, approved: Boolean(approved), override: waived };
+  return { errors, warnings, approved: Boolean(approved), override: waived };
 }
 
 /** Check every evidence record of one feature folder. */
 export function checkFeatureEvidence(dir, model) {
   const errors = [];
+  const warnings = [];
   const reviews = [];
   const reviewDir = join(dir, 'reviews');
   if (existsSync(reviewDir)) {
@@ -212,11 +217,12 @@ export function checkFeatureEvidence(dir, model) {
   if (existsSync(acc)) {
     const r = checkAcceptance(readFileSync(acc, 'utf8'), model, reviews);
     errors.push(...r.errors);
+    warnings.push(...r.warnings);
     accepted = r.approved;
     acceptanceDraft = !r.approved;
     acceptanceOverride = r.override;
   }
-  return { errors, reviews, accepted, acceptanceDraft, acceptanceOverride };
+  return { errors, warnings, reviews, accepted, acceptanceDraft, acceptanceOverride };
 }
 
 // ---------------------------------------------------------------- binding to the branch head
@@ -386,8 +392,9 @@ export function main(argv, env = process.env) {
   const featuresAbs = join(root, featuresRel);
   for (const dir of existsSync(featuresAbs) ? featureDirs(featuresAbs) : []) {
     const { model } = checkFeature(dir);
-    const { errors } = checkFeatureEvidence(dir, model);
+    const { errors, warnings } = checkFeatureEvidence(dir, model);
     for (const e of errors) console.log(`ERROR ${basename(dir)}: ${e}`);
+    for (const w of warnings) console.log(`WARN  ${basename(dir)}: ${w}`);
     failed ||= errors.length > 0;
   }
   if (opts.head) {

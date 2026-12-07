@@ -50,7 +50,7 @@ export function checkArtifacts(root, { features, base, head, branch, body } = {}
         const evidence = checkFeatureEvidence(dir, spec.model);
         const status = checkFeatureStatus(dir, spec.model, evidence, { environmentApproved });
         unit.errors.push(...evidence.errors, ...status.errors);
-        unit.warnings.push(...status.warnings);
+        unit.warnings.push(...evidence.warnings, ...status.warnings);
         unit.info.push(...status.info);
       }
       units.push(unit);
