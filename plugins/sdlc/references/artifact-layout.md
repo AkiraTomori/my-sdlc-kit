@@ -1,9 +1,9 @@
 # Artifact Layout
 
-Default locations of the documents the workflow reads and writes in a project. The project's `AGENTS.md` (§2 *Canonical documents*) may move any of them; when it does, its paths win. Each document has **one owner**: the step that writes it. Every other step links to it and never restates it.
+Default locations of the documents the workflow reads and writes in a project. The project's `AGENTS.md` (*Project settings*, *Project records*) may move any of them; when it does, its paths win. Each document has **one owner**: the step that writes it. Every other step links to it and never restates it.
 
 ```
-AGENTS.md                         working rules, docs map, scope routing          (owner: human; template from sdlc-kit)
+AGENTS.md                         project, settings, records map, scopes          (owner: human; template from sdlc-kit)
 CLAUDE.md                         one line: @AGENTS.md                            (adapter)
 docs/
   product/
@@ -48,5 +48,5 @@ Rules:
 - Templates for these files live in the plugin (`skills/spec/assets/`, `templates/`). Copy the template; never invent a new layout for a single feature.
 - A feature artifact that does not apply is **not created**. Its absence is explained by the Specification Set table in `spec.md`, not by an empty file.
 - Generated files (bundled contracts, generated clients, ORM output) are derived. Edit the source, never the derived file.
-- No status, progress, test results or review findings in any of these documents. The only status a document carries is its own `Status:` line, and in `tickets.md` each ticket's State, which the validators check against evidence ([Workflow Control §7](workflow-control.md#7-work-item-state)).
+- No status, progress, test results or review findings in any of these documents. The only status a document carries is its own `Status:` line, and in `tickets.md` each ticket's State, which the validators check against evidence ([Work Items and Evidence §1](work-items-and-evidence.md#1-work-item-state)).
 - **Evidence records** are the one exception: `reviews/*.md` and `acceptance.md`. Each is bound to a commit SHA, written only after the owner confirms at a gate, and never edited (a later review is a new file). They hold the confirmed outcome of a gate, not progress notes; `check-evidence.mjs` validates them.

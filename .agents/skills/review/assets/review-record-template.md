@@ -45,3 +45,12 @@ None.
 <!-- What could not be verified and what would verify it. -->
 
 None.
+
+## 5. Manual checks
+
+<!-- Every manual row of design §10 in scope. A person runs the procedure and confirms: Result passed, the verifier's name
+and the date they confirmed. "ready for PR" needs every row confirmed; the agent never fills Verifier or Confirmed. -->
+
+| Check | Procedure | Expected | Result | Verifier | Confirmed |
+|---|---|---|---|---|---|
+| None. | | | | | |

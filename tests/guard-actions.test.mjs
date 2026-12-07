@@ -53,7 +53,8 @@ const cases = [
   ['git push heroku feat/x', 'ask'],
   ['echo ok && git push origin main', 'ask'],
   ['bash -c "git push origin main"', 'ask'],
-  ['gh pr merge 3', 'ask'],
+  ['gh pr merge 3 --merge --match-head-commit aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'ask'],
+  ['gh pr merge 3 --match-head-commit=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'ask'],
   ['npx prisma migrate deploy', 'ask'],
   ['npx prisma migrate reset', 'ask'],
   ['npx prisma db push --accept-data-loss', 'ask'],
@@ -78,6 +79,12 @@ const cases = [
   ['psql -c "DROP TABLE users"', 'ask'],
   ['psql -c "TRUNCATE users"', 'ask'],
   ['psql -c "DELETE FROM users"', 'ask'],
+
+  // ---- deny: merging anything but the exact approved head
+  ['gh pr merge 3', 'deny'],
+  ['gh pr merge 3 --match-head-commit abc1234', 'deny'],
+  ['gh pr merge 3 --auto --match-head-commit aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'deny'],
+  ['gh pr merge 3 --admin --match-head-commit aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'deny'],
 
   // ---- deny: force-push
   ['git push --force origin x', 'deny'],

@@ -21,7 +21,7 @@ The approved spec set is the yardstick. A review answers, with evidence: **does 
 
 1. Read the project's `AGENTS.md` and the scoped `AGENTS.md` of touched folders (Explore forks do not preload them).
 2. Identify the change: base and head (ask the parent for the diff and the head SHA if read-only tools cannot get them), and the lane.
-3. Collect the **sources of truth** for the change, in authority order from `AGENTS.md` §2: `spec.md`, `api.md` and the contract, `data-impact.md`, `ui.md`, the approved `design.md` (§2 is the scope boundary, §10 the test budget), ADRs, `docs/conventions/*.md`, `test-strategy.md`. Lane A: the PR's stated intent and the existing behavior.
+3. Collect the **sources of truth** for the change, in the authority order of the project's *Project settings*: `spec.md`, `api.md` and the contract, `data-impact.md`, `ui.md`, the approved `design.md` (§2 is the scope boundary, §10 the test budget), ADRs, `docs/conventions/*.md`, `test-strategy.md`. Lane A: the PR's stated intent and the existing behavior.
 4. A source that is Draft, missing or contradicts another: stop that part of the review and report it (naming both sources). Never invent the missing requirement.
 
 ## 2. Spec compliance (always first)

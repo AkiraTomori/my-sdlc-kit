@@ -26,7 +26,7 @@ Help a person or agent choose the right command. This skill is **read-only**: it
 
 ## Where are we?
 
-1. Read the project's `AGENTS.md` (lanes, owners, paths it overrides).
+1. Read the project's `AGENTS.md` (*Project settings*: owner, paths it overrides; *Project records*).
 2. Read the `Status:` line of each document that exists, in phase order: `docs/product/proposal.md`, `PRD.md`, `docs/features/catalog.md`, `docs/architecture/README.md` and the blueprint documents, `docs/conventions/test-strategy.md`, `docs/environment.md`, then each `docs/features/FEAT-*/` (`spec.md`, `api.md`, `data-impact.md`, `ui.md`, `design.md` header).
 3. The next command is the first step whose prerequisites are approved and whose own artifact is missing or Draft. For build, review and ship, read the feature's evidence records (`reviews/*.md`: latest verdict and reviewed SHA; `acceptance.md`: Status) and say what must still be checked (branch, HEAD against the reviewed SHA, PR state) instead of guessing. A feature with an Approved `acceptance.md` on main is accepted.
 4. When the validators are available, run `node <sdlc-kit>/plugins/sdlc/scripts/check-status.mjs <project-root>`: it prints each feature's stage derived from evidence and every ticket's State, and flags a State its evidence does not support.

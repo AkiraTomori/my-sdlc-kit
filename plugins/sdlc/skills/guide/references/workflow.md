@@ -29,7 +29,7 @@ product ──► architect ──► scaffold ──► spec ──► plan ─
 | Plan | `/sdlc:plan <FEAT> <step>` | `design` → `review` → `tickets`* | approved design (+ tickets) |
 | Build | `/sdlc:build <FEAT\|TICKET> <step>` | `prepare` → `run` → `check` | reuse inventory, test plan, test-first code, verification |
 | Review | `/sdlc:review <FEAT\|TICKET\|branch> assess` | `assess` (again after every fix, as a delta) | requirement matrix, findings, verdict; review record `reviews/<ID>-<sha7>.md` bound to the reviewed SHA |
-| Ship | `/sdlc:ship <FEAT\|TICKET\|branch> <step>` | `pr`; per feature `accept` | PR (owner merges); `acceptance.md`, merged by its own PR |
+| Ship | `/sdlc:ship <FEAT\|TICKET\|branch> <step>` | `pr` → `merge` (only the exact head the owner authorizes, or the owner merges); per feature `accept` → `release` | PR merged at its approved head; `acceptance.md`, merged by its own PR; exposure only to the authorized target and revision |
 
 \* applies only when recorded as Required (architect: Blueprint set; spec: Specification set; plan: slice-size check).
 
@@ -77,8 +77,9 @@ Every workflow step follows the same contract ([Workflow Control](../../../refer
 /sdlc:plan FEAT-001 design → review
 /sdlc:build FEAT-001 prepare → run → check
 /sdlc:review FEAT-001 assess
-/sdlc:ship FEAT-001 pr                 (owner merges)
+/sdlc:ship FEAT-001 pr → merge         (merge only with the owner's authorization for that head)
 /sdlc:ship FEAT-001 accept
+/sdlc:ship FEAT-001 release           (only for the target and revision the owner names)
 /sdlc:spec FEAT-002 behavior …
 ```
 

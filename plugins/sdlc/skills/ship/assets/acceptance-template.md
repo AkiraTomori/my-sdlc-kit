@@ -10,6 +10,8 @@ Remove these comments.
 
 > **Status:** Draft
 > **Verified at:** <full 40-character SHA of main where the checks below ran>
+<!-- Only when the owner said "OVERRIDE FEAT-NNN accept-incomplete: <reason>":
+> **Override:** <UTC time>Z accept-incomplete (<owner>): <reason>; gaps: <AC and ticket IDs accepted as unfinished> -->
 
 ## 1. Acceptance matrix
 

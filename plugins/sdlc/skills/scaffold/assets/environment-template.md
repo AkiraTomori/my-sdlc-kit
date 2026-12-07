@@ -21,7 +21,7 @@ Replace every <...>. Keep the section numbers. Remove these comments.
 ## 2. Commands
 
 <!-- runtime and tests steps. Every command was run on a clean checkout at the SHA given. Result: passed | failed.
-The "verify" row is the final gate AGENTS.md names as <verify command>. -->
+The "verify" row is the final gate that every workflow step calls "the verify command". -->
 
 | Purpose | Command | Verified at | Result |
 |---|---|---|---|

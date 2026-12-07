@@ -10,6 +10,7 @@ import {
   checkAcceptance,
   checkFeatureEvidence,
   checkReview,
+  checkCommitSubjects,
   checkReviewBinding,
   isEvidencePath,
   itemsInBranch,
@@ -128,7 +129,8 @@ function repo({ code = true } = {}) {
   };
   const check = (branch = 'feat/FEAT-001-reset') =>
     checkReviewBinding({ root, featuresRel: 'docs/features', head: 'HEAD', base, branch });
-  return { root, write, commit, review, check, built, base, done: () => rmSync(root, { recursive: true, force: true }) };
+  const subjects = (branch = 'feat/FEAT-001-reset') => checkCommitSubjects({ root, head: 'HEAD', base, branch });
+  return { root, write, commit, review, check, subjects, built, base, done: () => rmSync(root, { recursive: true, force: true }) };
 }
 
 test('binding: a branch for an item without a review record fails', () => {
@@ -242,4 +244,34 @@ test('binding: docs branches (spec/plan, acceptance) need no review record but m
   } finally {
     d.done();
   }
+});
+
+test('commit subjects on an item branch end with the item ID', () => {
+  const r = repo();
+  try {
+    assert.ok(has(r.subjects().errors, /must end with \[FEAT-001\].*build/));
+    assert.deepEqual(r.subjects('fix/typo').errors, [], 'a branch without an item has no convention to check');
+  } finally {
+    r.done();
+  }
+  const ok = repo({ code: false });
+  try {
+    ok.write('src/reset.ts', 'export const reset = 1;\n');
+    ok.commit('feat(reset): send one link [FEAT-001]');
+    assert.deepEqual(ok.subjects().errors, []);
+    assert.ok(has(ok.subjects('feat/FEAT-001-T01-reset').errors, /must end with \[FEAT-001-T01\]/));
+  } finally {
+    ok.done();
+  }
+});
+
+test('manual checks need a passed result, a verifier and a confirmation date before "ready for PR"', () => {
+  const manual = (row) => `${read(REVIEW)}\n## 5. Manual checks\n\n| Check | Procedure | Expected | Result | Verifier | Confirmed |\n|---|---|---|---|---|---|\n${row}\n`;
+  assert.deepEqual(reviewErrors(manual('| email layout | open mail catcher | matches ui.md §6 | passed | Lan | 2026-12-07 |')), []);
+  assert.deepEqual(reviewErrors(manual('| None. | | | | | |')), []);
+  assert.ok(has(reviewErrors(manual('| email layout | open | matches | not run | Lan | 2026-12-07 |')), /"email layout" is "not run"/));
+  assert.ok(has(reviewErrors(manual('| email layout | open | matches | passed | | 2026-12-07 |')), /names no verifier/));
+  assert.ok(has(reviewErrors(manual('| email layout | open | matches | passed | Lan | |')), /no confirmation date/));
+  const changes = manual('| email layout | open | matches | not run | | |').replace('**Verdict:** ready for PR', '**Verdict:** changes required');
+  assert.deepEqual(reviewErrors(changes), []);
 });

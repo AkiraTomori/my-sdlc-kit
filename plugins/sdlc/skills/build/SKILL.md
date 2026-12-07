@@ -11,7 +11,7 @@ disable-model-invocation: true
 
 Deliver an approved design (or one of its tickets) as code. This skill is a **router** over [implement](../implement/SKILL.md): each step runs specific sections of it and of the skills it uses, and stops at a gate. `implement` can still be called on its own, for example in lane A.
 
-Shared rules: [Workflow Control](../../references/workflow-control.md), the project's `AGENTS.md` (§5.2 stages 5–7, permissions).
+Shared rules: [Workflow Control](../../references/workflow-control.md), [Lanes and Stages](../../references/lanes-and-stages.md) (stages 5–7), [Git Publication](../../references/git-publication.md).
 
 ## Steps
 
@@ -25,9 +25,9 @@ Shared rules: [Workflow Control](../../references/workflow-control.md), the proj
 
 ## Step rules
 
-- **prepare** writes no production code. If the test plan differs from `design.md` §10, the difference is shown at the gate. A plan the owner changed is the plan. Run `check-baseline.mjs --item <ID> <project-root>` first and report its output and baseline SHA; exit 1 stops the step (`Next` names what must merge), exit 3 makes it *blocked*, never a fallback to local files. After the owner confirms the plan, create the item's branch (`<type>/<ITEM-ID>-<slug>`) and set the ticket's State to `IN-PROGRESS` there (a commit that changes only that cell).
+- **prepare** writes no production code. Each test-plan item carries its method from `design.md` §10 (`test-first` by default; `test-after` and `manual` only with the reason approved there; a `manual` item names its verifier and procedure). If the test plan differs from `design.md` §10, the difference is shown at the gate. A plan the owner changed is the plan. A dependency that is not `DONE` blocks the step unless the owner's `OVERRIDE <TICKET> allow-work` naming it is merged ([Work Items and Evidence §3](../../references/work-items-and-evidence.md#3-overrides-waivers-and-cancellation)). Run `check-baseline.mjs --item <ID> <project-root>` first and report its output and baseline SHA; exit 1 stops the step (`Next` names what must merge), exit 3 makes it *blocked*, never a fallback to local files. After the owner confirms the plan, create the item's branch (`<type>/<ITEM-ID>-<slug>`) and set the ticket's State to `IN-PROGRESS` there (a commit that changes only that cell); with the github tracker, relabel its issue `status:in-progress` ([GitHub tracker](../../references/trackers/github.md)).
 - **run** follows the confirmed plan and design §11 order, test-first. A new behavior found on the way is added to the plan with its source; a changed expectation or scope stops the step and goes back to the owner (or to `/sdlc:spec` as an amendment). A hard failure goes to [diagnose](../diagnose/SKILL.md), which does not by itself permit a fix outside the slice.
-- **check** reports only checks that actually ran, with the SHA. Any requirement row that is not *Implemented* with a test, or a red gate, sends the work back to `run`.
-- Running a migration against a database with data, new external resources, production writes and destructive actions always need the owner's separate approval. Committing on the slice branch follows `AGENTS.md`; pushing, PRs and merges belong to `/sdlc:ship`.
+- **check** reports only checks that actually ran, with the SHA. A `manual` item is not done until its verifier confirmed it; list it as *awaiting <verifier>* for the review step, which records the confirmation. Any requirement row that is not *Implemented* with a test, or a red gate, sends the work back to `run`.
+- Running a migration against a database with data, new external resources, production writes and destructive actions always need the owner's separate approval. Committing on the slice branch needs the owner's go-ahead; commit subjects end with `[<ITEM-ID>]` ([Git Publication §2](../../references/git-publication.md#2-commits-and-pull-requests)). Pushing, PRs and merges belong to `/sdlc:ship`.
 
 **Handoff:** end with the exit report ([Workflow Control §6](../../references/workflow-control.md#6-exit-report)); `Next` names exactly one command and is not run.

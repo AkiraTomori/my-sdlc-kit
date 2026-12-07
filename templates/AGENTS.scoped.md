@@ -18,15 +18,11 @@
 
 - <What it governs> — [<document or section>](<relative path#anchor>)
 
-## 3. Commands
+## 3. Verified commands
 
-<!-- Every command verified from the stated working directory. Unverified: write <TODO: verify> and treat as blocking. -->
+<!-- Only commands recorded in docs/environment.md for this unit; link the rows instead of inventing new ones. -->
 
-| Purpose | Command | Working directory |
-|---|---|---|
-| Focused tests | `<command>` | `<path>` |
-| Typecheck / lint | `<command>` | `<path>` |
-| Full gate for this unit | `<command>` | `<path>` |
+- Focused tests, typecheck/lint and the unit's gate: [environment](<relative path to docs/environment.md>) §2 and §4.
 
 ## 4. Guardrails
 

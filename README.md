@@ -2,7 +2,7 @@
 
 A gated, traceable software-delivery workflow for **Claude Code**, packaged as a plugin you attach to any project as a **git submodule**. It takes a product from a first proposal to accepted features: decide the direction, write the PRD and feature catalog, establish the architecture, scaffold a codebase whose CI provably enforces its checks, then specify, plan, build, review and ship each feature, with a human gate at every decision.
 
-The plugin contains no business logic, stack or deadline from any project. What is specific to a project lives in that project's own `AGENTS.md` (a template is provided). Distilled from the way of working in Fablewelf, AskPay, DataMate and G-Scores.
+The plugin contains no business logic, stack or deadline from any project. What is specific to a project lives in that project's own short `AGENTS.md` (what the project is, its settings and where its records are; a template is provided); the process itself lives in the plugin's [references](plugins/sdlc/references/). Distilled from the way of working in Fablewelf, AskPay, DataMate and G-Scores.
 
 ## Why sdlc-kit?
 
@@ -40,6 +40,7 @@ mkdir -p .claude && cp tools/sdlc-kit/templates/settings.json .claude/settings.j
 mkdir -p .github && cp tools/sdlc-kit/templates/pull_request_template.md .github/pull_request_template.md
 mkdir -p docs/conventions && cp tools/sdlc-kit/templates/test-strategy.md docs/conventions/test-strategy.md   # /sdlc:architect tests fills its §8
 mkdir -p .github/workflows && cp tools/sdlc-kit/templates/workflows/sdlc-artifacts.yml .github/workflows/sdlc-artifacts.yml   # CI gate, see below
+printf '/.sdlc/\n' >> .gitignore   # private session state: /sdlc:handoff writes .sdlc/HANDOFF.md
 
 # 3. Register the marketplace and install the plugin (once per machine)
 claude plugin marketplace add ./tools/sdlc-kit
@@ -64,7 +65,7 @@ git submodule update --remote tools/sdlc-kit
 git add tools/sdlc-kit && git commit -m "chore: update sdlc-kit"
 ```
 
-Each project pins a commit, so updating this repository breaks no project until it upgrades on purpose. The CI gate runs the validators of the pinned commit, so bumping the submodule updates the rules for the agent and for CI together. Templates already copied into a project do not change: merge the managed region of `AGENTS.md` (`<!-- sdlc:begin -->` … `<!-- sdlc:end -->`), the PR template and the CI workflow by hand.
+Each project pins a commit, so updating this repository breaks no project until it upgrades on purpose. The CI gate runs the validators of the pinned commit, so bumping the submodule updates the rules for the agent and for CI together. Process rules live in the plugin's references, so most upgrades need no change in the project. Templates already copied into a project do not change: merge the managed region of `AGENTS.md` (`<!-- sdlc:begin -->` … `<!-- sdlc:end -->`, a short pointer to the plugin), the PR template and the CI workflow by hand.
 
 <details>
 <summary>Migrating a project that used to copy the skills into its repo</summary>
@@ -92,6 +93,7 @@ flowchart TD
     F --> G[Ship: PR<br/>owner merges]
     G -- next ticket --> E
     G -- all slices merged --> H[Ship: accept feature]
+    H -- owner authorizes target + revision --> R[Ship: release]
     H -- next feature in catalog order --> C
 ```
 
@@ -105,7 +107,7 @@ flowchart TD
 | **Plan** | The slice design, its review and owner approval, and tickets when the work must be split. | `/sdlc:plan <FEAT-ID> <design\|review\|tickets>` |
 | **Build** | Reuse inventory and test plan, test-first increments with a simplify pass, self-check against the spec and verification. | `/sdlc:build <FEAT-ID\|TICKET-ID> <prepare\|run\|check>` |
 | **Review** | Assess the built change against its spec set and design: requirement matrix with code and test evidence, layer conformance, findings, reviewed SHA, verdict. Changes no code; after the owner confirms, commits the review record bound to that SHA. | `/sdlc:review <FEAT-ID\|TICKET-ID\|branch> assess` |
-| **Ship** | Open the pull request (never merged by the agent), and accept the feature once all its work is merged, through an acceptance record merged by its own PR. | `/sdlc:ship <FEAT-ID\|TICKET-ID\|branch> <pr\|accept>` |
+| **Ship** | Open the pull request; merge it only at the exact head the owner authorizes (or the owner merges); accept the feature once all its work is merged, and release it only to the target and revision the owner authorizes, through an acceptance record merged by its own PR. | `/sdlc:ship <FEAT-ID\|TICKET-ID\|branch> <pr\|merge\|accept\|release>` |
 
 These are skill invocations in Claude Code, not shell commands. A feature ID looks like `FEAT-001`, a ticket ID `FEAT-001-T01`; use the IDs allocated in your project. Steps recorded as *Not applicable* (architect's Blueprint set, spec's Specification set, plan's slice-size check) are skipped.
 
@@ -117,29 +119,29 @@ These are skill invocations in Claude Code, not shell commands. A feature ID loo
 | Architect | `domain`: language, invariants `INV-`, Blueprint set · `system`: drivers `DRV-`, ADRs, quality scenarios `QS-`, fitness functions `FF-` · `stack`: choices `STK-` with ≥ 2 candidates · `data` · `ui`: tokens, component states, prototype · `conventions`: rules `CV-` · `tests`: checks `CHK-`, final blueprint check |
 | Scaffold | `runtime`: layout, toolchain, services, verified commands · `tests`: harness per scaffold obligation, deliberate failure fails, restore passes · `ci`: verify job and PR-time `CHK-`s in CI, required checks read back, enforcement proof on the draft PR, **owner approves and merges** |
 | Spec | `behavior`: `BR-`, `FR-`, `NFR-`, Gherkin `AC-` with layer tags `@api @data @ui` · `api`: AC → operation → status and error type · `data`: AC → entity, invariants, concurrency, rollout · `ui`: AC → screen and state, state matrix, copy, accessibility · `check` |
-| Plan | `design`: `design.md` Proposed, linked to the spec set, with test budget · `review`: design review rounds, **owner approval** · `tickets`: `FEAT-NNN-TNN` vertical slices in `tickets.md`, each with a State (`READY`/`BLOCKED` → `IN-PROGRESS` → `IN-REVIEW` → `DONE`, or `CANCELLED`) that the validators check against evidence |
+| Plan | Tracker: `local` (`tickets.md` only) or `github` (one issue per ticket, labels follow State, closed after verified delivery), set in *Project settings* · `design`: `design.md` Proposed, linked to the spec set, with test budget · `review`: design review rounds, **owner approval** · `tickets`: `FEAT-NNN-TNN` vertical slices in `tickets.md`, each with a State (`READY`/`BLOCKED` → `IN-PROGRESS` → `IN-REVIEW` → `DONE`, or `CANCELLED`) that the validators check against evidence |
 | Build | `prepare`: reuse inventory, test plan, **owner confirms** · `run`: Red → Green → Refactor per plan item, layer conformance, `simplify` · `check`: requirement matrix, sensitivity review, final gate at a recorded SHA |
 | Review | `assess`: requirement matrix with code and test evidence, API/data/UI conformance, findings by class, reviewed SHA, verdict, **owner confirms** → `reviews/<ID>-<sha7>.md`; again as a delta after each fix |
-| Ship | `pr`: branch `<type>/<ITEM-ID>-<slug>`, PR linking the bound review record; **owner merges** · `accept`: `acceptance.md`, every AC → merged code → passing test on main, **owner accepts**, merged by its own PR |
+| Ship | `pr`: branch `<type>/<ITEM-ID>-<slug>`, commits `… [<ITEM-ID>]`, PR linking the bound review record · `merge`: only the exact PR and head the owner authorized, `--match-head-commit`, never `--auto`/`--admin` · `accept`: `acceptance.md`, every AC → merged code → passing test on main, **owner accepts**, merged by its own PR · `release`: expose through design §13's mechanism, only the authorized target and revision |
 
 ### Working with a step
 
-1. **Invoke** one step. It checks its prerequisites from the documents on disk; if one is missing it stops and names the step that produces it.
+1. **Invoke** one step. The agent answers with `BEGIN /sdlc:…` (then `DURING` while the step is open). It checks its prerequisites; if one is missing it stops and names the step that produces it. A session has one open step at a time.
 2. **Review** the candidate at the gate: the files, what it decides, coverage, checks that ran (passed / failed / skipped / not run) and open decisions.
 3. **Approve** in words. Approval is recorded only in the artifact's `Status:` line (or the design header). It never authorizes a merge, a deploy or a migration on real data.
 4. **Merge** what the next phase depends on. Approvals count only once merged: the scaffold, spec and build entry checks read the default branch on the remote (`check-baseline.mjs`), not your working tree. Branches: `docs/foundation`, `chore/scaffold`, `docs/FEAT-NNN-<slug>` (spec set, design, tickets), `<type>/<ITEM-ID>-<slug>` (build → review → PR), `docs/accept-FEAT-NNN`.
-5. **Continue** with the `Next` command from the exit report, when you choose to. An approved artifact is frozen; changing it later is an amendment at its owning step, and everything citing a changed ID returns to Draft.
+5. **Close** the step by sending `END /sdlc:<phase> [<ID>] <step>`; only you can. The agent finishes what was approved and prints the exit report. **Continue** with its `Next` command when you choose to; `/sdlc:handoff` saves an open step to `.sdlc/HANDOFF.md` for another session. An approved artifact is frozen; changing it later is an amendment at its owning step, and everything citing a changed ID returns to Draft.
 
 The step contract, gate format and amendment rules are in [`workflow-control.md`](plugins/sdlc/references/workflow-control.md); IDs and coverage rules in [`ids-and-traceability.md`](plugins/sdlc/references/ids-and-traceability.md); file locations in [`artifact-layout.md`](plugins/sdlc/references/artifact-layout.md).
 
 ### Lanes
 
-Every task is put in a lane first (`AGENTS.md` §5.1).
+Every task is put in a lane first ([Lanes and Stages](plugins/sdlc/references/lanes-and-stages.md#1-classify-pick-a-lane)).
 
 - **Lane B**: features and any change to contracts, data, security, concurrency, architecture or behavior. It goes through the workflow above.
 - **Lane A**: a small change inside merged scope (docs, test fixes, small maintenance). Call the capability skills directly: `/sdlc:implement <change>` → `/sdlc:verify` → `/sdlc:review <branch> assess` (optional for docs-only changes) → `/sdlc:ship <branch> pr`. A bug starts with `/sdlc:diagnose <symptom>`.
 
-Review findings have three classes: **Blocker**, **Should fix**, **Deferred**. The project's `AGENTS.md` is the rule; skills say how to do one step.
+Review findings have three classes: **Blocker**, **Should fix**, **Deferred** ([Lanes and Stages §5](plugins/sdlc/references/lanes-and-stages.md#5-finding-classes)). The references are the rules, the project's `AGENTS.md` supplies its settings, and skills say how to do one step.
 
 ## Capability skills
 
@@ -185,6 +187,7 @@ node tools/sdlc-kit/plugins/sdlc/scripts/check-spec.mjs --complete docs/features
 node tools/sdlc-kit/plugins/sdlc/scripts/check-evidence.mjs .                         # review and acceptance records
 node tools/sdlc-kit/plugins/sdlc/scripts/check-status.mjs .                           # ticket states vs evidence; each feature's stage
 node tools/sdlc-kit/plugins/sdlc/scripts/check-baseline.mjs --item FEAT-003-T02 .     # entry check on origin/main (also --blueprint, or none for spec)
+node tools/sdlc-kit/plugins/sdlc/scripts/check-tracker.mjs .                          # github tracker: issues match tickets.md (needs gh)
 node tools/sdlc-kit/plugins/sdlc/scripts/check-artifacts.mjs .                        # all of them, over every feature: what CI runs
 ```
 
@@ -210,7 +213,8 @@ The hook ships with the plugin, so a project needs no extra configuration. It sp
 | `git push --force`, `-f`, `+refspec` | **Deny** |
 | Push to a protected branch (`main`, `master`, `develop`, `production`, `staging`, `release/*`…), bare `git push` on a protected branch or when the branch cannot be determined, `--force-with-lease`, `--delete`, `--tags`, `--mirror`, `--all`, push to a `heroku`/`dokku` remote | Ask |
 | Push to an ordinary branch (`git push -u origin feat/x`, `git push` while on `feat/x`) | Allow |
-| `gh pr merge` | Ask |
+| `gh pr merge` without `--match-head-commit <40-hex SHA>`, or with `--auto` / `--admin` | **Deny** |
+| `gh pr merge … --match-head-commit <SHA>` | Ask |
 | `prisma migrate reset/deploy/resolve`, `db push --accept-data-loss`, `db execute`; ORM commands with `drop/reset/rollback/undo/flush…` | Ask |
 | `prisma migrate dev/status/diff`, `generate`, `db push`, `npm run seed`, `db:migrate`, `db:seed` | Allow |
 | Any DB/seed/migrate command mentioning `prod`/`production`/`staging` or pointing at a non-local host | Ask |
@@ -221,7 +225,7 @@ The hook ships with the plugin, so a project needs no extra configuration. It sp
 
 Change the protected branch list with an environment variable (comma-separated, a trailing `*` is supported): `SDLC_PROTECTED_BRANCHES="main,release/*"`.
 
-This is an extra layer of defence, **not** a security boundary: indirect scripts, other tools and hand-typed commands still need controls in the repo or environment. "Do not commit, push, create a PR, merge or deploy unless the owner asked" remains a rule in `AGENTS.md`; the hook is only a backstop. The hook cannot stop reads of `.env`, so the `Read(./.env)` ban is in `templates/settings.json`.
+This is an extra layer of defence, **not** a security boundary: indirect scripts, other tools and hand-typed commands still need controls in the repo or environment. "Do not commit, push, create a PR, merge or deploy unless the owner asked" remains a rule (`AGENTS.md` guardrails, [Git Publication](plugins/sdlc/references/git-publication.md)); the hook is only a backstop. The hook cannot stop reads of `.env`, so the `Read(./.env)` ban is in `templates/settings.json`.
 
 ## What is inside
 
@@ -233,8 +237,9 @@ plugins/sdlc/
                    frontend-ui-design design to-tickets implement clean-code tdd simplify verify
                    diagnose code-review pr handoff
                  imported: ui-ux-pro-max ui-styling (see Imported skills)
-  references/    shared rules: workflow control, IDs and traceability, artifact layout, writing AGENTS.md
-  scripts/       check-foundation.mjs, check-spec.mjs, check-evidence.mjs, check-status.mjs, check-artifacts.mjs (all, for CI), check-baseline.mjs (entry checks on origin/main)
+  references/    the process: lanes and stages, workflow control, git publication, work items and evidence,
+                 project content, IDs and traceability, artifact layout, writing AGENTS.md
+  scripts/       check-foundation.mjs, check-spec.mjs, check-evidence.mjs, check-status.mjs, check-artifacts.mjs (all, for CI), check-baseline.mjs (entry checks on origin/main), check-tracker.mjs (GitHub issues vs tickets.md)
   agents/        repo_explorer implementation_worker test_engineer code_reviewer
   hooks/         guard-actions.mjs + hooks.json (PreToolUse for Bash)
 templates/       AGENTS.md, AGENTS.scoped.md, CLAUDE.md, settings.json,

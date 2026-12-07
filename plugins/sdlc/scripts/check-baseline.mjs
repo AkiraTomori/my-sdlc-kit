@@ -21,7 +21,7 @@ import { pathToFileURL } from 'node:url';
 import { checkFoundation } from './check-foundation.mjs';
 import { checkFeature, featureDirs, parseStatus } from './check-spec.mjs';
 import { checkFeatureEvidence, withoutStates } from './check-evidence.mjs';
-import { checkFeatureStatus, designApproved, parseTickets } from './check-status.mjs';
+import { checkFeatureStatus, designApproved, parseTickets, ticketOverrides } from './check-status.mjs';
 
 const ITEM_RE = /^(FEAT-\d{3,})(-T\d{2,})?$/;
 
@@ -122,10 +122,13 @@ export function checkBaselineTree(base, { stage = 'spec', item, featuresRel = 'd
       const t = tickets.find((x) => x.id === item);
       if (!t) errors.push(`${item}: not in tickets.md on the baseline`);
       else {
-        if (t.state === 'BLOCKED' || t.state === 'CANCELLED' || t.state === 'DONE') errors.push(`${item}: State on the baseline is ${t.state}`);
+        const allowed = ticketOverrides(text, item).filter((o) => o.action === 'allow-work').map((o) => o.text).join(' ');
+        if (t.state === 'CANCELLED' || t.state === 'DONE' || (t.state === 'BLOCKED' && !allowed)) errors.push(`${item}: State on the baseline is ${t.state}`);
         for (const d of t.deps) {
           const dep = tickets.find((x) => x.id === d);
-          if (dep?.state !== 'DONE') errors.push(`${item}: dependency ${d} is ${dep?.state ?? 'missing'} on the baseline, not DONE (merged)`);
+          if (dep?.state === 'DONE') continue;
+          if (allowed.includes(d)) info.push(`${item}: dependency ${d} is ${dep?.state ?? 'missing'}; allowed by the owner's allow-work override`);
+          else errors.push(`${item}: dependency ${d} is ${dep?.state ?? 'missing'} on the baseline, not DONE (merged)`);
         }
       }
     }

@@ -41,12 +41,13 @@ const ticketReview = (item, sha, rows) =>
     .replace(/(\|---\|---\|---\|---\|\n)[\s\S]*?\n\n## 2/, `$1${rows.map((id) => `| ${id} | Implemented | \`x.ts:1\` | \`x.test.ts\` "t" (unit) |`).join('\n')}\n\n## 2`);
 
 // A copy of the feature fixture with design, tickets and reviews as given; acceptance only when asked.
-function feature({ design = DESIGN, ticketsMd = tickets(), reviews = { 'FEAT-001-T01-aaaaaaa.md': ticketReview('FEAT-001-T01', 'a', ['AC-001']) }, acceptance = false, env = true } = {}) {
+function feature({ design = DESIGN, ticketsMd = tickets(), reviews = { 'FEAT-001-T01-aaaaaaa.md': ticketReview('FEAT-001-T01', 'a', ['AC-001']) }, acceptance = false, acceptanceEdit, env = true } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'check-status-'));
   const dir = join(root, 'FEAT-001-password-reset');
   cpSync(fixture, dir, { recursive: true });
   rmSync(join(dir, 'reviews'), { recursive: true });
   if (!acceptance) rmSync(join(dir, 'acceptance.md'));
+  else if (acceptanceEdit) writeFileSync(join(dir, 'acceptance.md'), acceptanceEdit(readFileSync(join(dir, 'acceptance.md'), 'utf8')));
   if (design !== null) writeFileSync(join(dir, 'design.md'), design);
   if (ticketsMd !== null) writeFileSync(join(dir, 'tickets.md'), ticketsMd);
   const reviewDir = join(dir, 'reviews');
@@ -140,4 +141,105 @@ test('a single-slice feature (no tickets.md) derives its stage from evidence', (
 test('state-only edits of tickets.md compare equal; other edits do not', () => {
   assert.equal(withoutStates(tickets('DONE', 'IN-PROGRESS')), withoutStates(tickets('DONE', 'DONE')));
   assert.notEqual(withoutStates(tickets()), withoutStates(tickets().replace('| AC-002 |', '| AC-001, AC-002 |')));
+});
+
+// A post-merge check failed after T01 merged: T03 repairs it.
+const withRepair = (t1, t3, added = true) =>
+  tickets(t1, 'DONE')
+    .replace('| FEAT-001-T02 | Use the link once | AC-002 | FEAT-001-T01 | DONE |', `| FEAT-001-T02 | Use the link once | AC-002 | FEAT-001-T01 | DONE |\n| FEAT-001-T03 | Repair reset email retry | AC-001 | none | ${t3} |`)
+    .concat(`\n### FEAT-001-T03: Repair reset email retry\n\n- **Repairs:** FEAT-001-T01 — CHK-001 failed on main at 1234567\n${added ? '- **Added:** 2026-12-08 (owner): post-merge failure\n' : ''}`);
+const bothDone = {
+  'FEAT-001-T01-aaaaaaa.md': ticketReview('FEAT-001-T01', 'a', ['AC-001']),
+  'FEAT-001-T02-ccccccc.md': ticketReview('FEAT-001-T02', 'c', ['AC-002']),
+};
+
+test('a repair ticket keeps its target out of DONE until the repair is DONE', () => {
+  assert.deepEqual(feature({ ticketsMd: withRepair('IN-REVIEW', 'READY'), reviews: bothDone }).errors, []);
+  assert.ok(has(feature({ ticketsMd: withRepair('DONE', 'IN-PROGRESS'), reviews: bothDone }), /FEAT-001-T01 is DONE while its repair FEAT-001-T03 is IN-PROGRESS/));
+  const repaired = { ...bothDone, 'FEAT-001-T03-ddddddd.md': ticketReview('FEAT-001-T03', 'd', ['AC-001']) };
+  assert.deepEqual(feature({ ticketsMd: withRepair('DONE', 'DONE'), reviews: repaired }).errors, []);
+});
+
+test('a repair is added with the owner\'s approval, names a real target and owns no AC', () => {
+  assert.ok(has(feature({ ticketsMd: withRepair('IN-REVIEW', 'READY', false), reviews: bothDone }), /repair FEAT-001-T03 needs an "- \*\*Added:\*\*/));
+  const ghost = withRepair('IN-REVIEW', 'READY').replace('**Repairs:** FEAT-001-T01', '**Repairs:** FEAT-001-T09');
+  assert.ok(has(feature({ ticketsMd: ghost, reviews: bothDone }), /repairs FEAT-001-T09, which is not/));
+  // T03 lists AC-001 too, but repairs do not count as owners: no "in both" error.
+  assert.ok(!has(feature({ ticketsMd: withRepair('IN-REVIEW', 'READY'), reviews: bothDone }), /in both/));
+});
+
+test('a single-slice feature can be repaired with a ticket that repairs the feature', () => {
+  const only = `# FEAT-001 — Tickets\n\n> **Status:** Approved 2026-12-08 (owner)\n\n## 1. Tickets\n\n| Ticket | Title | ACs | Depends on | State |\n|---|---|---|---|---|\n| FEAT-001-T01 | Repair | AC-001 | none | READY |\n\n## 2. Ticket details\n\n### FEAT-001-T01: Repair\n\n- **Repairs:** FEAT-001 — CHK-001 failed on main\n- **Added:** 2026-12-08 (owner): post-merge failure\n`;
+  assert.deepEqual(feature({ ticketsMd: only, reviews: {} }).errors, []);
+});
+
+// ---- overrides and cancellation
+const T2_DETAILS = '- **Result:** a used link is refused';
+const withT2 = (line, t1 = 'IN-PROGRESS', t2 = 'IN-PROGRESS') => tickets(t1, t2).replace(T2_DETAILS, `${T2_DETAILS}\n${line}`);
+const ALLOW = '- **Override:** 2026-12-08T09:30:00Z allow-work (owner): demo needs both; conditions: FEAT-001-T01 not DONE';
+
+test('OVERRIDE allow-work lets a ticket start before the named dependency is DONE', () => {
+  assert.ok(has(feature({ ticketsMd: tickets('IN-PROGRESS', 'IN-PROGRESS'), reviews: {} }), /T02 is IN-PROGRESS but depends on FEAT-001-T01/));
+  const r = feature({ ticketsMd: withT2(ALLOW), reviews: {} });
+  assert.deepEqual(r.errors, []);
+  assert.ok(r.info.some((i) => /T02 proceeds under allow-work override/.test(i)));
+  assert.ok(has(feature({ ticketsMd: withT2(ALLOW.replace('FEAT-001-T01 not DONE', 'none')), reviews: {} }), /depends on FEAT-001-T01/), 'the override must name the dependency');
+});
+
+test('a malformed override is an error, not silently ignored', () => {
+  assert.ok(has(feature({ ticketsMd: withT2('- **Override:** yesterday allow-work: please'), reviews: {} }), /override must read/));
+});
+
+test('cancellation keeps its line consistent with the State and names a real replacement', () => {
+  const both = tickets('DONE', 'CANCELLED').replace('| AC-001 |', '| AC-001, AC-002 |');
+  const reviews = { 'FEAT-001-T01-aaaaaaa.md': ticketReview('FEAT-001-T01', 'a', ['AC-001', 'AC-002']) };
+  const line = (rest) => both.replace(T2_DETAILS, `${T2_DETAILS}\n- **Cancelled:** 2026-12-06 (owner): ${rest}`);
+  assert.deepEqual(feature({ ticketsMd: line('merged into T01; replaced by FEAT-001-T01'), reviews }).errors, []);
+  assert.ok(has(feature({ ticketsMd: line('split; replaced by FEAT-001-T07'), reviews }), /replaced by FEAT-001-T07, which is not a ticket/));
+  const live = withT2('- **Cancelled:** 2026-12-06 (owner): dropped', 'DONE', 'READY');
+  assert.ok(has(feature({ ticketsMd: live }), /T02 has a Cancelled line but its State is READY/));
+});
+
+test('OVERRIDE accept-incomplete lets acceptance name gaps and unfinished tickets', () => {
+  const reviews = { 'FEAT-001-T01-aaaaaaa.md': ticketReview('FEAT-001-T01', 'a', ['AC-001']) };
+  assert.ok(has(feature({ acceptance: true, reviews }), /FEAT-001-T02 \(IN-PROGRESS\) not DONE/));
+  const r = feature({ acceptance: true, reviews, acceptanceEdit: (t) => t.replace('> **Verified at:**', '> **Override:** 2026-12-08T10:00:00Z accept-incomplete (owner): ship the request flow; gaps: FEAT-001-T02\n> **Verified at:**') });
+  assert.deepEqual(r.errors, []);
+  const bad = feature({ acceptance: true, reviews, acceptanceEdit: (t) => t.replace('> **Verified at:**', '> **Override:** accept it\n> **Verified at:**') });
+  assert.ok(bad.evidenceErrors.some((e) => /Override must read/.test(e)));
+});
+
+// ---- test methods (design §10)
+import { checkTestMethods } from '../plugins/sdlc/scripts/check-status.mjs';
+const S10 = (rows) => `# Design\n\n**APPROVED 2026-12-04**\n\n## 10. Test strategy and budget\n\n| Behavior | IDs | Layer | Test (extend / new) | Method | Why not test-first |\n|---|---|---|---|---|---|\n${rows.join('\n')}\n\n## 11. Order of work\n`;
+
+test('design §10 rows name a method; exceptions carry a reason and manual a verifier', () => {
+  assert.deepEqual(checkTestMethods(S10([
+    '| send link | AC-001 | API | new `reset.spec.ts` | test-first | — |',
+    '| race | AC-002 | API | `reset.spec.ts` | test-after | lock must exist first |',
+    '| email layout | AC-001 | manual | — | manual | no oracle; verifier: owner; procedure: open mail catcher |',
+  ])), []);
+  assert.match(checkTestMethods(S10(['| x | AC-001 | API | t | tdd | — |']))[0], /method "tdd" must be one of/);
+  assert.match(checkTestMethods(S10(['| x | AC-001 | API | t | test-after | — |']))[0], /test-after without the approved reason/);
+  assert.match(checkTestMethods(S10(['| x | AC-001 | manual | — | manual | looks fine |']))[0], /manual but names no "verifier:"/);
+  assert.match(checkTestMethods('# D\n\n## 10. Test strategy and budget\n\n| Behavior | Layer |\n|---|---|\n| x | API |\n')[0], /no Method column/);
+});
+
+test('an approved design with a bad method fails; a draft only warns', () => {
+  const bad = S10(['| x | AC-001 | API | t | test-after | — |']);
+  assert.ok(has(feature({ design: bad }), /test-after without the approved reason/));
+  const draft = feature({ design: bad.replace('**APPROVED 2026-12-04**', '**Proposed**'), ticketsMd: null, reviews: {} });
+  assert.ok(!has(draft, /test-after/) && draft.warnings.some((w) => /test-after/.test(w)));
+});
+
+test('a design without an exposure boundary (§13) is flagged', () => {
+  assert.ok(feature().warnings.some((w) => /13\. Exposure boundary/.test(w)));
+  const withExposure = `${DESIGN}\n## 13. Exposure boundary\n\nFlag reset-v2, default off.\n`;
+  assert.ok(!feature({ design: withExposure }).warnings.some((w) => /Exposure/.test(w)));
+});
+
+test('a repair after acceptance (e.g. a failed release) does not fail the accepted feature', () => {
+  const r = feature({ acceptance: true, ticketsMd: withRepair('IN-REVIEW', 'READY'), reviews: bothDone });
+  assert.deepEqual(r.errors, []);
+  assert.ok(has(feature({ acceptance: true, ticketsMd: withRepair('IN-REVIEW', 'DONE'), reviews: bothDone }), /FEAT-001-T01 \(IN-REVIEW\) not DONE/), 'once the repair is DONE its target must be DONE again');
 });

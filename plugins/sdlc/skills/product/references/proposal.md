@@ -7,7 +7,7 @@
 ## 1. Entry check
 
 - [ ] The owner has supplied an idea, a problem, notes or an existing document. If there is nothing to work from, ask for it; do not invent a product.
-- [ ] If `proposal.md` is **Approved**, this run is an amendment ([Workflow Control §8](../../../references/workflow-control.md#8-amending-an-approved-artifact)). Changing the chosen direction invalidates the PRD.
+- [ ] If `proposal.md` is **Approved**, this run is an amendment ([Workflow Control §7](../../../references/workflow-control.md#7-amending-an-approved-artifact)). Changing the chosen direction invalidates the PRD.
 
 ## 2. Read set
 

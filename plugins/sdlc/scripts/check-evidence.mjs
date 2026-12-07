@@ -27,13 +27,14 @@ export function parseHeader(text) {
 }
 
 /**
- * Rows of the first Markdown table under the heading "<title>" (any level, optional "N. " prefix),
- * as arrays of trimmed cells; the header row and the rule are skipped.
+ * The first Markdown table under the heading "<title>" (any level, optional "N. " prefix):
+ * { header: lower-case header cells, rows: arrays of trimmed cells }.
  */
-export function tableRows(text, title) {
+export function table(text, title) {
   const rows = [];
+  let header = [];
   let level = 0;
-  let state = 'seek'; // seek → header → body → done
+  let state = 'seek'; // seek → header → body
   let fence = false;
   for (const line of text.split('\n')) {
     if (/^\s*```/.test(line)) fence = !fence;
@@ -49,12 +50,17 @@ export function tableRows(text, title) {
     if (state === 'body' && !isRow) break;
     if (!isRow) continue;
     const cells = line.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
-    if (state === 'seek') state = 'header';
-    else if (state === 'header' && cells.every((c) => /^:?-+:?$/.test(c))) state = 'body';
+    if (state === 'seek') {
+      header = cells.map((c) => c.toLowerCase());
+      state = 'header';
+    } else if (state === 'header' && cells.every((c) => /^:?-+:?$/.test(c))) state = 'body';
     else if (state === 'body') rows.push(cells);
   }
-  return rows;
+  return { header, rows };
 }
+
+/** Rows of the first table under the heading "<title>", header and rule skipped. */
+export const tableRows = (text, title) => table(text, title).rows;
 
 function sectionBody(text, title) {
   const m = text.split(/^## /m).find((part) => part.replace(/^\d+\.\s+/, '').toLowerCase().startsWith(title.toLowerCase()));
@@ -109,6 +115,18 @@ export function checkReview(file, text, model) {
   if (h.kind === 'full' && item && h.item === model?.featId) {
     for (const ac of model.activeAc) if (!listed.has(ac)) errors.push(`${where}: full review of ${h.item} does not list ${ac}`);
   }
+  // Manual checks: a person, not the agent, confirms each one before "ready for PR".
+  const manual = table(text, 'Manual checks');
+  const col = (name) => manual.header.findIndex((c) => c.startsWith(name));
+  for (const r of manual.rows) {
+    const [check, result, verifier, when] = ['check', 'result', 'verifier', 'confirmed'].map((n) => r[col(n)] ?? '');
+    if (/^none\.?$/i.test(check)) continue;
+    if (h.verdict === 'ready for PR') {
+      if (result !== 'passed') errors.push(`${where}: manual check "${check}" is "${result}" but the verdict is "ready for PR"`);
+      if (!verifier || verifier.includes('<')) errors.push(`${where}: manual check "${check}" names no verifier`);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(when)) errors.push(`${where}: manual check "${check}" has no confirmation date: a person must confirm it, not the agent`);
+    }
+  }
   const findings = sectionBody(text, 'Findings');
   if (findings === null) errors.push(`${where}: "## 2. Findings" is missing`);
   else if (h.verdict === 'ready for PR' && /^###\s+B\d+\b/m.test(findings)) {
@@ -144,13 +162,18 @@ export function checkAcceptance(text, model, reviews = []) {
   }
   for (const ac of model?.activeAc ?? []) if (!seen.has(ac)) errors.push(`${where}: ${ac} is missing from the acceptance matrix`);
 
+  // OVERRIDE FEAT-NNN accept-incomplete: the owner accepts named gaps. It never replaces the review record.
+  const override = h.override ?? '';
+  const ov = override.match(/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?Z)\s+accept-incomplete\s+\((.+?)\):\s*(.+)$/);
+  if (override && !ov) errors.push(`${where}: Override must read "<UTC time>Z accept-incomplete (<owner>): <reason>; gaps: <AC and ticket IDs>"`);
+  const waived = ov ? ov[3] : '';
   if (approved) {
-    for (const [ac, result] of seen) if (result !== 'passed') errors.push(`${where}: Approved but ${ac} is "${result}"`);
-    if (!isNone(sectionBody(text, 'Gaps'))) errors.push(`${where}: Approved but "## 3. Gaps" is not "None"`);
+    for (const [ac, result] of seen) if (result !== 'passed' && !waived.includes(ac)) errors.push(`${where}: Approved but ${ac} is "${result}"`);
+    if (!isNone(sectionBody(text, 'Gaps')) && !ov) errors.push(`${where}: Approved but "## 3. Gaps" is not "None"`);
     if (model && model.specStatus?.kind !== 'approved') errors.push(`${where}: Approved but spec.md is not`);
     if (!reviews.some((r) => r.verdict === 'ready for PR')) errors.push(`${where}: Approved but the feature has no review record with "ready for PR"`);
   }
-  return { errors, approved: Boolean(approved) };
+  return { errors, approved: Boolean(approved), override: waived };
 }
 
 /** Check every evidence record of one feature folder. */
@@ -167,14 +190,16 @@ export function checkFeatureEvidence(dir, model) {
   }
   let accepted = false;
   let acceptanceDraft = false;
+  let acceptanceOverride = '';
   const acc = join(dir, 'acceptance.md');
   if (existsSync(acc)) {
     const r = checkAcceptance(readFileSync(acc, 'utf8'), model, reviews);
     errors.push(...r.errors);
     accepted = r.approved;
     acceptanceDraft = !r.approved;
+    acceptanceOverride = r.override;
   }
-  return { errors, reviews, accepted, acceptanceDraft };
+  return { errors, reviews, accepted, acceptanceDraft, acceptanceOverride };
 }
 
 // ---------------------------------------------------------------- binding to the branch head
@@ -302,6 +327,27 @@ export function checkReviewBinding({ root, featuresRel, head, base, branch, git 
     info.push(`${item}: ${rel} (${latest.h.kind}, ready for PR) is bound to head ${headSha.slice(0, 7)}`);
   }
   return { errors, info };
+}
+
+/**
+ * On a branch named after an item (feat/FEAT-003-T02-…, docs/FEAT-003-…, docs/accept-FEAT-003), every commit
+ * the branch adds (merge commits excepted) ends its subject with "[<item>]", so history maps to work items.
+ */
+export function checkCommitSubjects({ root, head, base, branch, git = makeGit(root) }) {
+  const errors = [];
+  const items = itemsInBranch(branch);
+  if (items.length !== 1 || !base) return { errors };
+  const item = items[0];
+  const headSha = tryGit(git, 'rev-parse', '--verify', `${head}^{commit}`);
+  const mb = headSha && tryGit(git, 'merge-base', base, headSha);
+  if (!mb) return { errors };
+  const log = git('log', '--no-merges', '--format=%h %s', `${mb}..${headSha}`).split('\n').filter(Boolean);
+  const bad = log.filter((l) => !l.trimEnd().endsWith(`[${item}]`));
+  if (bad.length) {
+    const shown = bad.slice(0, 5).join('; ') + (bad.length > 5 ? `; … (${bad.length})` : '');
+    errors.push(`commit subjects on ${branch} must end with [${item}] (Git Publication §2): ${shown}`);
+  }
+  return { errors };
 }
 
 // ---------------------------------------------------------------- CLI

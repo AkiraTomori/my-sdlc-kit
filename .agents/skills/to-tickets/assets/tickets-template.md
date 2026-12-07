@@ -9,7 +9,13 @@ State is a claim the validator (check-status.mjs) checks against evidence:
   DONE         set by /sdlc:ship <TICKET> pr in the ticket's PR, so main shows DONE only once that PR is merged (needs a "ready for PR" review record)
   CANCELLED    the owner withdrew it (needs a "Cancelled:" line in its details); a CANCELLED dependency stays unsatisfied
 State changes happen on the ticket's branch; main changes from READY to DONE when the ticket's PR merges.
-Every active AC belongs to exactly one ticket that is not CANCELLED. Remove these comments.
+Every active AC belongs to exactly one ticket that is not CANCELLED (repair tickets own none).
+A ticket added after approval gets "- **Added:** YYYY-MM-DD (owner): reason"; a repair also gets
+"- **Repairs:** FEAT-NNN-TNN — <check> failed at <sha7> (<run link>)" and sets the repaired ticket to IN-REVIEW.
+Owner exceptions (Work Items and Evidence §3) go in the ticket's details:
+"- **Override:** <UTC>Z allow-work (owner): reason; conditions: <dependency IDs>",
+"- **Cancelled:** YYYY-MM-DD (owner): reason[; replaced by FEAT-NNN-TNN]".
+Remove these comments.
 -->
 # FEAT-NNN: <Feature name> — Tickets
 

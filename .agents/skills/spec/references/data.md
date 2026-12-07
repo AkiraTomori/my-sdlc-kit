@@ -16,7 +16,7 @@
 - `spec.md`: §4 rules, §6 transitions (including duplicate and concurrent events), §7 retention and privacy requirements, every scenario tagged `@data`.
 - `api.md` §5 (idempotency and concurrency need storage), when it exists.
 - The schema baseline: the project's schema source (ORM schema or DDL) and its migration history, at the current base commit.
-- The project's database design document and data conventions, if the docs map lists them.
+- The project's database design document and data conventions, if *Project records* lists them.
 - [data-impact](../../data-impact/SKILL.md) and the references it tells you to load.
 
 **Read when**

@@ -176,3 +176,18 @@ test('bad usage and an unknown ref', () => {
     s.done();
   }
 });
+
+test('a merged allow-work override lets a BLOCKED ticket start', () => {
+  const s = setup();
+  try {
+    s.write('docs/environment.md', s.envText);
+    s.addFeature();
+    s.write(`${FEAT}/tickets.md`, `${tickets('READY', 'BLOCKED')}\n## 2. Ticket details\n\n### FEAT-001-T02: Use the link once\n\n- **Override:** 2026-12-08T09:30:00Z allow-work (owner): parallel demo; conditions: FEAT-001-T01 not DONE\n`);
+    s.merge('override merged');
+    const r = s.out(['--item', 'FEAT-001-T02']);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /allowed by the owner's allow-work override/);
+  } finally {
+    s.done();
+  }
+});
