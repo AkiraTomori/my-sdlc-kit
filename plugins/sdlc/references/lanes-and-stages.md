@@ -4,7 +4,26 @@
 
 ## 1. Classify: pick a lane
 
-A project without an approved PRD, catalog, blueprint and environment starts with the foundation stages (§4) before any lane B work. Pick a lane first. If unsure, lane B.
+A project without an approved PRD, catalog, blueprint and environment starts with the foundation stages (§4) before any lane B work. Pick a lane **before the first edit**; a wrong lane breaks every later stage, so classification is checked, not trusted.
+
+**Classification checklist.** Answer each trigger *yes* or *no* for the change as asked, and show the answers to the owner:
+
+| Trigger | Typical paths |
+|---|---|
+| API or contract change | contract files (`openapi*`, `*.proto`, `*.graphql`), public interfaces |
+| Database, migration or persisted data shape | `**/migrations/**`, schema files |
+| Security, authentication or authorization | `**/auth/**`, permission rules |
+| Ownership or persistence semantics | who owns or keeps a record, deletion, retention |
+| Concurrency, locking or versioning | races, optimistic versions, idempotency |
+| Architecture (new module, dependency or infrastructure) | lockfiles, new packages or services |
+| New or changed product behavior | anything a user, operator or consumer can observe |
+
+Any *yes*, or any doubt, makes it **lane B**. All *no* allows lane A. A lane A change that touches the project's code folders is confirmed by the owner before the first edit. Mid-way, a change that hits a trigger stops and is reclassified; it is never finished as lane A.
+
+**Enforcement.** CI's *SDLC Artifacts Gate* runs `check-lane.mjs` on every PR. A branch without an item ID (other than `docs/…` and `chore/scaffold`) is lane A, and it fails when it:
+- changes a lane B path: the built-in list (lockfiles, migrations, contract and schema files, `auth/` folders) plus the project's *Lane B paths* in `AGENTS.md` (renames count by both names), unless the PR body carries the owner's `Override: <UTC>Z lane-a (<owner>): <reason>` (for example a security bump of a dependency);
+- has a PR body without `Lane: A — <reason>` or without a *no* for every trigger above;
+- changes a code folder without `Reviewed: <full SHA>` (an ancestor of head with no code change after it) and `Verdict: ready for PR` in the PR body.
 
 - **Lane A, small change:** docs-only fixes (typos, links, stale text, clarifications that change no rule); test-only corrections that change no application behavior; small process-doc adjustments; small maintenance inside an approved and merged scope that the owner asked for. No design document: the PR body is the record and names the lane and why. Verification is proportionate: docs only, link check; test or code maintenance, focused tests then the verify command once before the PR. A change under the project's code folders needs one `/sdlc:review`.
 - **Lane B, slice:** feature work, cross-feature changes, and **always** any API/contract change, database or migration, security or authentication, ownership or persistence semantics, concurrency/locking/versioning, architecture (new module, new dependency, new infrastructure) or new product behavior, however small. Follows the stages in §3.
@@ -22,7 +41,7 @@ Lane A calls capability skills directly (`/sdlc:implement`, `/sdlc:verify`, `/sd
 
 | # | Stage | Exit criteria | Human gate | Skill |
 |---|---|---|---|---|
-| 0 | Classify | Lane stated | — | — |
+| 0 | Classify | Lane chosen before the first edit, with every trigger of §1 answered; lane A only when all are *no*. The PR body repeats the answers; CI (`check-lane.mjs`) rejects a lane A branch that changes a lane B path or lacks the declaration | **owner** confirms lane A that changes code folders | `/sdlc:guide` |
 | 1a | Behavior | Only if behavior is new or changes. `spec.md` written or amended (keep IDs, never a second spec file); `Claims:` equals the catalog's `Covers:`; every catalog `Quality:` share is an `NFR-`; at least one `@acceptance` scenario; the Specification Set decides which of 1b–1d apply | **owner** approves `spec.md` | `/sdlc:spec <FEAT> behavior` (`/sdlc:grill` if vague) |
 | 1b | API | Only if Required in `spec.md` §11. Contract changed at its source; `api.md` covers every `@api` AC; breaking changes approved or removed; contract validation ran | **owner** approves `api.md` + contract diff | `/sdlc:spec <FEAT> api` |
 | 1c | Data | Only if Required. `data-impact.md` covers every `@data` AC; every stored-state rule and concurrent event has a mechanism; rollout and irreversible points stated | **owner** approves `data-impact.md` | `/sdlc:spec <FEAT> data` |

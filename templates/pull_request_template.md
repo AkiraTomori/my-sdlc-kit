@@ -1,7 +1,20 @@
 <!-- Process: AGENTS.md §5.2 (stage 9). Write "None" in a section that does not apply; do not delete it. Write only what has evidence. -->
 
+## Lane
+<!-- Lane B (an item branch): write "**Lane:** B — <ITEM-ID>" and delete the list. Lane A: every trigger must be "no";
+one "yes" makes the change lane B. CI checks these lines on lane A branches. -->
+**Lane:** <A — why it is lane A | B — ITEM-ID>
+
+- API or contract change: <no | yes>
+- Database, migration or persisted data shape: <no | yes>
+- Security, authentication or authorization: <no | yes>
+- Ownership or persistence semantics: <no | yes>
+- Concurrency, locking or versioning: <no | yes>
+- Architecture (new module, dependency or infrastructure): <no | yes>
+- New or changed product behavior: <no | yes>
+
 ## 1. Summary
-<!-- What the user sees differently. Lane: A (small change) or B (slice). -->
+<!-- What the user sees differently. -->
 
 ## 2. Approved scope
 <!-- Design document, date of owner approval, related D decisions. Lane A: why it is lane A. -->
@@ -19,7 +32,10 @@
 <!-- Command, HEAD, clean tree or not, result, duration, test counts. Keep local and remote CI separate; if CI has no result yet, say so. -->
 
 ## 7. Review findings
-<!-- Link the review record(s) (`reviews/<ITEM>-<sha7>.md`) and give the reviewed SHA and verdict. Blocker / Should fix / Deferred, one line each with how it was handled. Lane A: the findings themselves. -->
+<!-- Link the review record(s) (`reviews/<ITEM>-<sha7>.md`) and give the reviewed SHA and verdict. Blocker / Should fix / Deferred, one line each with how it was handled.
+Lane A that changes code: the findings themselves, and these two lines (CI binds them to the head):
+**Reviewed:** <full 40-character SHA>
+**Verdict:** ready for PR -->
 
 ## 8. Commits after review
 <!-- `<reviewed sha>..HEAD`: only evidence records; or the delta review record; or the owner's waiver record (risk). CI's "SDLC Artifacts Gate" checks this binding. -->

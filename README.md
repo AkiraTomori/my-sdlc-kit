@@ -188,6 +188,7 @@ node tools/sdlc-kit/plugins/sdlc/scripts/check-evidence.mjs .                   
 node tools/sdlc-kit/plugins/sdlc/scripts/check-status.mjs .                           # ticket states vs evidence; each feature's stage
 node tools/sdlc-kit/plugins/sdlc/scripts/check-baseline.mjs --item FEAT-003-T02 .     # entry check on origin/main (also --blueprint, or none for spec)
 node tools/sdlc-kit/plugins/sdlc/scripts/check-tracker.mjs .                          # github tracker: issues match tickets.md (needs gh)
+node tools/sdlc-kit/plugins/sdlc/scripts/check-lane.mjs --base origin/main --head HEAD --branch fix/x --body-file pr.md .   # lane A stays lane A (CI runs it on PRs)
 node tools/sdlc-kit/plugins/sdlc/scripts/check-artifacts.mjs .                        # all of them, over every feature: what CI runs
 ```
 
@@ -239,7 +240,7 @@ plugins/sdlc/
                  imported: ui-ux-pro-max ui-styling (see Imported skills)
   references/    the process: lanes and stages, workflow control, git publication, work items and evidence,
                  project content, IDs and traceability, artifact layout, writing AGENTS.md
-  scripts/       check-foundation.mjs, check-spec.mjs, check-evidence.mjs, check-status.mjs, check-artifacts.mjs (all, for CI), check-baseline.mjs (entry checks on origin/main), check-tracker.mjs (GitHub issues vs tickets.md)
+  scripts/       check-foundation.mjs, check-spec.mjs, check-evidence.mjs, check-status.mjs, check-artifacts.mjs (all, for CI), check-baseline.mjs (entry checks on origin/main), check-tracker.mjs (GitHub issues vs tickets.md), check-lane.mjs (stage 0 on the PR: lane A stays lane A)
   agents/        repo_explorer implementation_worker test_engineer code_reviewer
   hooks/         guard-actions.mjs + hooks.json (PreToolUse for Bash)
 templates/       AGENTS.md, AGENTS.scoped.md, CLAUDE.md, settings.json,

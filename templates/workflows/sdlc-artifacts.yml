@@ -16,6 +16,9 @@
 #   - push.branches to the project's default branch.
 #   - If the sdlc-kit repository is private, give the job read access to it (see the step below).
 #
+# On pull requests it also checks the lane (check-lane.mjs): a branch without an item ID is lane A and may
+# not change lane B paths; its PR body must declare the lane. "edited" re-runs the check when the body changes.
+#
 # The workflow has no path filters on purpose: a required check that does not run leaves the PR blocked
 # or, with some settings, passes without evidence. The run takes seconds.
 
@@ -23,7 +26,7 @@ name: SDLC Artifacts
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, edited, ready_for_review]
   merge_group:
     types: [checks_requested]
   push:
@@ -69,4 +72,6 @@ jobs:
           SDLC_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           SDLC_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           SDLC_HEAD_REF: ${{ github.head_ref }}
+          # Passed through the environment, never interpolated into the script.
+          SDLC_PR_BODY: ${{ github.event.pull_request.body }}
         run: node "$SDLC_KIT_PATH/plugins/sdlc/scripts/check-artifacts.mjs" .

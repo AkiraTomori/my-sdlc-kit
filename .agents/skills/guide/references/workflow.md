@@ -40,7 +40,7 @@ Every workflow step follows the same contract ([Workflow Control](../../../refer
 ## 4. Lanes
 
 - **Lane B** (features, contracts, data, security, concurrency, architecture, new behavior): the phases above.
-- **Lane A** (small change inside merged scope: docs, test fixes, small maintenance): call capability skills directly, e.g. `/sdlc:implement <change>` → `/sdlc:verify` → `/sdlc:review <branch> assess` (optional for docs-only) → `/sdlc:ship <branch> pr` (or `/sdlc:pr`). Bugs start with `/sdlc:diagnose <symptom>`.
+- **Lane A** (small change inside merged scope: docs, test fixes, small maintenance), only after the [classification checklist](../../../references/lanes-and-stages.md#1-classify-pick-a-lane) answers *no* to every trigger and, when code folders change, the owner confirms the lane: call capability skills directly, e.g. `/sdlc:implement <change>` → `/sdlc:verify` → `/sdlc:review <branch> assess` (optional for docs-only) → `/sdlc:ship <branch> pr` (or `/sdlc:pr`). Bugs start with `/sdlc:diagnose <symptom>`.
 
 ## 5. Capability skills (callable on their own)
 

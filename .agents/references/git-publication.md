@@ -14,7 +14,7 @@ An approved document counts for a later phase only once it is **merged** into th
 | A slice or ticket: build, review, fixes, its State changes | `<type>/<ITEM-ID>-<slug>` | dependents of the ticket (`DONE` reaches main with it) |
 | Feature acceptance | `docs/accept-FEAT-NNN` | the feature counts as accepted |
 
-CI ties branches to evidence: an item branch must carry the item's bound *ready for PR* review record; a `docs/…` branch needs none but may change nothing outside `docs/` (and the features root), so code cannot ride on it.
+CI ties branches to evidence: an item branch must carry the item's bound *ready for PR* review record; a `docs/…` branch needs none but may change nothing outside `docs/` (and the features root), so code cannot ride on it; any other branch is lane A and may not change a lane B path, and its PR body declares the lane ([Lanes and Stages §1](lanes-and-stages.md#1-classify-pick-a-lane)).
 
 Entry checks that depend on merged work run `node <sdlc-kit>/plugins/sdlc/scripts/check-baseline.mjs` with the stage's flag: `--blueprint` for `scaffold runtime`, no flag for `spec behavior`, `--item <ID>` for `build prepare`. It refreshes the default branch from the remote and runs the validators on that commit's documents.
 
