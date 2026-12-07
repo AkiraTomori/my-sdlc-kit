@@ -1,6 +1,6 @@
 # IDs and Traceability
 
-Stable IDs let a test, a contract, a migration or a review finding point at the exact obligation it serves. The validators enforce the rules marked **[checked]**: `scripts/check-foundation.mjs` for product and architecture documents, `scripts/check-spec.mjs` for feature specifications, `scripts/check-evidence.mjs` for review and acceptance records, `scripts/check-status.mjs` for tickets and their states.
+Stable IDs let a test, a contract, a migration or a review finding point at the exact obligation it serves. The validators enforce the rules marked **[checked]**: `scripts/check-foundation.mjs` for product and architecture documents, `scripts/check-spec.mjs` for feature specifications, `scripts/check-evidence.mjs` for review and acceptance records, `scripts/check-status.mjs` for tickets and their states. `scripts/check-baseline.mjs` runs them on the merged default branch for entry checks.
 
 ## 1. ID formats
 

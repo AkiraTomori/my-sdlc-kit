@@ -24,7 +24,7 @@ Every step runs these six phases in order. Skipping a phase is a defect in the s
 
 | # | Phase | What must be true before moving on |
 |---|---|---|
-| 1 | **Entry check** | Every prerequisite listed in the step file holds, verified from files on disk (status lines, approvals), not from memory or chat. A failed prerequisite stops the step with a report naming the missing prerequisite and the step that produces it. |
+| 1 | **Entry check** | Every prerequisite listed in the step file holds, verified from files (status lines, approvals), not from memory or chat; where the step says so, from the **merged baseline** (§9), not the working tree. A failed prerequisite stops the step with a report naming the missing prerequisite and the step that produces it. |
 | 2 | **Read set** | Every file in the step's *Must read* list has been read. Files in *Read when* were read if their condition holds. State in the report which conditional files were read and why. |
 | 3 | **Applicability** | The step decides whether it applies, using the record the earlier step made (for `spec`, the Specification Set table in `spec.md`). Not applicable → report the recorded basis, create no artifact, end the step. An unknown answer is **not** "not applicable": it is an open decision. |
 | 4 | **Work** | The artifact is drafted from its template. Capability skills named by the step are loaded and followed for their part. Facts are looked up in the repository; only decisions go to the owner. |
@@ -97,3 +97,22 @@ When later work shows that an approved artifact is wrong or incomplete:
 4. The amended artifact goes through its gate again. Every downstream artifact whose coverage cites a changed ID returns to *Draft* and passes its own gate again.
 
 Never edit an approved upstream artifact from inside a downstream step to make the downstream step fit.
+
+## 9. Merged baseline and branches
+
+An approved document counts for a later phase only once it is **merged** into the default branch. Otherwise two sessions, worktrees or people can build on approvals the other cannot see, or that are never merged.
+
+| Work | Branch | Merged before |
+|---|---|---|
+| Product and architect documents | `docs/foundation` (or one per phase) | `scaffold runtime` |
+| Scaffold | `chore/scaffold` | the first `spec` |
+| A feature's spec set, design and `tickets.md` | `docs/FEAT-NNN-<slug>` | `build prepare` of that feature or any of its tickets |
+| A slice or ticket: build, review, fixes, its State changes | `<type>/<ITEM-ID>-<slug>` | dependents of the ticket (`DONE` reaches main with it) |
+| Feature acceptance | `docs/accept-FEAT-NNN` | the feature counts as accepted |
+
+Entry checks that depend on merged work run `node <sdlc-kit>/plugins/sdlc/scripts/check-baseline.mjs` with the stage's flag: `--blueprint` for `scaffold runtime`, no flag for `spec behavior`, `--item <ID>` for `build prepare`. It refreshes the default branch from the remote and runs the validators on that commit's documents.
+
+- Exit 0: the step may start; report the baseline SHA in the gate as the base.
+- Exit 1: an entry condition is unmet on the baseline; the step stops and `Next` names what must merge first.
+- Exit 3 (**blocked**): no remote, the fetch failed or the ref is unknown. The step reports *blocked*; it never falls back to local files. The owner may name another ref (`--ref`) or resolve the remote.
+- A warning that a local copy differs from the merged one means the build follows the merged version; a needed change is an amendment at its owning step (§8).

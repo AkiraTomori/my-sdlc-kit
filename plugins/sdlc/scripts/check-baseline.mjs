@@ -1,0 +1,205 @@
+#!/usr/bin/env node
+// Entry checks against the merged baseline (the default branch on the remote), not the local files.
+// An approved document counts for a later phase only once it is merged: this script refreshes the
+// default branch, reads docs/ (and the features root) from that commit into a temporary directory and
+// runs the existing validators there.
+//
+// Usage: node check-baseline.mjs [--blueprint | --item <FEAT-NNN|FEAT-NNN-TNN>] [--ref <remote>/<branch>] [--no-fetch] <project-root>
+//   --blueprint   scaffold entry: the blueprint is complete (check-foundation --complete) on the baseline.
+//   (default)     spec entry: the blueprint is complete and docs/environment.md is Approved on the baseline.
+//   --item <ID>   build entry: the above, plus the feature's spec set is complete, design.md APPROVED, and for a
+//                 ticket: tickets.md Approved, the ticket READY (or already started) and its dependencies DONE.
+// The ref defaults to the remote's default branch (origin/HEAD, else origin/main); $SDLC_BASE_REF overrides it.
+// Exit codes: 0 satisfied, 1 not satisfied, 2 bad usage, 3 blocked (no remote, fetch failed, ref unknown).
+// A blocked check never falls back to local files. No dependencies; Node >= 18 and git.
+
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { checkFoundation } from './check-foundation.mjs';
+import { checkFeature, featureDirs, parseStatus } from './check-spec.mjs';
+import { checkFeatureEvidence, withoutStates } from './check-evidence.mjs';
+import { checkFeatureStatus, designApproved, parseTickets } from './check-status.mjs';
+
+const ITEM_RE = /^(FEAT-\d{3,})(-T\d{2,})?$/;
+
+export class Blocked extends Error {}
+
+function makeGit(root) {
+  return (args, opts = {}) => execFileSync('git', ['-C', root, ...args], { stdio: ['ignore', 'pipe', 'pipe'], ...opts });
+}
+
+/** Resolve and (unless noFetch) refresh the baseline ref. Returns { ref, sha }. Throws Blocked. */
+export function refreshBaseline(git, { ref, noFetch = false } = {}) {
+  let target = ref;
+  if (!target) {
+    try {
+      target = git(['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'], { encoding: 'utf8' }).trim();
+    } catch {
+      target = 'origin/main';
+    }
+  }
+  const slash = target.indexOf('/');
+  if (slash < 1) throw new Blocked(`baseline ref "${target}" must be <remote>/<branch>`);
+  const remote = target.slice(0, slash);
+  const branch = target.slice(slash + 1);
+  if (!noFetch) {
+    try {
+      git(['fetch', '--quiet', remote, `+refs/heads/${branch}:refs/remotes/${remote}/${branch}`]);
+    } catch (err) {
+      const msg = String(err.stderr ?? err.message).trim().split('\n')[0];
+      throw new Blocked(`cannot refresh ${target} (${msg}); the entry check is blocked, not run against local files`);
+    }
+  }
+  let sha;
+  try {
+    sha = git(['rev-parse', '--verify', `${target}^{commit}`], { encoding: 'utf8' }).trim();
+  } catch {
+    throw new Blocked(`baseline ref ${target} does not exist; push the default branch or pass --ref`);
+  }
+  return { ref: target, sha };
+}
+
+/** Write the files under `paths` at `sha` into a new temporary directory. */
+export function materialize(git, sha, paths) {
+  const dir = mkdtempSync(join(tmpdir(), 'sdlc-baseline-'));
+  const listed = git(['ls-tree', '-r', '-z', '--name-only', sha, '--', ...paths], { encoding: 'utf8' });
+  for (const path of listed.split('\0').filter(Boolean)) {
+    const out = join(dir, path);
+    mkdirSync(dirname(out), { recursive: true });
+    writeFileSync(out, git(['show', `${sha}:${path}`], { maxBuffer: 64 * 1024 * 1024 }));
+  }
+  return dir;
+}
+
+/**
+ * Run the entry checks of a stage on a materialized baseline `base` (a directory shaped like the project).
+ * stage: 'blueprint' | 'spec' | 'build'. Returns { errors, warnings, info }.
+ */
+export function checkBaselineTree(base, { stage = 'spec', item, featuresRel = 'docs/features', local } = {}) {
+  const errors = [];
+  const warnings = [];
+  const info = [];
+  if (!existsSync(join(base, 'docs'))) {
+    errors.push('the baseline has no docs/: nothing is merged yet');
+    return { errors, warnings, info };
+  }
+  const foundation = checkFoundation(base, { complete: true });
+  for (const e of foundation.errors) errors.push(`blueprint: ${e}`);
+  if (stage === 'blueprint') return { errors, warnings, info };
+
+  const envPath = join(base, 'docs/environment.md');
+  const envApproved = existsSync(envPath) && parseStatus(readFileSync(envPath, 'utf8')).kind === 'approved';
+  if (!envApproved) errors.push('docs/environment.md is not Approved on the baseline: merge the scaffold PR first');
+  if (stage === 'spec') return { errors, warnings, info };
+
+  const m = item?.match(ITEM_RE);
+  if (!m) {
+    errors.push(`"${item}" is not a FEAT-NNN or FEAT-NNN-TNN item`);
+    return { errors, warnings, info };
+  }
+  const feat = m[1];
+  const featuresAbs = join(base, featuresRel);
+  const dir = (existsSync(featuresAbs) ? featureDirs(featuresAbs) : []).find((d) => basename(d).startsWith(`${feat}-`) || basename(d) === feat);
+  if (!dir) {
+    errors.push(`${feat}: no feature folder on the baseline: merge its spec and plan PR first`);
+    return { errors, warnings, info };
+  }
+  const spec = checkFeature(dir, { complete: true });
+  for (const e of spec.errors) errors.push(`${feat} spec set: ${e}`);
+  const design = existsSync(join(dir, 'design.md')) ? readFileSync(join(dir, 'design.md'), 'utf8') : null;
+  if (design === null || !designApproved(design)) errors.push(`${feat}: design.md is not APPROVED on the baseline`);
+
+  const ticketsPath = join(dir, 'tickets.md');
+  if (m[2]) {
+    if (!existsSync(ticketsPath)) errors.push(`${item}: ${feat} has no tickets.md on the baseline`);
+    else {
+      const text = readFileSync(ticketsPath, 'utf8');
+      if (parseStatus(text).kind !== 'approved') errors.push(`${item}: tickets.md is not Approved on the baseline`);
+      const tickets = parseTickets(text);
+      const t = tickets.find((x) => x.id === item);
+      if (!t) errors.push(`${item}: not in tickets.md on the baseline`);
+      else {
+        if (t.state === 'BLOCKED' || t.state === 'CANCELLED' || t.state === 'DONE') errors.push(`${item}: State on the baseline is ${t.state}`);
+        for (const d of t.deps) {
+          const dep = tickets.find((x) => x.id === d);
+          if (dep?.state !== 'DONE') errors.push(`${item}: dependency ${d} is ${dep?.state ?? 'missing'} on the baseline, not DONE (merged)`);
+        }
+      }
+    }
+  } else if (existsSync(ticketsPath)) {
+    errors.push(`${feat} is split into tickets: build a ticket (FEAT-NNN-TNN), not the whole feature`);
+  }
+  if (spec.model) {
+    const status = checkFeatureStatus(dir, spec.model, checkFeatureEvidence(dir, spec.model), { environmentApproved: envApproved });
+    for (const e of status.errors) errors.push(`${feat} state: ${e}`);
+  }
+
+  // Local copies that differ from the merged ones: the build must follow the merged version.
+  if (local) {
+    const localDir = join(local, featuresRel, basename(dir));
+    for (const f of ['spec.md', 'api.md', 'data-impact.md', 'ui.md', 'design.md', 'tickets.md']) {
+      const a = join(dir, f);
+      const b = join(localDir, f);
+      if (!existsSync(a) && !existsSync(b)) continue;
+      const norm = (p) => (existsSync(p) ? (f === 'tickets.md' ? withoutStates(readFileSync(p, 'utf8')) : readFileSync(p, 'utf8')) : null);
+      if (norm(a) !== norm(b)) warnings.push(`${f} in the working tree differs from the baseline; build follows the merged version (an amendment goes through its owning step)`);
+    }
+  }
+  return { errors, warnings, info };
+}
+
+export function main(argv, env = process.env) {
+  const opts = { stage: 'spec', ref: env.SDLC_BASE_REF || undefined, noFetch: false, item: undefined };
+  const pos = [];
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--blueprint') opts.stage = 'blueprint';
+    else if (a === '--no-fetch') opts.noFetch = true;
+    else if (a === '--item' || a === '--ref') {
+      const v = argv[++i];
+      if (!v) return usage();
+      if (a === '--item') {
+        opts.item = v;
+        opts.stage = 'build';
+      } else opts.ref = v;
+    } else if (a.startsWith('-')) return usage();
+    else pos.push(a);
+  }
+  if (pos.length !== 1 || (opts.item && argv.includes('--blueprint'))) return usage();
+  const [root] = pos;
+  const featuresRel = env.SDLC_FEATURES_ROOT || 'docs/features';
+  const git = makeGit(root);
+  let base;
+  try {
+    const { ref, sha } = refreshBaseline(git, opts);
+    console.log(`INFO  baseline ${ref} at ${sha}`);
+    base = materialize(git, sha, featuresRel.startsWith('docs/') ? ['docs'] : ['docs', featuresRel]);
+    const { errors, warnings, info } = checkBaselineTree(base, { ...opts, featuresRel, local: root });
+    for (const e of errors) console.log(`ERROR ${e}`);
+    for (const w of warnings) console.log(`WARN  ${w}`);
+    for (const i of info) console.log(`INFO  ${i}`);
+    const what = opts.stage === 'build' ? `build ${opts.item}` : opts.stage === 'blueprint' ? 'scaffold' : 'spec';
+    console.log(errors.length ? `NOT READY ${what}: ${errors.length} unmet entry condition(s) on the baseline` : `OK    ${what} may start from ${sha.slice(0, 7)}`);
+    return errors.length ? 1 : 0;
+  } catch (err) {
+    if (err instanceof Blocked) {
+      console.log(`BLOCKED ${err.message}`);
+      return 3;
+    }
+    throw err;
+  } finally {
+    if (base) rmSync(base, { recursive: true, force: true });
+  }
+}
+
+function usage() {
+  console.error('usage: check-baseline.mjs [--blueprint | --item <FEAT-NNN|FEAT-NNN-TNN>] [--ref <remote>/<branch>] [--no-fetch] <project-root>');
+  return 2;
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  process.exitCode = main(process.argv.slice(2));
+}

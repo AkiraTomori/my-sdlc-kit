@@ -6,7 +6,7 @@
 
 ## 1. Entry check
 
-- [ ] Every foundation document is **Approved** and `check-foundation.mjs --complete` passes.
+- [ ] Every foundation document is **Approved and merged**: `check-baseline.mjs --blueprint <project-root>` exits 0 ([Workflow Control §9](../../../references/workflow-control.md#9-merged-baseline-and-branches)); exit 3 makes this step *blocked*.
 - [ ] Work is on `chore/scaffold`, branched from the refreshed default branch (record its SHA as `Base`).
 
 ## 2. Read set

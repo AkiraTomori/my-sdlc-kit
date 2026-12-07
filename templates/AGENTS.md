@@ -126,6 +126,7 @@ One approved slice = one PR, unless the owner approves otherwise. These signs ar
 - **Local vs CI:** state what CI runs differently from a local machine. A local green is never reported as CI green; red CI is never called green, or "flaky" without a tracking issue. If a PR touches only paths CI ignores, say CI did not run.
 - **Processes:** note the PID of every long-running process you start (dev servers, watchers, tests, background shells) and stop exactly those. Never kill by name or pattern without verifying the process is yours.
 - Report only checks that actually ran and their real results.
+- **Merged baseline:** an approved document counts for a later phase only once merged. Branches: `docs/foundation`, `chore/scaffold`, `docs/FEAT-NNN-<slug>` (spec set, design, tickets), `<type>/<ITEM-ID>-<slug>` (build to PR), `docs/accept-FEAT-NNN`. Scaffold, spec and build entry checks run `check-baseline.mjs`; a failed fetch is *blocked*, never a fallback to local files.
 
 ### 5.7 Specification phase (stages 1a–1e)
 

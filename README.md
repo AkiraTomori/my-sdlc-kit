@@ -127,7 +127,8 @@ These are skill invocations in Claude Code, not shell commands. A feature ID loo
 1. **Invoke** one step. It checks its prerequisites from the documents on disk; if one is missing it stops and names the step that produces it.
 2. **Review** the candidate at the gate: the files, what it decides, coverage, checks that ran (passed / failed / skipped / not run) and open decisions.
 3. **Approve** in words. Approval is recorded only in the artifact's `Status:` line (or the design header). It never authorizes a merge, a deploy or a migration on real data.
-4. **Continue** with the `Next` command from the exit report, when you choose to. An approved artifact is frozen; changing it later is an amendment at its owning step, and everything citing a changed ID returns to Draft.
+4. **Merge** what the next phase depends on. Approvals count only once merged: the scaffold, spec and build entry checks read the default branch on the remote (`check-baseline.mjs`), not your working tree. Branches: `docs/foundation`, `chore/scaffold`, `docs/FEAT-NNN-<slug>` (spec set, design, tickets), `<type>/<ITEM-ID>-<slug>` (build → review → PR), `docs/accept-FEAT-NNN`.
+5. **Continue** with the `Next` command from the exit report, when you choose to. An approved artifact is frozen; changing it later is an amendment at its owning step, and everything citing a changed ID returns to Draft.
 
 The step contract, gate format and amendment rules are in [`workflow-control.md`](plugins/sdlc/references/workflow-control.md); IDs and coverage rules in [`ids-and-traceability.md`](plugins/sdlc/references/ids-and-traceability.md); file locations in [`artifact-layout.md`](plugins/sdlc/references/artifact-layout.md).
 
@@ -183,6 +184,7 @@ node tools/sdlc-kit/plugins/sdlc/scripts/check-spec.mjs docs/features           
 node tools/sdlc-kit/plugins/sdlc/scripts/check-spec.mjs --complete docs/features/FEAT-003-x   # at /sdlc:spec FEAT-003 check
 node tools/sdlc-kit/plugins/sdlc/scripts/check-evidence.mjs .                         # review and acceptance records
 node tools/sdlc-kit/plugins/sdlc/scripts/check-status.mjs .                           # ticket states vs evidence; each feature's stage
+node tools/sdlc-kit/plugins/sdlc/scripts/check-baseline.mjs --item FEAT-003-T02 .     # entry check on origin/main (also --blueprint, or none for spec)
 node tools/sdlc-kit/plugins/sdlc/scripts/check-artifacts.mjs .                        # all of them, over every feature: what CI runs
 ```
 
@@ -232,7 +234,7 @@ plugins/sdlc/
                    diagnose code-review pr handoff
                  imported: ui-ux-pro-max ui-styling (see Imported skills)
   references/    shared rules: workflow control, IDs and traceability, artifact layout, writing AGENTS.md
-  scripts/       check-foundation.mjs, check-spec.mjs, check-evidence.mjs, check-status.mjs, check-artifacts.mjs (all, for CI)
+  scripts/       check-foundation.mjs, check-spec.mjs, check-evidence.mjs, check-status.mjs, check-artifacts.mjs (all, for CI), check-baseline.mjs (entry checks on origin/main)
   agents/        repo_explorer implementation_worker test_engineer code_reviewer
   hooks/         guard-actions.mjs + hooks.json (PreToolUse for Bash)
 templates/       AGENTS.md, AGENTS.scoped.md, CLAUDE.md, settings.json,

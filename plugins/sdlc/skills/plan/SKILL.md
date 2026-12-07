@@ -46,6 +46,6 @@ Order: **design → review → (tickets)**. `tickets` is skipped when one slice 
 3. **Self-check:** run `check-status.mjs`: every active AC in exactly one ticket, dependencies exist and form no cycle, each State is `READY` or `BLOCKED` as its dependencies say.
 4. **Gate:** the owner approves the breakdown; record `Status: Approved <date> (<owner>)`. Every column except State is then frozen (new work is a new ticket; a withdrawn one is `CANCELLED` with a `Cancelled:` line). Publish to a tracker only if the owner chooses one; `tickets.md` stays the record the validators read.
 
-Planning does not authorize code, migrations, commits or PRs.
+Planning does not authorize code, migrations, commits or PRs. The spec set, design and `tickets.md` share the branch `docs/FEAT-NNN-<slug>`; when the owner asks, open its PR after the last plan gate. Build starts only once it is merged ([Workflow Control §9](../../references/workflow-control.md#9-merged-baseline-and-branches)).
 
 **Handoff:** end with the exit report ([Workflow Control §6](../../references/workflow-control.md#6-exit-report)); `Next` names exactly one command and is not run.
