@@ -65,3 +65,14 @@ The owner merges, or authorizes the agent to merge **one exact PR at one exact h
 ## 6. Clean up branches
 
 After the merge and the post-merge checks are confirmed, look at the local and remote topic branch separately. Keep a branch that is checked out in a worktree, has unpushed or divergent commits, or is needed by pending work, and say why. For each other branch, name it (and its remote) and ask the owner whether to delete it; a merge authorization is not a deletion authorization. Cleanup never blocks delivery.
+
+## 7. Verify delivery; repair a failed post-merge check
+
+A merge is delivered only when the default branch's required post-merge checks pass on the merge commit. Read them (`gh run list --branch <default> --commit <merge SHA>` or the commit's check runs) and report merged, checks pending and verified separately.
+
+When a required post-merge check fails:
+
+1. Do not claim delivery. Keep the failed run as evidence (check name, run link, merge SHA); do not rerun it until green and call that a pass.
+2. Through the feature's docs branch (`docs/FEAT-NNN-<slug>`, a `/sdlc:plan <FEAT> tickets` addition), add a **repair ticket**: next ticket number, State `READY`, details with `- **Repairs:** <ITEM-ID> — <check> failed at <sha7> (<run link>)` and `- **Added:** <date> (<owner>): <reason>`. Set the repaired ticket's State back to `IN-REVIEW` in the same commit. A single-slice feature is repaired by a ticket that `Repairs: FEAT-NNN`.
+3. The repair goes through build, review and ship like any ticket. Its PR sets both the repair and the repaired ticket to `DONE` (State-only for the repaired one), so main shows them DONE together once it merges.
+4. After the repair merges, verify the same required checks pass on the repaired default branch, and record both PRs and runs in the repair's PR. `check-status.mjs` fails while a ticket is `DONE` but its repair is open, and acceptance waits for every ticket.

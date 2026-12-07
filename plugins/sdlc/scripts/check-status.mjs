@@ -84,26 +84,43 @@ export function checkFeatureStatus(dir, model, evidence, { environmentApproved }
     }
     for (const c of cycles(tickets)) errors.push(`tickets.md: dependency cycle ${c}`);
 
-    // AC ownership: every active AC in exactly one live ticket.
+    // Details lines: Added (a ticket approved after the breakdown), Repairs (fixes a failed post-merge check).
+    for (const t of tickets) {
+      const details = ticketDetails(ticketsText, t.id);
+      t.added = /^- \*\*Added:\*\*\s*\d{4}-\d{2}-\d{2} \(.+?\)/m.test(details);
+      t.repairs = details.match(/^- \*\*Repairs:\*\*\s*(FEAT-\d{3,}(?:-T\d{2,})?)\b/m)?.[1];
+    }
+    for (const t of tickets.filter((x) => x.repairs)) {
+      if (!t.added) errors.push(`tickets.md: repair ${t.id} needs an "- **Added:** YYYY-MM-DD (owner): reason" line (repairs are added after approval)`);
+      const target = byId.get(t.repairs);
+      if (t.repairs !== model?.featId && !target) errors.push(`tickets.md: ${t.id} repairs ${t.repairs}, which is not this feature or one of its tickets`);
+      const open = t.state !== 'DONE' && t.state !== 'CANCELLED';
+      if (open && target?.state === 'DONE') errors.push(`tickets.md: ${t.repairs} is DONE while its repair ${t.id} is ${t.state}; set it to IN-REVIEW until the repair is DONE`);
+    }
+
+    // AC ownership: every active AC in exactly one live delivery ticket. Repair tickets re-verify ACs and own none.
+    const delivery = tickets.filter((t) => !t.repairs);
     const owner = new Map();
     for (const t of tickets) {
       for (const ac of t.acs) {
         if (model && !model.allAc.has(ac)) errors.push(`tickets.md: ${t.id} cites ${ac}, which is not in spec.md`);
-        if (t.state === 'CANCELLED') continue;
+        if (t.state === 'CANCELLED' || t.repairs) continue;
         if (owner.has(ac)) errors.push(`tickets.md: ${ac} is in both ${owner.get(ac)} and ${t.id}`);
         owner.set(ac, t.id);
       }
     }
-    for (const ac of model?.activeAc ?? []) if (!owner.has(ac)) errors.push(`tickets.md: ${ac} is in no ticket that is not CANCELLED`);
+    if (delivery.length) for (const ac of model?.activeAc ?? []) if (!owner.has(ac)) errors.push(`tickets.md: ${ac} is in no ticket that is not CANCELLED`);
 
     // Declared state against evidence.
     const approvedTickets = st.kind === 'approved';
+    // A ticket reopened for a repair does not invalidate work that started while it was DONE.
+    const underRepair = new Set(tickets.filter((x) => x.repairs && x.state !== 'DONE' && x.state !== 'CANCELLED').map((x) => x.repairs));
     for (const t of tickets) {
       const missing = [];
       for (const d of t.deps) {
         if (d === t.id) errors.push(`tickets.md: ${t.id} depends on itself`);
         else if (!byId.has(d)) errors.push(`tickets.md: ${t.id} depends on ${d}, which is not a ticket of this feature`);
-        else if (byId.get(d).state !== 'DONE') missing.push(`${d} (${byId.get(d).state})`);
+        else if (byId.get(d).state !== 'DONE' && !(STARTED.has(t.state) && underRepair.has(d))) missing.push(`${d} (${byId.get(d).state})`);
       }
       if (t.state === 'READY' && missing.length) errors.push(`tickets.md: ${t.id} is READY but depends on ${missing.join(', ')}; it is BLOCKED`);
       if (t.state === 'BLOCKED' && t.deps.length && !missing.length) warnings.push(`tickets.md: ${t.id} is BLOCKED but every dependency is DONE; it is READY`);

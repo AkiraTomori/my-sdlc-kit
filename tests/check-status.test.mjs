@@ -141,3 +141,33 @@ test('state-only edits of tickets.md compare equal; other edits do not', () => {
   assert.equal(withoutStates(tickets('DONE', 'IN-PROGRESS')), withoutStates(tickets('DONE', 'DONE')));
   assert.notEqual(withoutStates(tickets()), withoutStates(tickets().replace('| AC-002 |', '| AC-001, AC-002 |')));
 });
+
+// A post-merge check failed after T01 merged: T03 repairs it.
+const withRepair = (t1, t3, added = true) =>
+  tickets(t1, 'DONE')
+    .replace('| FEAT-001-T02 | Use the link once | AC-002 | FEAT-001-T01 | DONE |', `| FEAT-001-T02 | Use the link once | AC-002 | FEAT-001-T01 | DONE |\n| FEAT-001-T03 | Repair reset email retry | AC-001 | none | ${t3} |`)
+    .concat(`\n### FEAT-001-T03: Repair reset email retry\n\n- **Repairs:** FEAT-001-T01 — CHK-001 failed on main at 1234567\n${added ? '- **Added:** 2026-12-08 (owner): post-merge failure\n' : ''}`);
+const bothDone = {
+  'FEAT-001-T01-aaaaaaa.md': ticketReview('FEAT-001-T01', 'a', ['AC-001']),
+  'FEAT-001-T02-ccccccc.md': ticketReview('FEAT-001-T02', 'c', ['AC-002']),
+};
+
+test('a repair ticket keeps its target out of DONE until the repair is DONE', () => {
+  assert.deepEqual(feature({ ticketsMd: withRepair('IN-REVIEW', 'READY'), reviews: bothDone }).errors, []);
+  assert.ok(has(feature({ ticketsMd: withRepair('DONE', 'IN-PROGRESS'), reviews: bothDone }), /FEAT-001-T01 is DONE while its repair FEAT-001-T03 is IN-PROGRESS/));
+  const repaired = { ...bothDone, 'FEAT-001-T03-ddddddd.md': ticketReview('FEAT-001-T03', 'd', ['AC-001']) };
+  assert.deepEqual(feature({ ticketsMd: withRepair('DONE', 'DONE'), reviews: repaired }).errors, []);
+});
+
+test('a repair is added with the owner\'s approval, names a real target and owns no AC', () => {
+  assert.ok(has(feature({ ticketsMd: withRepair('IN-REVIEW', 'READY', false), reviews: bothDone }), /repair FEAT-001-T03 needs an "- \*\*Added:\*\*/));
+  const ghost = withRepair('IN-REVIEW', 'READY').replace('**Repairs:** FEAT-001-T01', '**Repairs:** FEAT-001-T09');
+  assert.ok(has(feature({ ticketsMd: ghost, reviews: bothDone }), /repairs FEAT-001-T09, which is not/));
+  // T03 lists AC-001 too, but repairs do not count as owners: no "in both" error.
+  assert.ok(!has(feature({ ticketsMd: withRepair('IN-REVIEW', 'READY'), reviews: bothDone }), /in both/));
+});
+
+test('a single-slice feature can be repaired with a ticket that repairs the feature', () => {
+  const only = `# FEAT-001 — Tickets\n\n> **Status:** Approved 2026-12-08 (owner)\n\n## 1. Tickets\n\n| Ticket | Title | ACs | Depends on | State |\n|---|---|---|---|---|\n| FEAT-001-T01 | Repair | AC-001 | none | READY |\n\n## 2. Ticket details\n\n### FEAT-001-T01: Repair\n\n- **Repairs:** FEAT-001 — CHK-001 failed on main\n- **Added:** 2026-12-08 (owner): post-merge failure\n`;
+  assert.deepEqual(feature({ ticketsMd: only, reviews: {} }).errors, []);
+});

@@ -14,6 +14,8 @@ A ticket's State lives in the State column of `tickets.md`; it is a claim that `
 | `DONE` | `ship pr`, in the ticket's PR | a *ready for PR* review record of the ticket; true on the default branch only once merged |
 | `CANCELLED` | the owner | a `Cancelled: <date> (<owner>): <reason>` line; a cancelled dependency stays unsatisfied |
 
+Tickets added after the breakdown was approved (new work, or a repair) carry `- **Added:** <date> (<owner>): <reason>` in their details: that line is their approval, and the file's `Status:` stays Approved so work in flight is not invalidated. A repair ticket also carries `- **Repairs:** <ITEM-ID or FEAT-NNN>`; it owns no AC, and while it is open the repaired ticket is `IN-REVIEW`, not `DONE` ([Git Publication §7](git-publication.md#7-verify-delivery-repair-a-failed-post-merge-check)). Work that started while a dependency was `DONE` stays valid when that dependency is reopened for a repair; unstarted dependents wait.
+
 A feature without tickets is one slice; its stage is derived from its evidence (design, review record, `acceptance.md`). A feature is accepted when an Approved `acceptance.md` is on the default branch, which requires every ticket `DONE` or `CANCELLED`. Read states from the default branch when deciding what may start.
 
 ## 2. Evidence records

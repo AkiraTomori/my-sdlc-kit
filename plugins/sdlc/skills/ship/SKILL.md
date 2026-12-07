@@ -19,7 +19,7 @@ Shared rules: [Workflow Control](../../references/workflow-control.md), [Lanes a
 |---|---|---|---|---|
 | `/sdlc:ship <ID> pr` | [pr](../pr/SKILL.md) | an open PR (never merged) with evidence, findings by class, reviewed SHA, deferred items, a link to the review record | lane B: the item's latest review record says *ready for PR* and is bound to HEAD (only evidence records committed since; otherwise a delta review or a waiver record); lane A: a review in the response at the current HEAD; the owner asked for the PR | **owner** merges after green CI |
 | `/sdlc:ship <ID> merge` | [Git Publication §5](../../references/git-publication.md#5-merge-the-approved-head) | the PR merged at the authorized head; the merge read back | the owner authorized merging **this PR at this SHA**; head unchanged, review bound, required checks green on that head | the authorization itself |
-| `/sdlc:ship <FEAT> accept` | [verify](../verify/SKILL.md) on the integrated main branch + [spec-compliance](../code-review/references/spec-compliance.md) over the whole feature | `acceptance.md` ([template](assets/acceptance-template.md)): every AC in `spec.md` → merged PR, code, passing test, at a recorded main SHA; its PR | every ticket in `tickets.md` on the default branch is `DONE` or `CANCELLED` (single slice: its PR merged) | **owner** accepts the feature; then merges the acceptance PR |
+| `/sdlc:ship <FEAT> accept` | [verify](../verify/SKILL.md) on the integrated main branch + [spec-compliance](../code-review/references/spec-compliance.md) over the whole feature | `acceptance.md` ([template](assets/acceptance-template.md)): every AC in `spec.md` → merged PR, code, passing test, at a recorded main SHA; its PR | every ticket in `tickets.md` on the default branch is `DONE` or `CANCELLED`, no repair is open, and required post-merge checks passed on main (single slice: its PR merged) | **owner** accepts the feature; then merges the acceptance PR |
 
 `<ID>` is a feature ID, a ticket ID or, for lane A, a branch name (`accept` takes a feature ID only). The owner may always merge by hand instead of `merge`.
 
@@ -40,6 +40,7 @@ Shared rules: [Workflow Control](../../references/workflow-control.md), [Lanes a
 - Refresh and check before merging: `gh pr view <PR> --json headRefOid,isDraft,statusCheckRollup` shows the authorized SHA, not a draft, every required check passed on that SHA; `check-artifacts.mjs --base <base> --head <SHA> --branch <branch> .` passes. Any difference stops the step and goes back to the owner.
 - Merge with `gh pr merge <PR> --merge --match-head-commit <SHA>` (the project's merge method from *Project settings*). Never `--auto`, never `--admin`; the guard denies both and any merge without a full `--match-head-commit`.
 - Read back the merge and report it. With a merge queue, report *pending merge* until the queue merges it.
+- Then read the required post-merge checks on the merge commit. Report merged, pending and verified separately. A failure is not delivery: follow [Git Publication §7](../../references/git-publication.md#7-verify-delivery-repair-a-failed-post-merge-check) (a repair ticket; the repaired ticket back to `IN-REVIEW`).
 
 ### accept
 
