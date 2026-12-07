@@ -82,6 +82,10 @@ When later work shows that an approved artifact is wrong or incomplete:
 3. Return to the step that owns the artifact (`/sdlc:spec <FEAT> <owning step>`). Keep existing IDs; add new IDs for new obligations; mark withdrawn items `Withdrawn YYYY-MM-DD: <reason>` instead of deleting them.
 4. The amended artifact goes through its gate again. Every downstream artifact whose coverage cites a changed ID returns to *Draft* and passes its own gate again.
 
+Staleness is detected, not remembered:
+- an Approved `spec.md` records `Basis:`, a fingerprint of its catalog entry and the PRD entries it claims; `check-foundation.mjs` reports it stale when they change;
+- `design.md` is APPROVED on or after every artifact of the spec set, and `tickets.md` on or after the design (`check-status.mjs`).
+
 Never edit an approved upstream artifact from inside a downstream step to make the downstream step fit.
 
 ## 8. Sessions, markers and handoff

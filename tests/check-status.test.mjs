@@ -243,3 +243,10 @@ test('a repair after acceptance (e.g. a failed release) does not fail the accept
   assert.deepEqual(r.errors, []);
   assert.ok(has(feature({ acceptance: true, ticketsMd: withRepair('IN-REVIEW', 'DONE'), reviews: bothDone }), /FEAT-001-T01 \(IN-REVIEW\) not DONE/), 'once the repair is DONE its target must be DONE again');
 });
+
+test('freshness: the design is approved after the spec set, the breakdown after the design', () => {
+  const stale = feature({ design: DESIGN.replace('2026-12-04', '2026-12-01') });
+  assert.ok(has(stale, /design\.md: APPROVED 2026-12-01, before ui\.md was approved \(2026-12-04\)/));
+  const early = feature({ ticketsMd: tickets().replace('Approved 2026-12-05', 'Approved 2026-12-03') });
+  assert.ok(has(early, /tickets\.md: approved 2026-12-03, before design\.md was APPROVED \(2026-12-04\)/));
+});

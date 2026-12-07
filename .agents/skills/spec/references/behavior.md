@@ -68,6 +68,6 @@ Always applies.
 
 ## 6. Gate
 
-Use the [gate format](../../../references/workflow-control.md#4-gate-format). Under **Coverage**, show a compact matrix: each FR/BR → its ACs, and each AC → its layer tags. Ask the owner to approve `spec.md` and the Specification Set together. On approval, set `Status: Approved YYYY-MM-DD (<owner>)`.
+Use the [gate format](../../../references/workflow-control.md#4-gate-format). Under **Coverage**, show a compact matrix: each FR/BR → its ACs, and each AC → its layer tags. Ask the owner to approve `spec.md` and the Specification Set together. On approval, set `Status: Approved YYYY-MM-DD (<owner>)` and `Basis:` to the value `check-foundation.mjs` reports for this spec (a fingerprint of the catalog entry and the PRD entries it claims). When that upstream changes later, the validator reports the spec as stale and it is amended here.
 
 **Next:** the first step marked *Required* in §11 (`api`, then `data`, then `ui`), or `check` if none is required.

@@ -71,7 +71,7 @@ function setup({ remote = true } = {}) {
     cpSync(feature, join(root, FEAT), { recursive: true });
     rmSync(join(root, FEAT, 'reviews'), { recursive: true });
     rmSync(join(root, FEAT, 'acceptance.md'));
-    write(`${FEAT}/spec.md`, readFileSync(join(feature, 'spec.md'), 'utf8').replace('**Claims:** REQ-004', '**Claims:** REQ-001, UJ-01').replaceAll('REQ-004', 'REQ-001'));
+    write(`${FEAT}/spec.md`, readFileSync(join(feature, 'spec.md'), 'utf8').replace('**Claims:** REQ-004', '**Claims:** REQ-001, UJ-01\n> **Basis:** 706737e8c85d').replaceAll('REQ-004', 'REQ-001'));
     write(`${FEAT}/design.md`, DESIGN);
   };
   return { root, write, commit, merge, out, addFeature, envText: readFileSync(join(project, 'docs/environment.md'), 'utf8'), done: () => rmSync(top, { recursive: true, force: true }) };

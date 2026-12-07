@@ -9,6 +9,7 @@ Remove these comments. The validator parses the Status line, the ID lines, the g
 > **Owner:** <person or role who approves this spec>
 > **Claims:** <REQ-NNN, UJ-NN from the PRD, or "no PRD">
 > **Depends on:** <FEAT-NNN list, or "none">
+> **Basis:** <set on approval: the value check-foundation.mjs reports; it changes when the claimed PRD or catalog entries change>
 
 ## 1. Context
 

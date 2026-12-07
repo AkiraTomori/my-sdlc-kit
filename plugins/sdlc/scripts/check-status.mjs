@@ -54,8 +54,12 @@ export function parseTickets(text) {
 
 /** "APPROVED YYYY-MM-DD" in the design header (first lines before the first section). */
 export function designApproved(text) {
+  return designApprovalDate(text) !== null;
+}
+
+export function designApprovalDate(text) {
   const header = text.split(/^## /m)[0];
-  return /\bAPPROVED \d{4}-\d{2}-\d{2}\b/.test(header);
+  return header.match(/\bAPPROVED (\d{4}-\d{2}-\d{2})\b/)?.[1] ?? null;
 }
 
 function cycles(tickets) {
@@ -92,6 +96,17 @@ export function checkFeatureStatus(dir, model, evidence, { environmentApproved }
   if (design !== null && !/^## 13\. Exposure boundary/m.test(design)) warnings.push('design.md: no "## 13. Exposure boundary": say how merged work stays away from users until release, or why it needs nothing');
   const ticketsText = read('tickets.md');
   const reviews = evidence?.reviews ?? [];
+  // Freshness inside the feature: each layer is approved after what it builds on was last approved.
+  const designDate = design !== null ? designApprovalDate(design) : null;
+  if (designDate) {
+    for (const f of ['spec.md', 'api.md', 'data-impact.md', 'ui.md']) {
+      const t = read(f);
+      const st = t !== null ? parseStatus(t) : null;
+      if (st?.kind === 'approved' && st.date > designDate) errors.push(`design.md: APPROVED ${designDate}, before ${f} was approved (${st.date}); the design must be reviewed and approved again against it`);
+    }
+  }
+  const ticketsStatus = ticketsText !== null ? parseStatus(ticketsText) : null;
+  if (designDate && ticketsStatus?.kind === 'approved' && ticketsStatus.date < designDate) errors.push(`tickets.md: approved ${ticketsStatus.date}, before design.md was APPROVED (${designDate}); approve the breakdown again`);
   const readyReview = (item) => reviews.some((r) => r.item === item && r.verdict === 'ready for PR');
 
   let tickets = [];
