@@ -15,7 +15,7 @@ A project-agnostic plugin of scoped skills, four optional agents and a shell gua
 | /sdlc:plan <FEAT-ID> <step> | design → review → tickets |
 | /sdlc:build <FEAT-ID\|TICKET-ID> <step> | prepare → run → check |
 | /sdlc:review <FEAT-ID\|TICKET-ID\|branch> assess | Spec-based code review: matrix, findings, reviewed SHA, verdict |
-| /sdlc:ship <FEAT-ID\|TICKET-ID\|branch> <step> | pr; accept (feature) |
+| /sdlc:ship <FEAT-ID\|TICKET-ID\|branch> <step> | pr; merge (exact authorized head); accept, release (feature) |
 
 **Capability** (callable on their own, and run by workflow steps): `/sdlc:<skill> <scope>`
 

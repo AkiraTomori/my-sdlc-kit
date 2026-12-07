@@ -34,7 +34,7 @@ Entry checks that depend on merged work run `node <sdlc-kit>/plugins/sdlc/script
 | PR title | `<ITEM-ID>: <title>` | `FEAT-003-T02: Refuse a used reset link` |
 
 - The type follows the change (`feat`, `fix`, `test`, `refactor`, `docs`, `chore`); the scope is a module or area from the project's conventions. Use the body for the why when the summary cannot carry it.
-- On a branch named after an item, CI fails a PR whose commits (merge commits excepted) do not end with `[<ITEM-ID>]`.
+- On any branch whose name contains an item ID (item branches, `docs/FEAT-NNN-<slug>`, `docs/accept-FEAT-NNN`), CI fails a PR whose commits (merge commits excepted) do not end with `[<that ID>]`. Check before the **first** push of every such branch (`check-artifacts.mjs --base origin/<default> --head HEAD --branch <branch> .`): a wrong subject found after pushing cannot be fixed by rewriting published history.
 - The PR body follows the project's PR template, links the review record and the requirements it delivers, and lists what ran (with SHA), what did not, and deferred findings. Ticket references stay non-closing until the ticket is DONE on the default branch.
 
 ## 3. Publish the approved candidate
@@ -75,7 +75,8 @@ When a required post-merge check fails:
 1. Do not claim delivery. Keep the failed run as evidence (check name, run link, merge SHA); do not rerun it until green and call that a pass.
 2. Through the feature's docs branch (`docs/FEAT-NNN-<slug>`, a `/sdlc:plan <FEAT> tickets` addition), add a **repair ticket**: next ticket number, State `READY`, details with `- **Repairs:** <ITEM-ID> — <check> failed at <sha7> (<run link>)` and `- **Added:** <date> (<owner>): <reason>`. Set the repaired ticket's State back to `IN-REVIEW` in the same commit. A single-slice feature is repaired by a ticket that `Repairs: FEAT-NNN`.
 3. The repair goes through build, review and ship like any ticket. Its PR sets both the repair and the repaired ticket to `DONE` (State-only for the repaired one), so main shows them DONE together once it merges.
-4. After the repair merges, verify the same required checks pass on the repaired default branch, and record both PRs and runs in the repair's PR. `check-status.mjs` fails while a ticket is `DONE` but its repair is open, and acceptance waits for every ticket.
+4. After the repair merges, verify the same required checks pass on the repaired default branch, and record both PRs and runs in the repair's PR. `check-status.mjs` fails while a ticket is `DONE` but its repair is open.
+5. Before acceptance, acceptance waits for every ticket, repairs included. **After** acceptance (a failure found later, or on the release target, §8), an open repair and the ticket it reopened do not un-accept the feature: the gate stays green while the repair is open, and the repair must still reach `DONE` with its target. A failure that needs new behavior rather than a fix is a new feature, not a repair.
 
 ## 8. Release: authorize exposure separately
 

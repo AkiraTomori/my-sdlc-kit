@@ -53,6 +53,6 @@ Steps load these skills for their part of the work. Load only the parts named by
 5. **Validate before the gate.** Run `node <sdlc-kit>/plugins/sdlc/scripts/check-spec.mjs <feature-folder>` when Node is available (`<sdlc-kit>` is where the kit is checked out, e.g. the submodule path in `AGENTS.md`). Report its real output. If it cannot run, say so and do its checks by hand.
 6. **No progress in documents.** Artifacts hold durable behavior and decisions. Progress, results and findings go in the response and the PR.
 
-Specification is not authorization to write code, change persistent data or publish. Committing the artifacts and opening a PR follow `AGENTS.md` and need the owner's request.
+Specification is not authorization to write code, change persistent data or publish. Committing the artifacts and opening a PR need the owner's request. They go on the branch `docs/FEAT-NNN-<slug>`, with commit subjects `docs(spec): <summary> [FEAT-NNN]` ([Git Publication §2](../../references/git-publication.md#2-commits-and-pull-requests)). Before the first push, run `check-artifacts.mjs --base origin/<default> --head HEAD --branch <branch> .`: CI fails a subject without the suffix, and published history is never rewritten.
 
 **Handoff:** end with the exit report from [Workflow Control §6](../../references/workflow-control.md#6-exit-report). Its `Next` line names exactly one command, and you do not run it.

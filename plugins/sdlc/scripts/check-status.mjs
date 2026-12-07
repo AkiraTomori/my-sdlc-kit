@@ -192,7 +192,12 @@ export function checkFeatureStatus(dir, model, evidence, { environmentApproved }
   if (evidence?.accepted) {
     // OVERRIDE FEAT-NNN accept-incomplete may name tickets accepted as unfinished.
     const waived = evidence.acceptanceOverride ?? '';
-    const open = tickets.filter((t) => t.state !== 'DONE' && t.state !== 'CANCELLED' && !waived.includes(t.id));
+    // A repair opened after acceptance (a failed post-merge check or release) and the ticket it reopened do not
+    // un-accept the feature; the repair still has to reach DONE, and its target with it.
+    const openRepairs = tickets.filter((t) => t.repairs && t.state !== 'DONE' && t.state !== 'CANCELLED');
+    const repairing = new Set(openRepairs.flatMap((t) => [t.id, t.repairs]));
+    const open = tickets.filter((t) => t.state !== 'DONE' && t.state !== 'CANCELLED' && !waived.includes(t.id) && !repairing.has(t.id));
+    if (openRepairs.length) info.push(`accepted feature has open repairs: ${openRepairs.map((t) => `${t.id} → ${t.repairs}`).join(', ')}`);
     if (open.length) errors.push(`acceptance.md: Approved but ${open.map((t) => `${t.id} (${t.state})`).join(', ')} not DONE or CANCELLED`);
   }
 

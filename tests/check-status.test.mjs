@@ -237,3 +237,9 @@ test('a design without an exposure boundary (§13) is flagged', () => {
   const withExposure = `${DESIGN}\n## 13. Exposure boundary\n\nFlag reset-v2, default off.\n`;
   assert.ok(!feature({ design: withExposure }).warnings.some((w) => /Exposure/.test(w)));
 });
+
+test('a repair after acceptance (e.g. a failed release) does not fail the accepted feature', () => {
+  const r = feature({ acceptance: true, ticketsMd: withRepair('IN-REVIEW', 'READY'), reviews: bothDone });
+  assert.deepEqual(r.errors, []);
+  assert.ok(has(feature({ acceptance: true, ticketsMd: withRepair('IN-REVIEW', 'DONE'), reviews: bothDone }), /FEAT-001-T01 \(IN-REVIEW\) not DONE/), 'once the repair is DONE its target must be DONE again');
+});

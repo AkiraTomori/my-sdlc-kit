@@ -13,8 +13,8 @@ A verbatim mirror of [`plugins/sdlc/skills/`](../../plugins/sdlc/skills/) for a 
 | Workflow | [spec](spec/SKILL.md) | Specify one feature in gated steps: behavior → api → data → ui → check, with traceable IDs | **Manual only** |
 | Workflow | [plan](plan/SKILL.md) | `design` → `review` (owner approval) → `tickets`; runs `design`, `code-review`, `to-tickets` | **Manual only** |
 | Workflow | [build](build/SKILL.md) | `prepare` (reuse inventory, test plan) → `run` (test-first, simplify) → `check` (requirement matrix, verify); runs `implement` and its skills | **Manual only** |
-| Workflow | [review](review/SKILL.md) | `assess`: spec-based code review with requirement matrix, findings, reviewed SHA and verdict; runs `code-review` | **Manual only** |
-| Workflow | [ship](ship/SKILL.md) | `pr` (no merge); `accept` per feature; runs `pr`, `verify` | **Manual only** |
+| Workflow | [review](review/SKILL.md) | `assess`: spec-based code review with requirement matrix, findings, reviewed SHA and verdict, recorded as a review record bound to that SHA; runs `code-review` | **Manual only** |
+| Workflow | [ship](ship/SKILL.md) | `pr`; `merge` (only the exact head the owner authorizes); `accept` per feature; `release` (authorized target and revision); runs `pr`, `verify` | **Manual only** |
 | Capability | [grill](grill/SKILL.md) | Walk the decision tree until nothing is silently assumed, before a spec | **Manual only** |
 | Capability | [sign-off](sign-off/SKILL.md) | Prepare an owner decision when the choice matters | **Manual only** |
 | Capability | [domain-modeling](domain-modeling/SKILL.md) | Terms, lifecycles, invariants and ownership when they block a spec or design | Automatic or manual |
@@ -31,7 +31,7 @@ A verbatim mirror of [`plugins/sdlc/skills/`](../../plugins/sdlc/skills/) for a 
 | Capability | [verify](verify/SKILL.md) | Check observable behavior and report what actually ran (read-only) | Automatic or manual |
 | Capability | [diagnose](diagnose/SKILL.md) | Debug hard bugs: build a red reproduction loop first, then hypothesise, measure, fix when allowed | Automatic or manual |
 | Capability | [code-review](code-review/SKILL.md) | Review against the approved spec set: requirement matrix with code and test evidence, layer conformance, then engineering axes (forks Explore, read-only) | Automatic or manual |
-| Capability | [pr](pr/SKILL.md) | Prepare a small, reviewable PR; never merge | **Manual only** |
+| Capability | [pr](pr/SKILL.md) | Prepare a small, reviewable PR; it never merges (merging is `ship merge` or the owner) | **Manual only** |
 | Capability | [handoff](handoff/SKILL.md) | Pack the current session into a handoff document for a new one | **Manual only** |
 | Imported | [ui-ux-pro-max](ui-ux-pro-max/SKILL.md) | UI/UX design research (nextlevelbuilder, `2de1134`, MIT); candidates only | Automatic or manual |
 | Imported | [ui-styling](ui-styling/SKILL.md) | Tailwind CSS / shadcn/ui implementation (nextlevelbuilder, `2de1134`, Apache-2.0) | Automatic or manual |
