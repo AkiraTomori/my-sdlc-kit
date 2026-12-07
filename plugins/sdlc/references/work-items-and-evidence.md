@@ -47,3 +47,17 @@ Exceptions come only from the owner, in a fixed form, and are recorded on the it
 - An exception does not change anyone else's obligations: dependents of a cancelled ticket stay blocked (a cancelled dependency is never satisfied) until they are cancelled, replaced or get their own `allow-work`; each ticket still needs its own review record to be `DONE`.
 - No exception makes a **required** check pass, removes the review record a merge needs, bypasses repository protections, or authorizes a merge or a release.
 - An override recorded on a docs branch takes effect for entry checks only once it is merged ([Git Publication §1](git-publication.md#1-branches-and-the-merged-baseline)).
+
+## 4. Verification methods
+
+Every test row of `design.md` §10 names how it is verified, and the owner approves the methods with the design.
+
+| Method | When | What proves it |
+|---|---|---|
+| `test-first` | the default | the test was seen failing on the intended assertion before the code made it pass |
+| `test-after` | only with a reason approved in §10 (for example: the behavior needs a lock or harness the slice builds first) | the agreed tests exist and pass before the build gate |
+| `manual` | only with a reason approved in §10, a named verifier and a procedure with its expected result | the verifier ran the procedure and confirmed it; recorded in the review record's *Manual checks* (result, verifier, date) |
+
+- The build's test plan copies each method from §10; a different method is a difference shown at the `build prepare` gate, never a silent change.
+- A manual item is never done on the agent's word. Until the verifier confirms, it is *awaiting <verifier>*, and a review record cannot say *ready for PR* while a manual check lacks a passed result, a verifier and a date.
+- Automated checks still run for a manual item where they apply. A broken harness or missing service is not the intended failure of a `test-first` item.

@@ -264,3 +264,14 @@ test('commit subjects on an item branch end with the item ID', () => {
     ok.done();
   }
 });
+
+test('manual checks need a passed result, a verifier and a confirmation date before "ready for PR"', () => {
+  const manual = (row) => `${read(REVIEW)}\n## 5. Manual checks\n\n| Check | Procedure | Expected | Result | Verifier | Confirmed |\n|---|---|---|---|---|---|\n${row}\n`;
+  assert.deepEqual(reviewErrors(manual('| email layout | open mail catcher | matches ui.md §6 | passed | Lan | 2026-12-07 |')), []);
+  assert.deepEqual(reviewErrors(manual('| None. | | | | | |')), []);
+  assert.ok(has(reviewErrors(manual('| email layout | open | matches | not run | Lan | 2026-12-07 |')), /"email layout" is "not run"/));
+  assert.ok(has(reviewErrors(manual('| email layout | open | matches | passed | | 2026-12-07 |')), /names no verifier/));
+  assert.ok(has(reviewErrors(manual('| email layout | open | matches | passed | Lan | |')), /no confirmation date/));
+  const changes = manual('| email layout | open | matches | not run | | |').replace('**Verdict:** ready for PR', '**Verdict:** changes required');
+  assert.deepEqual(reviewErrors(changes), []);
+});

@@ -46,7 +46,14 @@ None.
 
 ## 10. Test strategy and budget
 
-<Each behavior → criterion IDs, test layer, existing test to extend or "new"; the test budget per test-strategy.md.>
+<!-- One row per behavior worth a test, within the test budget of test-strategy.md. Method: test-first (default),
+test-after or manual; any other than test-first states the reason the owner approves with this design, and a manual
+row also names "verifier: <person>" and the procedure. The validator (check-status.mjs) checks the Method column. -->
+
+| Behavior | IDs | Layer | Test (extend / new) | Method | Why not test-first |
+|---|---|---|---|---|---|
+| <behavior in domain words> | <AC-NNN, FR-NNN> | <unit / API / E2E…> | <extend `file` "test" / new `file`> | test-first | — |
+| <visual check of the email template> | <AC-NNN> | manual | — | manual | <no reliable automated oracle>; verifier: <person>; procedure: <steps and expected result> |
 
 ## 11. Order of work
 

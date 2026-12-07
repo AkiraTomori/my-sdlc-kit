@@ -208,3 +208,26 @@ test('OVERRIDE accept-incomplete lets acceptance name gaps and unfinished ticket
   const bad = feature({ acceptance: true, reviews, acceptanceEdit: (t) => t.replace('> **Verified at:**', '> **Override:** accept it\n> **Verified at:**') });
   assert.ok(bad.evidenceErrors.some((e) => /Override must read/.test(e)));
 });
+
+// ---- test methods (design §10)
+import { checkTestMethods } from '../plugins/sdlc/scripts/check-status.mjs';
+const S10 = (rows) => `# Design\n\n**APPROVED 2026-12-04**\n\n## 10. Test strategy and budget\n\n| Behavior | IDs | Layer | Test (extend / new) | Method | Why not test-first |\n|---|---|---|---|---|---|\n${rows.join('\n')}\n\n## 11. Order of work\n`;
+
+test('design §10 rows name a method; exceptions carry a reason and manual a verifier', () => {
+  assert.deepEqual(checkTestMethods(S10([
+    '| send link | AC-001 | API | new `reset.spec.ts` | test-first | — |',
+    '| race | AC-002 | API | `reset.spec.ts` | test-after | lock must exist first |',
+    '| email layout | AC-001 | manual | — | manual | no oracle; verifier: owner; procedure: open mail catcher |',
+  ])), []);
+  assert.match(checkTestMethods(S10(['| x | AC-001 | API | t | tdd | — |']))[0], /method "tdd" must be one of/);
+  assert.match(checkTestMethods(S10(['| x | AC-001 | API | t | test-after | — |']))[0], /test-after without the approved reason/);
+  assert.match(checkTestMethods(S10(['| x | AC-001 | manual | — | manual | looks fine |']))[0], /manual but names no "verifier:"/);
+  assert.match(checkTestMethods('# D\n\n## 10. Test strategy and budget\n\n| Behavior | Layer |\n|---|---|\n| x | API |\n')[0], /no Method column/);
+});
+
+test('an approved design with a bad method fails; a draft only warns', () => {
+  const bad = S10(['| x | AC-001 | API | t | test-after | — |']);
+  assert.ok(has(feature({ design: bad }), /test-after without the approved reason/));
+  const draft = feature({ design: bad.replace('**APPROVED 2026-12-04**', '**Proposed**'), ticketsMd: null, reviews: {} });
+  assert.ok(!has(draft, /test-after/) && draft.warnings.some((w) => /test-after/.test(w)));
+});

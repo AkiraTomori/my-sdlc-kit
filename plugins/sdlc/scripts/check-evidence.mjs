@@ -27,13 +27,14 @@ export function parseHeader(text) {
 }
 
 /**
- * Rows of the first Markdown table under the heading "<title>" (any level, optional "N. " prefix),
- * as arrays of trimmed cells; the header row and the rule are skipped.
+ * The first Markdown table under the heading "<title>" (any level, optional "N. " prefix):
+ * { header: lower-case header cells, rows: arrays of trimmed cells }.
  */
-export function tableRows(text, title) {
+export function table(text, title) {
   const rows = [];
+  let header = [];
   let level = 0;
-  let state = 'seek'; // seek → header → body → done
+  let state = 'seek'; // seek → header → body
   let fence = false;
   for (const line of text.split('\n')) {
     if (/^\s*```/.test(line)) fence = !fence;
@@ -49,12 +50,17 @@ export function tableRows(text, title) {
     if (state === 'body' && !isRow) break;
     if (!isRow) continue;
     const cells = line.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
-    if (state === 'seek') state = 'header';
-    else if (state === 'header' && cells.every((c) => /^:?-+:?$/.test(c))) state = 'body';
+    if (state === 'seek') {
+      header = cells.map((c) => c.toLowerCase());
+      state = 'header';
+    } else if (state === 'header' && cells.every((c) => /^:?-+:?$/.test(c))) state = 'body';
     else if (state === 'body') rows.push(cells);
   }
-  return rows;
+  return { header, rows };
 }
+
+/** Rows of the first table under the heading "<title>", header and rule skipped. */
+export const tableRows = (text, title) => table(text, title).rows;
 
 function sectionBody(text, title) {
   const m = text.split(/^## /m).find((part) => part.replace(/^\d+\.\s+/, '').toLowerCase().startsWith(title.toLowerCase()));
@@ -108,6 +114,18 @@ export function checkReview(file, text, model) {
   }
   if (h.kind === 'full' && item && h.item === model?.featId) {
     for (const ac of model.activeAc) if (!listed.has(ac)) errors.push(`${where}: full review of ${h.item} does not list ${ac}`);
+  }
+  // Manual checks: a person, not the agent, confirms each one before "ready for PR".
+  const manual = table(text, 'Manual checks');
+  const col = (name) => manual.header.findIndex((c) => c.startsWith(name));
+  for (const r of manual.rows) {
+    const [check, result, verifier, when] = ['check', 'result', 'verifier', 'confirmed'].map((n) => r[col(n)] ?? '');
+    if (/^none\.?$/i.test(check)) continue;
+    if (h.verdict === 'ready for PR') {
+      if (result !== 'passed') errors.push(`${where}: manual check "${check}" is "${result}" but the verdict is "ready for PR"`);
+      if (!verifier || verifier.includes('<')) errors.push(`${where}: manual check "${check}" names no verifier`);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(when)) errors.push(`${where}: manual check "${check}" has no confirmation date: a person must confirm it, not the agent`);
+    }
   }
   const findings = sectionBody(text, 'Findings');
   if (findings === null) errors.push(`${where}: "## 2. Findings" is missing`);

@@ -10,7 +10,31 @@ import { existsSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { checkFeature, featureDirs, parseStatus } from './check-spec.mjs';
-import { checkFeatureEvidence, tableRows } from './check-evidence.mjs';
+import { checkFeatureEvidence, table, tableRows } from './check-evidence.mjs';
+
+export const METHODS = ['test-first', 'test-after', 'manual'];
+
+/**
+ * design.md §10: each test row names its method. test-first is the default; test-after and manual carry the
+ * approved reason, and manual also names its verifier ("verifier: <person>").
+ */
+export function checkTestMethods(design, approved) {
+  const out = [];
+  const { header, rows } = table(design, 'Test strategy and budget');
+  if (!rows.length) return out;
+  const m = header.findIndex((c) => c.startsWith('method'));
+  const r = header.findIndex((c) => c.startsWith('why') || c.startsWith('reason'));
+  if (m === -1) return ['design.md: §10 table has no Method column (test-first, test-after or manual per row)'];
+  for (const row of rows) {
+    const what = row[0] || '(row)';
+    const method = row[m] ?? '';
+    const reason = r === -1 ? '' : row[r] ?? '';
+    if (!METHODS.includes(method)) out.push(`design.md: §10 "${what}" method "${method}" must be one of ${METHODS.join(', ')}`);
+    else if (method !== 'test-first' && (!reason || reason === '—' || reason === '-' || reason.includes('<'))) out.push(`design.md: §10 "${what}" is ${method} without the approved reason`);
+    else if (method === 'manual' && !/verifier:\s*\S/i.test(reason)) out.push(`design.md: §10 "${what}" is manual but names no "verifier:"`);
+  }
+  return out;
+}
 
 export const STATES = ['READY', 'BLOCKED', 'IN-PROGRESS', 'IN-REVIEW', 'DONE', 'CANCELLED'];
 const STARTED = new Set(['IN-PROGRESS', 'IN-REVIEW', 'DONE']);
@@ -63,6 +87,7 @@ export function checkFeatureStatus(dir, model, evidence, { environmentApproved }
   const read = (f) => (existsSync(join(dir, f)) ? readFileSync(join(dir, f), 'utf8') : null);
   const design = read('design.md');
   const approvedDesign = design !== null && designApproved(design);
+  if (design !== null) (approvedDesign ? errors : warnings).push(...checkTestMethods(design, approvedDesign));
   const ticketsText = read('tickets.md');
   const reviews = evidence?.reviews ?? [];
   const readyReview = (item) => reviews.some((r) => r.item === item && r.verdict === 'ready for PR');
