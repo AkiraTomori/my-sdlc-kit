@@ -285,6 +285,21 @@ test('task IDs, states and tests are well formed', () => {
   assert.ok(has(feature({ ticketsMd: tickets('DONE', 'IN-PROGRESS', '\n#### Tasks\n\n| Task | Covers | Test first | State |\n|---|---|---|---|\n') }), /has a Tasks section with no rows/));
 });
 
+test('a fix task during review keeps the ticket IN-REVIEW, and blocks DONE', () => {
+  const fixing = feature({ ticketsMd: withTasks([K(1, 'AC-001'), K(2, 'AC-001', 'TODO')], 'IN-REVIEW', 'BLOCKED') });
+  assert.ok(!has(fixing, /not DONE/), 'changes required → build run: an open fix task is allowed while IN-REVIEW');
+  assert.ok(has(feature({ ticketsMd: withTasks([K(1, 'AC-001'), K(2, 'AC-001', 'TODO')]) }), /FEAT-001-T01 is DONE but task FEAT-001-T01-K02 \(TODO\) not DONE/));
+});
+
+test('the template comment with an example Tasks table is not a Tasks table', () => {
+  const example = '\n<!-- Written by build prepare.\n#### Tasks\n\n| Task | Covers | Test first | State |\n|---|---|---|---|\n| FEAT-NNN-T01-K01 | AC-001 | `<file>` "<test>" | TODO |\n-->\n';
+  const md = tickets('READY', 'BLOCKED', example);
+  assert.equal(parseTasks(md, 'FEAT-001-T01').found, false);
+  assert.ok(!has(feature({ ticketsMd: md, reviews: {} }), /task/));
+  const built = tickets('IN-PROGRESS', 'BLOCKED', `${example}${TASKS([K(1, 'AC-001', 'TODO')])}`);
+  assert.equal(withoutBuildRecords(md), withoutBuildRecords(built), 'the comment stays; the real Tasks table is a build record');
+});
+
 test('IN-REVIEW needs tasks; a DONE ticket from before tasks only warns', () => {
   const inReview = feature({ ticketsMd: tickets('IN-REVIEW', 'BLOCKED') });
   assert.ok(has(inReview, /FEAT-001-T01 is IN-REVIEW without a "#### Tasks" table/));

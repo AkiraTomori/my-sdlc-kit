@@ -259,7 +259,7 @@ export function withoutStates(text) {
 export function withoutBuildRecords(text) {
   const out = [];
   let skipping = false;
-  for (const line of withoutStates(text).split('\n')) {
+  for (const line of withoutStates(text.replace(/<!--[\s\S]*?-->/g, '')).split('\n')) {
     if (/^#### Tasks\s*$/.test(line)) skipping = true;
     else if (skipping && /^#{1,4} /.test(line)) skipping = false;
     if (!skipping) out.push(line);

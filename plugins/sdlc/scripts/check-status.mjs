@@ -44,7 +44,7 @@ export const TASK_STATES = ['TODO', 'DONE', 'CANCELLED'];
  * Returns { found, tasks: [{ id, acs, test, state }] }.
  */
 export function parseTasks(ticketsText, id) {
-  const details = ticketDetails(ticketsText, id);
+  const details = ticketDetails(ticketsText, id).replace(/<!--[\s\S]*?-->/g, '');
   if (!/^#### Tasks\s*$/m.test(details)) return { found: false, tasks: [] };
   const { rows } = table(details, 'Tasks');
   return { found: true, tasks: rows.map(([tid, covers, test, state]) => ({ id: tid, acs: ids(covers, /\bAC-\d{3,}\b/g), covers, test, state })) };
@@ -69,7 +69,8 @@ function checkTasks(ticketsText, t, reopened) {
   const live = tasks.filter((k) => k.state !== 'CANCELLED');
   if (tasks.length) for (const ac of t.acs) if (!live.some((k) => k.acs.includes(ac))) errors.push(`${where}: ${ac} is covered by no task that is not CANCELLED`);
   if (t.state === 'IN-REVIEW' || t.state === 'DONE') {
-    const open = live.filter((k) => k.state !== 'DONE');
+    // Under review a fix may be an open task (changes required → build run); it must be DONE before the ticket is.
+    const open = t.state === 'DONE' ? live.filter((k) => k.state !== 'DONE') : [];
     if (open.length) errors.push(`${where} is ${t.state} but task${open.length > 1 ? 's' : ''} ${open.map((k) => `${k.id} (${k.state})`).join(', ')} not DONE`);
     if (!tasks.length && !t.repairs && !reopened) (t.state === 'DONE' ? warnings : errors).push(`${where} is ${t.state} without a "#### Tasks" table (build prepare writes the ticket's tasks)`);
   }
