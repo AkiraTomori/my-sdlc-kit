@@ -19,7 +19,7 @@ Shared rules: [Workflow Control](../../references/workflow-control.md), [IDs and
 |---|---|---|---|---|
 | `/sdlc:plan <FEAT> design` | [design](../design/SKILL.md) (all), with [database](../database/SKILL.md) / [frontend-ui-design](../frontend-ui-design/SKILL.md) only for choices the spec set leaves open | `docs/features/FEAT-NNN-<slug>/design.md` in **Proposed** | `/sdlc:spec <FEAT> check` passed | none: next is review |
 | `/sdlc:plan <FEAT> review` | [code-review](../code-review/SKILL.md) *Design review*, then fold findings into the design | design with review round in its header; **owner approval** recorded | `design.md` Proposed | **owner** approves the design |
-| `/sdlc:plan <FEAT> tickets` | [to-tickets](../to-tickets/SKILL.md) | `tickets.md` in the feature folder (or the owner's tracker) with `FEAT-NNN-TNN` IDs | design **Approved**; slice-size check says split | **owner** approves the breakdown |
+| `/sdlc:plan <FEAT> tickets` | [to-tickets](../to-tickets/SKILL.md) | `tickets.md` in the feature folder ([template](../to-tickets/assets/tickets-template.md)) with `FEAT-NNN-TNN` IDs, ACs, dependencies and an initial State per ticket | design **Approved**; slice-size check says split | **owner** approves the breakdown |
 
 Order: **design → review → (tickets)**. `tickets` is skipped when one slice delivers the feature; then `Next` is `/sdlc:build <FEAT> prepare`.
 
@@ -43,8 +43,9 @@ Order: **design → review → (tickets)**. `tickets` is skipped when one slice 
 
 1. **Entry check:** design **Approved**; the slice-size check (`AGENTS.md` §5.5) recommends splitting, or the owner asks.
 2. **Work:** follow [to-tickets](../to-tickets/SKILL.md). Each ticket `FEAT-NNN-TNN` is a vertical slice with its ACs, dependencies and completion criteria, mapped to design §11 order.
-3. **Gate:** the owner approves the breakdown. Publish to a tracker only if the owner chooses one.
+3. **Self-check:** run `check-status.mjs`: every active AC in exactly one ticket, dependencies exist and form no cycle, each State is `READY` or `BLOCKED` as its dependencies say.
+4. **Gate:** the owner approves the breakdown; record `Status: Approved <date> (<owner>)`. Every column except State is then frozen (new work is a new ticket; a withdrawn one is `CANCELLED` with a `Cancelled:` line). Publish to a tracker only if the owner chooses one; `tickets.md` stays the record the validators read.
 
-Planning does not authorize code, migrations, commits or PRs.
+Planning does not authorize code, migrations, commits or PRs. The spec set, design and `tickets.md` share the branch `docs/FEAT-NNN-<slug>`; when the owner asks, open its PR after the last plan gate. Build starts only once it is merged ([Workflow Control §9](../../references/workflow-control.md#9-merged-baseline-and-branches)).
 
 **Handoff:** end with the exit report ([Workflow Control §6](../../references/workflow-control.md#6-exit-report)); `Next` names exactly one command and is not run.

@@ -43,7 +43,7 @@ Write findings with [findings.md](references/findings.md): class (**Blocker**, *
 - the requirement matrix and conformance tables;
 - the findings, Blockers first;
 - what could not be verified and why;
-- **the reviewed SHA** (or "unknown");
+- **the reviewed SHA and the base SHA, in full** (or "unknown"): the parent step writes them into the review record;
 - a verdict: *ready for PR* (no Blocker), or *changes required*.
 
 ## Other review kinds

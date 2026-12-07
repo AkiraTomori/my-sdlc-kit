@@ -21,11 +21,12 @@ Every piece of information has exactly one owner. Others link to it, never resta
 | `docs/features/catalog.md` | Feature list, coverage of REQ/UJ, dependencies and delivery order |
 | `docs/architecture/` | `README.md` (Blueprint set), domain model (INV-), system design (DRV-, QS-, FF-), tech stack (STK-), database design, `decisions/ADR-NNN-*.md`, written by `/sdlc:architect` (§5.8) |
 | `docs/conventions/` | Engineering rules (CV-) and the [test strategy](docs/conventions/test-strategy.md) (CHK-) |
-| `<docs/features>/FEAT-NNN-<slug>/` | The feature's specification set, written by `/sdlc:spec` (§5.7): `spec.md` (behavior, BR/FR/NFR/AC IDs, specification set), `api.md` (AC → operation coverage, errors, compatibility), `data-impact.md` (baseline, changes, invariants, rollout), `ui.md` (screens, state matrix, AC → screen coverage); and `design.md` (slice design; its header holds the owner approval; §2 is the scope boundary) |
+| `docs/environment.md` | Verified commands, services, test harnesses, required CI checks and the enforcement proof, written by `/sdlc:scaffold` (§5.8) |
+| `<docs/features>/FEAT-NNN-<slug>/` | The feature's specification set, written by `/sdlc:spec` (§5.7): `spec.md` (behavior, BR/FR/NFR/AC IDs, specification set), `api.md` (AC → operation coverage, errors, compatibility), `data-impact.md` (baseline, changes, invariants, rollout), `ui.md` (screens, state matrix, AC → screen coverage); `design.md` (slice design; its header holds the owner approval; §2 is the scope boundary); and the **evidence records** (§7): `reviews/<ITEM>-<sha7>.md` written by `/sdlc:review`, `acceptance.md` written by `/sdlc:ship accept` |
 | `<docs/contracts>/` | The editable API contract (`<openapi.yaml>`) and its `README.md` (layout, validate/lint commands). Generated files are not edited by hand |
 | `docs/ui/` | Global UI rules (`README.md`), `tokens.css` and the browser-checked `prototype/`. Features link to it and never redefine it |
 | Code and tests | Implemented and verified behavior. Existing code never implies approval |
-| PRs, commits, issues | Progress, history, deviations, verification and CI evidence, review findings, owner waivers; open defects and deferred findings are **issues** |
+| PRs, commits, issues | Progress, history, deviations, verification and CI evidence, owner waivers of red CI; open defects and deferred findings are **issues**. The PR links the review record instead of restating it |
 
 **Authority when sources disagree:** <owner-signed spec> > <rest of the spec> > <ADR> > <conventions> > <target schema> > <prototype>. When sources conflict, **stop and report**, naming both; never invent a resolution, never rewrite a requirement to match code. If agent memory disagrees with the repository documents, the documents win.
 
@@ -52,7 +53,7 @@ Skills of the `sdlc` plugin (submodule `<path>`) say *how* to do a step; this se
 
 ### 5.1 Stage 0: classify
 
-A project without an approved PRD, catalog and blueprint starts with the foundation phase (§5.8) before any lane B work.
+A project without an approved PRD, catalog, blueprint and environment starts with the foundation phase (§5.8) before any lane B work.
 
 Pick a lane first. If unsure, lane B.
 
@@ -75,9 +76,9 @@ Pick a lane first. If unsure, lane B.
 | 5 | Spike (optional) | Only for a question that could change the design: question, method, evidence, result, consequence in design §9; the owner accepts consequences before code depends on them. Scripts only in `<scripts/spikes>`, never product behavior | **owner** if a decision changes | `/sdlc:verify`, `/sdlc:diagnose` |
 | 6 | Implementation + TDD | Reuse inventory and test plan presented before the first production edit; design §11 done in order, inside §2, test-first; `simplify` pass; self-check requirement matrix all Implemented with tests; focused tests green | owner confirms the plan | `/sdlc:build <ID> prepare` → `run` (runs `implement` with `clean-code`, `tdd`, `simplify`; UI: `frontend-ui-design`, `ui-styling`) |
 | 7 | Verification | `<verify command>` green once at a recorded HEAD (SHA, clean/dirty tree, result, duration, test counts) | — | `/sdlc:build <ID> check` (runs `verify`) |
-| 8 | Review | Independent read-only review against the approved **spec set** (spec.md, api.md + contract, data-impact.md, ui.md) and design: requirement matrix with code and test evidence for every AC/FR/BR in scope, layer conformance, then correctness, data integrity, ownership, authorization, security, contracts, concurrency, recovery, architecture, test gaps and redundant tests, scope deviations. Findings classified; Blockers fixed; **reviewed SHA recorded**. Later commits get a **delta review** (`/sdlc:review <ID> assess` again on `<reviewed-sha>..HEAD`) or an owner waiver in the PR (unreviewed commit range + residual risk + issue) | owner (waiver only) | `/sdlc:review <ID> assess` (runs `code-review`) |
-| 9 | PR | Documents named in design §12 updated when their owned content really changed, never to record progress; deferred and unverified items listed in the PR, issues opened when the owner authorizes; PR body per the [template](.github/pull_request_template.md). Every claim has evidence; what did not run is written as not run | owner asks for the PR | `/sdlc:ship <ID> pr` (runs `pr`) |
-| 10 | Merge and closure | CI green on the PR's last commit, **or** an owner waiver in the PR naming the failing check and test, run ID, reason, tracking issue and accepted risk. The owner merges. No document is updated to record the merge; close or update related issues | **owner merges** | when every slice of a feature is merged: `/sdlc:ship <FEAT> accept` |
+| 8 | Review | Independent read-only review against the approved **spec set** (spec.md, api.md + contract, data-impact.md, ui.md) and design: requirement matrix with code and test evidence for every AC/FR/BR in scope, layer conformance, then correctness, data integrity, ownership, authorization, security, contracts, concurrency, recovery, architecture, test gaps and redundant tests, scope deviations. Findings classified; Blockers fixed; after the owner confirms the verdict, the **review record** `reviews/<ID>-<sha7>.md` is committed on the item's branch. Later commits (including a merge of the base) get a **delta review** (`/sdlc:review <ID> assess` again on `<reviewed-sha>..HEAD`) or an owner **waiver record** (unreviewed range + residual risk). CI fails a PR whose branch names an item without a bound *ready for PR* record | **owner** confirms the verdict | `/sdlc:review <ID> assess` (runs `code-review`) |
+| 9 | PR | Branch named `<type>/<ITEM-ID>-<slug>`. Documents named in design §12 updated when their owned content really changed, never to record progress; deferred and unverified items listed in the PR, issues opened when the owner authorizes; PR body per the [template](.github/pull_request_template.md), linking the review record. Every claim has evidence; what did not run is written as not run | owner asks for the PR | `/sdlc:ship <ID> pr` (runs `pr`) |
+| 10 | Merge and closure | CI green on the PR's last commit, **or** an owner waiver in the PR naming the failing check and test, run ID, reason, tracking issue and accepted risk. The owner merges. No document is updated to record the merge; close or update related issues. When every slice of a feature is merged, `acceptance.md` is written from main and merged through its own PR (`docs/accept-FEAT-NNN`); the feature is accepted when that PR merges | **owner merges**; **owner accepts** the feature | `/sdlc:ship <FEAT> accept` |
 
 Lane A calls capability skills directly (`/sdlc:implement`, `/sdlc:verify`, `/sdlc:ship <branch> pr` or `/sdlc:pr`). `/sdlc:guide` answers "what next?" from the documents' status lines. Outside the table, when needed: `/sdlc:diagnose <symptom>` (hard bug, flaky test; diagnosing is not permission to fix), `/sdlc:plan <FEAT> tickets` (split work; publish to a tracker only when the owner agrees), `/sdlc:handoff <next focus>` (switch sessions).
 
@@ -125,6 +126,7 @@ One approved slice = one PR, unless the owner approves otherwise. These signs ar
 - **Local vs CI:** state what CI runs differently from a local machine. A local green is never reported as CI green; red CI is never called green, or "flaky" without a tracking issue. If a PR touches only paths CI ignores, say CI did not run.
 - **Processes:** note the PID of every long-running process you start (dev servers, watchers, tests, background shells) and stop exactly those. Never kill by name or pattern without verifying the process is yours.
 - Report only checks that actually ran and their real results.
+- **Merged baseline:** an approved document counts for a later phase only once merged. Branches: `docs/foundation`, `chore/scaffold`, `docs/FEAT-NNN-<slug>` (spec set, design, tickets), `<type>/<ITEM-ID>-<slug>` (build to PR), `docs/accept-FEAT-NNN`. Scaffold, spec and build entry checks run `check-baseline.mjs`; a failed fetch is *blocked*, never a fallback to local files.
 
 ### 5.7 Specification phase (stages 1a–1e)
 
@@ -134,7 +136,7 @@ The `spec` skill and its shared references own the procedure (`<path>/plugins/sd
 - **IDs:** `FEAT-NNN` per feature folder; `BR-`, `FR-`, `NFR-`, `AC-` per feature; `OD-NN` per artifact. Never reused or renumbered; withdrawn items are marked, not deleted.
 - **Layer tags:** each AC carries `@api`, `@data`, `@ui` as applicable. They decide which of 1b–1d are Required and what each must cover.
 - **Approval:** only in each artifact's `Status:` line as `Approved YYYY-MM-DD (<owner>)`, after the owner says so. Spec approval does not authorize code, migrations, commits or PRs.
-- **Validator:** `node <path>/plugins/sdlc/scripts/check-spec.mjs <docs/features>` before every spec gate; `--complete` at 1e. <Optional: also run in CI.>
+- **Validator:** `node <path>/plugins/sdlc/scripts/check-spec.mjs <docs/features>` before every spec gate; `--complete` at 1e. CI runs `check-artifacts.mjs` (both validators, every feature) as the required check **SDLC Artifacts Gate** (`.github/workflows/sdlc-artifacts.yml`); a red gate is a red CI under stage 10.
 - **UI prototype:** <required for new screens | only when the owner asks>.
 
 ### 5.8 Foundation phase (once per project; amended as needed)
@@ -152,7 +154,11 @@ The `spec` skill and its shared references own the procedure (`<path>/plugins/sd
 | F9 | Conventions | Every rule has scope and enforcement | **owner** | `/sdlc:architect conventions` |
 | F10 | Tests | Risk → check catalogue; every QS/FF has a check; final blueprint check with no Blocker | **owner** | `/sdlc:architect tests` |
 
-F5, F7 and F8 run only when the Blueprint set marks them Required. Validator: `node <path>/plugins/sdlc/scripts/check-foundation.mjs .` before every foundation gate; `--complete` at F10. Changing an approved foundation document is an amendment at its owning stage; every document that cites a changed ID returns to Draft. Scaffolding the codebase after F10 is a separate, owner-approved task.
+| F11 | Runtime | Layout per building block; toolchain at the stack's versions; services start; setup/run/inner-loop/verify commands ran on a clean checkout | **owner** confirms | `/sdlc:scaffold runtime` |
+| F12 | Test harness | Every scaffold obligation of the test strategy has a harness whose smoke test is discovered, fails on a deliberate assertion and passes when restored | **owner** confirms | `/sdlc:scaffold tests` |
+| F13 | CI | Verify job and every PR-time `CHK-` run in CI; *SDLC Artifacts Gate* and the verify job are **required** on the default branch (read back); a deliberate failure turned the required check red and its restoration green on the draft PR; `environment.md` Approved | **owner** approves; **owner merges** the scaffold PR | `/sdlc:scaffold ci` |
+
+F5, F7 and F8 run only when the Blueprint set marks them Required. Validator: `node <path>/plugins/sdlc/scripts/check-foundation.mjs .` before every foundation gate; `--complete` at F10. F11–F13 work on one branch, `chore/scaffold`, and one PR; lane B build work starts only after it is merged. Changing an approved foundation document is an amendment at its owning stage; every document that cites a changed ID returns to Draft.
 
 ## 6. Tests
 
@@ -162,12 +168,13 @@ The test policy is in the [test strategy](docs/conventions/test-strategy.md). In
 
 Documents hold **durable knowledge only**: intent and approved requirements, intended behavior and acceptance criteria, durable design and decisions, architecture, shared contracts, and these working rules.
 
-1. **No status or progress in documents** (unless the owner explicitly asks): progress, completion reports, remaining work, Done/Blocked, bugs, technical debt, review findings, results of individual test/CI/performance runs, commit/PR/merge history, session notes. The exceptions are the owner's approval line in a design header and the `Status:` line of each specification artifact.
-2. **Report, don't persist.** Defects, findings, verification outcomes and unfinished work go in the response and the PR. Long-term tracking is an issue, only when authorized, never mirrored in a document.
+1. **No status or progress in documents** (unless the owner explicitly asks): progress, completion reports, remaining work, Done/Blocked, bugs, technical debt, results of individual test/CI/performance runs, commit/PR/merge history, session notes. The exceptions are the owner's approval line in a design header, the `Status:` line of each specification artifact, each ticket's State in `tickets.md` (checked against evidence by `check-status.mjs`), and the evidence records below.
+2. **Report, don't persist.** Defects, verification outcomes and unfinished work go in the response and the PR. Long-term tracking is an issue, only when authorized, never mirrored in a document.
+   **Evidence records** are the one narrow exception: a review record (`reviews/<ITEM>-<sha7>.md`) and the feature's `acceptance.md`. Each records the outcome of a gate the owner confirmed, is bound to a full commit SHA, and is never edited afterwards (a later review is a new file). They are not progress notes: nothing is written into them while work is under way.
 3. **Change a document only when its owned content changes:** an approved requirement changes; documented behavior or a contract was wrong and the correction is authorized; an architectural decision changes; or a durable clarification is needed for future work. A defect does not by itself change a requirement.
 4. **<Documents only the owner edits>:** agents read and cite them; propose any inconsistency in the response.
 5. **One owner per fact.** Find the owner and extend it; link instead of restating.
-6. **No journals or trackers.** No progress logs, review registers, status dashboards, deferred-finding registers, or new files just because something needs reporting.
+6. **No journals or trackers.** No progress logs, status dashboards, deferred-finding registers, or new files just because something needs reporting. Evidence records (rule 2) are one file per confirmed gate, not a register.
 7. **Open owner questions** live in the document they would change (e.g. an undecided D item in design §3), or in the response when no document owns them.
 8. **Be concise.** A proposal never counts as approval.
 

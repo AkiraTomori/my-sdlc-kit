@@ -1,0 +1,178 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { main } from '../plugins/sdlc/scripts/check-baseline.mjs';
+
+const project = fileURLToPath(new URL('./fixtures/project', import.meta.url));
+const feature = fileURLToPath(new URL('./fixtures/features/FEAT-001-password-reset', import.meta.url));
+const FEAT = 'docs/features/FEAT-001-password-reset';
+const REVIEW = readFileSync(join(feature, 'reviews/FEAT-001-1111111.md'), 'utf8');
+const DESIGN = '# Design: password reset\n\n**APPROVED 2026-12-04** · review round 2\n\n## 1. Objective\n';
+const tickets = (t1, t2) => `# FEAT-001: Password reset — Tickets
+
+> **Status:** Approved 2026-12-05 (owner)
+
+## 1. Tickets
+
+| Ticket | Title | ACs | Depends on | State |
+|---|---|---|---|---|
+| FEAT-001-T01 | Request a reset link | AC-001 | none | ${t1} |
+| FEAT-001-T02 | Use the link once | AC-002 | FEAT-001-T01 | ${t2} |
+`;
+const t01Review = REVIEW.replaceAll('1111111111111111111111111111111111111111', 'a'.repeat(40))
+  .replace('1111111', 'aaaaaaa')
+  .replace('**Item:** FEAT-001', '**Item:** FEAT-001-T01')
+  .replace(/^\| (AC-002|FR-002|BR-001) .*\n/gm, '');
+
+// A bare "origin" and a clone of it; `merge` commits on main and pushes, like merging a PR.
+function setup({ remote = true } = {}) {
+  const top = mkdtempSync(join(tmpdir(), 'check-baseline-'));
+  const root = join(top, 'work');
+  const run = (cwd, ...a) => execFileSync('git', ['-C', cwd, ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  mkdirSync(root);
+  run(root, 'init', '-q', '-b', 'main');
+  for (const [k, v] of [['user.email', 't@example.com'], ['user.name', 't'], ['commit.gpgsign', 'false']]) run(root, 'config', k, v);
+  if (remote) {
+    run(top, 'init', '-q', '--bare', '-b', 'main', 'origin.git');
+    run(root, 'remote', 'add', 'origin', join(top, 'origin.git'));
+  }
+  const write = (path, text) => {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), text);
+  };
+  const commit = (msg) => {
+    run(root, 'add', '-A');
+    run(root, 'commit', '-q', '--allow-empty', '-m', msg);
+  };
+  const merge = (msg) => {
+    commit(msg);
+    if (remote) run(root, 'push', '-q', 'origin', 'main');
+  };
+  // The foundation without environment.md, and the feature with its claims pointed at this PRD.
+  cpSync(project, root, { recursive: true });
+  rmSync(join(root, 'docs/environment.md'));
+  const out = (argv) => {
+    const lines = [];
+    const { log, error } = console;
+    console.log = (...a) => lines.push(a.join(' '));
+    console.error = (...a) => lines.push(a.join(' '));
+    try {
+      return { code: main([...argv, root], {}), out: lines.join('\n') };
+    } finally {
+      console.log = log;
+      console.error = error;
+    }
+  };
+  const addFeature = () => {
+    cpSync(feature, join(root, FEAT), { recursive: true });
+    rmSync(join(root, FEAT, 'reviews'), { recursive: true });
+    rmSync(join(root, FEAT, 'acceptance.md'));
+    write(`${FEAT}/spec.md`, readFileSync(join(feature, 'spec.md'), 'utf8').replaceAll('REQ-004', 'REQ-001'));
+    write(`${FEAT}/design.md`, DESIGN);
+  };
+  return { root, write, commit, merge, out, addFeature, envText: readFileSync(join(project, 'docs/environment.md'), 'utf8'), done: () => rmSync(top, { recursive: true, force: true }) };
+}
+
+test('no remote: the check is blocked and does not read local files', () => {
+  const s = setup({ remote: false });
+  try {
+    s.commit('foundation');
+    const r = s.out([]);
+    assert.equal(r.code, 3);
+    assert.match(r.out, /^BLOCKED cannot refresh origin\/main/m);
+  } finally {
+    s.done();
+  }
+});
+
+test('an approved document counts only once it is merged', () => {
+  const s = setup();
+  try {
+    s.merge('foundation');
+    assert.equal(s.out(['--blueprint']).code, 0, 'the blueprint is merged: scaffold may start');
+    s.write('docs/environment.md', s.envText);
+    s.commit('environment approved, on a branch only');
+    const r = s.out([]);
+    assert.equal(r.code, 1);
+    assert.match(r.out, /environment.md is not Approved on the baseline: merge the scaffold PR first/);
+    s.merge('scaffold PR merged');
+    assert.equal(s.out([]).code, 0);
+  } finally {
+    s.done();
+  }
+});
+
+test('build of a feature needs its spec set and design merged', () => {
+  const s = setup();
+  try {
+    s.write('docs/environment.md', s.envText);
+    s.merge('foundation and scaffold');
+    s.addFeature();
+    s.commit('spec and design, not merged');
+    const r = s.out(['--item', 'FEAT-001']);
+    assert.equal(r.code, 1);
+    assert.match(r.out, /FEAT-001: no feature folder on the baseline/);
+    s.merge('spec and plan PR merged');
+    assert.equal(s.out(['--item', 'FEAT-001']).code, 0);
+  } finally {
+    s.done();
+  }
+});
+
+test('build of a ticket needs it READY and its dependencies DONE on the baseline', () => {
+  const s = setup();
+  try {
+    s.write('docs/environment.md', s.envText);
+    s.addFeature();
+    s.write(`${FEAT}/tickets.md`, tickets('READY', 'BLOCKED'));
+    s.merge('spec, plan and tickets merged');
+    assert.equal(s.out(['--item', 'FEAT-001-T01']).code, 0);
+    const r = s.out(['--item', 'FEAT-001-T02']);
+    assert.equal(r.code, 1);
+    assert.match(r.out, /State on the baseline is BLOCKED/);
+    assert.match(r.out, /dependency FEAT-001-T01 is READY on the baseline, not DONE/);
+    assert.match(s.out(['--item', 'FEAT-001']).out, /build a ticket/);
+    // T01's PR merges: its review record and DONE land on main together.
+    s.write(`${FEAT}/reviews/FEAT-001-T01-aaaaaaa.md`, t01Review);
+    s.write(`${FEAT}/tickets.md`, tickets('DONE', 'READY'));
+    s.merge('T01 merged');
+    assert.equal(s.out(['--item', 'FEAT-001-T02']).code, 0);
+  } finally {
+    s.done();
+  }
+});
+
+test('a local spec that differs from the merged one is reported; ticket states are not', () => {
+  const s = setup();
+  try {
+    s.write('docs/environment.md', s.envText);
+    s.addFeature();
+    s.write(`${FEAT}/tickets.md`, tickets('READY', 'BLOCKED'));
+    s.merge('merged');
+    s.write(`${FEAT}/tickets.md`, tickets('IN-PROGRESS', 'BLOCKED'));
+    assert.doesNotMatch(s.out(['--item', 'FEAT-001-T01']).out, /WARN/);
+    s.write(`${FEAT}/spec.md`, readFileSync(join(s.root, FEAT, 'spec.md'), 'utf8') + '\nLocal edit.\n');
+    const r = s.out(['--item', 'FEAT-001-T01']);
+    assert.equal(r.code, 0);
+    assert.match(r.out, /WARN  spec.md in the working tree differs from the baseline/);
+  } finally {
+    s.done();
+  }
+});
+
+test('bad usage and an unknown ref', () => {
+  const s = setup();
+  try {
+    s.merge('foundation');
+    assert.equal(s.out(['--item']).code, 2);
+    assert.equal(s.out(['--blueprint', '--item', 'FEAT-001']).code, 2);
+    assert.equal(s.out(['--ref', 'origin/nope', '--no-fetch']).code, 3);
+    assert.equal(s.out(['--item', 'FEAT-1']).code, 1);
+  } finally {
+    s.done();
+  }
+});

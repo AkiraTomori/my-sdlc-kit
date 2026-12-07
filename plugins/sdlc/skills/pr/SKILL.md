@@ -14,7 +14,7 @@ disable-model-invocation: true
 3. Open or update the PR without merging, rewriting history or modifying protected branches unless explicitly authorized.
 4. Use the project's PR template when there is one. Describe observable change, the approved scope or lane, deviations from it, dependencies, validation that actually ran (with its commit SHA), missing checks and material risk.
 5. List review findings by class and the reviewed SHA. Commits made after it need a delta review, or an explicit owner waiver stating the unreviewed range and residual risk.
-6. Leave follow-up decisions and deferred findings in the PR; open issues for them only when the owner authorizes it. Do not record progress or PR history in project documents. Never call failing CI green, or flaky without a tracking issue; merging stays with the owner.
+6. Leave follow-up decisions and deferred findings in the PR; open issues for them only when the owner authorizes it. Do not record progress or PR history in project documents; the only exception is the evidence records the workflow writes (review records and `acceptance.md`), which the PR links. Never call failing CI green, or flaky without a tracking issue; merging stays with the owner.
 
 Documentation, code, schema, data migrations and deploys have distinct risk profiles. A PR does not by itself authorize a database operation or production deployment.
 

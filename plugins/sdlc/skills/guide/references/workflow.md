@@ -7,28 +7,29 @@
 /sdlc:<skill> <scope>              a capability skill, called on its own
 ```
 
-- `<phase>` is one of `product`, `architect`, `spec`, `plan`, `build`, `review`, `ship`. `guide` takes a question.
-- `<ID>` is a feature `FEAT-NNN`, a ticket `FEAT-NNN-TNN`, or (review and ship, lane A) a branch. `product` and `architect` take no ID.
+- `<phase>` is one of `product`, `architect`, `scaffold`, `spec`, `plan`, `build`, `review`, `ship`. `guide` takes a question.
+- `<ID>` is a feature `FEAT-NNN`, a ticket `FEAT-NNN-TNN`, or (review and ship, lane A) a branch. `product`, `architect` and `scaffold` take no ID.
 - One invocation runs one step. Every step ends with an exit report whose `Next` line names exactly one command, which is **not** run for you.
 
 ## 2. Phases
 
 ```
-product ──► architect ──► spec ──► plan ──► build ──► review ──► ship pr ──► (owner merges)
-(once per project)        (per feature, in catalog order)  ▲         │                   │
-                                                           └─────────┘                   ▼
-                                                     Blockers: build run      ship accept ──► next feature's spec
+product ──► architect ──► scaffold ──► spec ──► plan ──► build ──► review ──► ship pr ──► (owner merges)
+(once per project)                     (per feature, in catalog order)  ▲         │                   │
+                                                                        └─────────┘                   ▼
+                                                                  Blockers: build run      ship accept ──► next feature's spec
 ```
 
 | Phase | Invocation | Steps, in order | Main result |
 |---|---|---|---|
 | Product | `/sdlc:product <step>` | `proposal` → `prd` → `catalog` (`check`) | chosen direction, PRD, feature catalog |
 | Architect | `/sdlc:architect <step>` | `domain` → `system`* → `stack` → `data`* → `ui`* → `conventions` → `tests` | blueprint, ADRs, UI prototype, test strategy |
+| Scaffold | `/sdlc:scaffold <step>` | `runtime` → `tests` → `ci` | runnable codebase, proven harnesses, required CI with an enforcement proof; `docs/environment.md`; scaffold PR merged |
 | Spec | `/sdlc:spec <FEAT> <step>` | `behavior` → `api`* → `data`* → `ui`* → `check` | spec set with traceable IDs |
 | Plan | `/sdlc:plan <FEAT> <step>` | `design` → `review` → `tickets`* | approved design (+ tickets) |
 | Build | `/sdlc:build <FEAT\|TICKET> <step>` | `prepare` → `run` → `check` | reuse inventory, test plan, test-first code, verification |
-| Review | `/sdlc:review <FEAT\|TICKET\|branch> assess` | `assess` (again after every fix, as a delta) | requirement matrix, findings, reviewed SHA, verdict |
-| Ship | `/sdlc:ship <FEAT\|TICKET\|branch> <step>` | `pr`; per feature `accept` | PR (owner merges); accepted feature |
+| Review | `/sdlc:review <FEAT\|TICKET\|branch> assess` | `assess` (again after every fix, as a delta) | requirement matrix, findings, verdict; review record `reviews/<ID>-<sha7>.md` bound to the reviewed SHA |
+| Ship | `/sdlc:ship <FEAT\|TICKET\|branch> <step>` | `pr`; per feature `accept` | PR (owner merges); `acceptance.md`, merged by its own PR |
 
 \* applies only when recorded as Required (architect: Blueprint set; spec: Specification set; plan: slice-size check).
 
@@ -71,6 +72,7 @@ Every workflow step follows the same contract ([Workflow Control](../../../refer
 ```
 /sdlc:product proposal → prd → catalog
 /sdlc:architect domain → system → stack → data → ui → conventions → tests
+/sdlc:scaffold runtime → tests → ci   (owner merges the scaffold PR)
 /sdlc:spec FEAT-001 behavior → api → data → ui → check
 /sdlc:plan FEAT-001 design → review
 /sdlc:build FEAT-001 prepare → run → check

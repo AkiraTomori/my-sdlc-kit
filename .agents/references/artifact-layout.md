@@ -19,6 +19,7 @@ docs/
   conventions/
     <concern>.md                  CV- rules and their enforcement                  (owner: architect conventions)
     test-strategy.md              test policy and CHK- catalogue                   (owner: architect tests)
+  environment.md                  verified commands, harnesses, required CI, proof (owner: scaffold)
   contracts/
     README.md                     layout, entry points, validate/lint commands    (owner: spec api step)
     openapi.yaml                  the editable API contract (or a split layout)    (owner: spec api step)
@@ -37,7 +38,9 @@ docs/
       ui.md                       screens, state matrix, AC→screen coverage        (owner: spec ui)
       ui-prototype/               optional HTML/CSS/JS demonstration               (owner: spec ui)
       design.md                   slice design, D-list, test budget, work order    (owner: plan design/review)
-      tickets.md                  FEAT-NNN-TNN tickets, when the work is split     (owner: plan tickets)
+      tickets.md                  FEAT-NNN-TNN tickets, ACs, dependencies, State   (owner: plan tickets; State: build/review/ship)
+      reviews/<ITEM>-<sha7>.md    evidence: one confirmed review of one SHA        (owner: review assess)
+      acceptance.md               evidence: AC → merged PR → passing test on main  (owner: ship accept)
 ```
 
 Rules:
@@ -45,4 +48,5 @@ Rules:
 - Templates for these files live in the plugin (`skills/spec/assets/`, `templates/`). Copy the template; never invent a new layout for a single feature.
 - A feature artifact that does not apply is **not created**. Its absence is explained by the Specification Set table in `spec.md`, not by an empty file.
 - Generated files (bundled contracts, generated clients, ORM output) are derived. Edit the source, never the derived file.
-- No status, progress, test results or review findings in any of these documents. The only status a document carries is its own `Status:` line.
+- No status, progress, test results or review findings in any of these documents. The only status a document carries is its own `Status:` line, and in `tickets.md` each ticket's State, which the validators check against evidence ([Workflow Control §7](workflow-control.md#7-work-item-state)).
+- **Evidence records** are the one exception: `reviews/*.md` and `acceptance.md`. Each is bound to a commit SHA, written only after the owner confirms at a gate, and never edited (a later review is a new file). They hold the confirmed outcome of a gate, not progress notes; `check-evidence.mjs` validates them.

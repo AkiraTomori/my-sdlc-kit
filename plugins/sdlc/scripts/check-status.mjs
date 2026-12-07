@@ -1,0 +1,193 @@
+#!/usr/bin/env node
+// Check the declared state of every ticket (tickets.md) against the evidence on disk, and derive each
+// feature's stage. A declared state is a claim: DONE needs a "ready for PR" review record, a started
+// ticket needs an approved design, approved tickets and DONE dependencies, an accepted feature needs
+// every ticket DONE or CANCELLED.
+// Usage: node check-status.mjs <project-root> [features-root]
+// Exit code 1 when any error is found. No dependencies; Node >= 18.
+
+import { existsSync, readFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { checkFeature, featureDirs, parseStatus } from './check-spec.mjs';
+import { checkFeatureEvidence, tableRows } from './check-evidence.mjs';
+
+export const STATES = ['READY', 'BLOCKED', 'IN-PROGRESS', 'IN-REVIEW', 'DONE', 'CANCELLED'];
+const STARTED = new Set(['IN-PROGRESS', 'IN-REVIEW', 'DONE']);
+const TICKET_RE = /^(FEAT-\d{3,})-T\d{2,}$/;
+const ids = (cell, re) => [...(cell ?? '').matchAll(re)].map((m) => m[0]);
+
+/** Rows of the tickets table: { id, title, acs, deps, state }. */
+export function parseTickets(text) {
+  return tableRows(text, 'Tickets').map(([id, title, acs, deps, state]) => ({
+    id,
+    title,
+    acs: ids(acs, /\bAC-\d{3,}\b/g),
+    deps: ids(deps, /\bFEAT-\d{3,}-T\d{2,}\b/g),
+    state,
+  }));
+}
+
+/** "APPROVED YYYY-MM-DD" in the design header (first lines before the first section). */
+export function designApproved(text) {
+  const header = text.split(/^## /m)[0];
+  return /\bAPPROVED \d{4}-\d{2}-\d{2}\b/.test(header);
+}
+
+function cycles(tickets) {
+  const deps = new Map(tickets.map((t) => [t.id, t.deps]));
+  const state = new Map();
+  const found = [];
+  const visit = (id, path) => {
+    if (state.get(id) === 'done') return;
+    if (state.get(id) === 'open') {
+      found.push([...path.slice(path.indexOf(id)), id].join(' → '));
+      return;
+    }
+    state.set(id, 'open');
+    for (const d of deps.get(id) ?? []) if (deps.has(d)) visit(d, [...path, id]);
+    state.set(id, 'done');
+  };
+  for (const t of tickets) visit(t.id, []);
+  return found;
+}
+
+/**
+ * Check one feature's tickets against its evidence. `model` is check-spec's ID model; `evidence` is
+ * check-evidence's result for the folder. Also returns the feature's derived stage.
+ */
+export function checkFeatureStatus(dir, model, evidence, { environmentApproved } = {}) {
+  const errors = [];
+  const warnings = [];
+  const info = [];
+  const read = (f) => (existsSync(join(dir, f)) ? readFileSync(join(dir, f), 'utf8') : null);
+  const design = read('design.md');
+  const approvedDesign = design !== null && designApproved(design);
+  const ticketsText = read('tickets.md');
+  const reviews = evidence?.reviews ?? [];
+  const readyReview = (item) => reviews.some((r) => r.item === item && r.verdict === 'ready for PR');
+
+  let tickets = [];
+  if (ticketsText !== null) {
+    const st = parseStatus(ticketsText);
+    if (st.kind === 'missing' || st.kind === 'invalid') errors.push('tickets.md: Status must be "Draft" or "Approved YYYY-MM-DD (owner)"');
+    tickets = parseTickets(ticketsText);
+    if (tickets.length === 0) errors.push('tickets.md: "## 1. Tickets" table has no rows');
+    const byId = new Map();
+    for (const t of tickets) {
+      const m = t.id?.match(TICKET_RE);
+      if (!m) errors.push(`tickets.md: "${t.id}" is not a FEAT-NNN-TNN ticket ID`);
+      else if (model?.featId && m[1] !== model.featId) errors.push(`tickets.md: ${t.id} is not in ${model.featId}`);
+      if (byId.has(t.id)) errors.push(`tickets.md: duplicate ticket ${t.id}`);
+      byId.set(t.id, t);
+      if (!STATES.includes(t.state)) errors.push(`tickets.md: ${t.id} state "${t.state}" must be one of ${STATES.join(', ')}`);
+    }
+    for (const c of cycles(tickets)) errors.push(`tickets.md: dependency cycle ${c}`);
+
+    // AC ownership: every active AC in exactly one live ticket.
+    const owner = new Map();
+    for (const t of tickets) {
+      for (const ac of t.acs) {
+        if (model && !model.allAc.has(ac)) errors.push(`tickets.md: ${t.id} cites ${ac}, which is not in spec.md`);
+        if (t.state === 'CANCELLED') continue;
+        if (owner.has(ac)) errors.push(`tickets.md: ${ac} is in both ${owner.get(ac)} and ${t.id}`);
+        owner.set(ac, t.id);
+      }
+    }
+    for (const ac of model?.activeAc ?? []) if (!owner.has(ac)) errors.push(`tickets.md: ${ac} is in no ticket that is not CANCELLED`);
+
+    // Declared state against evidence.
+    const approvedTickets = st.kind === 'approved';
+    for (const t of tickets) {
+      const missing = [];
+      for (const d of t.deps) {
+        if (d === t.id) errors.push(`tickets.md: ${t.id} depends on itself`);
+        else if (!byId.has(d)) errors.push(`tickets.md: ${t.id} depends on ${d}, which is not a ticket of this feature`);
+        else if (byId.get(d).state !== 'DONE') missing.push(`${d} (${byId.get(d).state})`);
+      }
+      if (t.state === 'READY' && missing.length) errors.push(`tickets.md: ${t.id} is READY but depends on ${missing.join(', ')}; it is BLOCKED`);
+      if (t.state === 'BLOCKED' && t.deps.length && !missing.length) warnings.push(`tickets.md: ${t.id} is BLOCKED but every dependency is DONE; it is READY`);
+      if (STARTED.has(t.state)) {
+        if (missing.length) errors.push(`tickets.md: ${t.id} is ${t.state} but depends on ${missing.join(', ')}`);
+        if (!approvedTickets) errors.push(`tickets.md: ${t.id} is ${t.state} but the ticket breakdown is not Approved`);
+        if (!approvedDesign) errors.push(`tickets.md: ${t.id} is ${t.state} but design.md is not APPROVED`);
+        if (environmentApproved === false) errors.push(`tickets.md: ${t.id} is ${t.state} but docs/environment.md is not Approved (scaffold)`);
+      }
+      if (t.state === 'DONE' && !readyReview(t.id)) errors.push(`tickets.md: ${t.id} is DONE but has no review record with "ready for PR"`);
+      if (t.state === 'CANCELLED' && !new RegExp(`^- \\*\\*Cancelled:\\*\\*`, 'm').test(ticketDetails(ticketsText, t.id))) {
+        errors.push(`tickets.md: ${t.id} is CANCELLED without a "- **Cancelled:** YYYY-MM-DD (owner): reason" line in its details`);
+      }
+    }
+  }
+
+  // Review records name real tickets, and a full ticket review lists the ticket's ACs.
+  const ticketIds = new Map(tickets.map((t) => [t.id, t]));
+  for (const r of reviews) {
+    if (!r.item || !TICKET_RE.test(r.item)) continue;
+    const t = ticketIds.get(r.item);
+    if (!t) {
+      errors.push(`reviews/${r.file}: ${r.item} is not a ticket in tickets.md`);
+      continue;
+    }
+    if (r.kind === 'full' && r.listed) {
+      for (const ac of t.acs) if (!r.listed.has(ac)) errors.push(`reviews/${r.file}: full review of ${r.item} does not list ${ac}`);
+    }
+  }
+
+  if (evidence?.accepted) {
+    const open = tickets.filter((t) => t.state !== 'DONE' && t.state !== 'CANCELLED');
+    if (open.length) errors.push(`acceptance.md: Approved but ${open.map((t) => `${t.id} (${t.state})`).join(', ')} not DONE or CANCELLED`);
+  }
+
+  // Derived stage: what the evidence says, independent of any declaration.
+  let stage;
+  if (evidence?.accepted) stage = 'accepted';
+  else if (evidence?.acceptanceDraft) stage = 'accepting';
+  else if (tickets.length && tickets.every((t) => t.state === 'DONE' || t.state === 'CANCELLED')) stage = 'built (ready to accept)';
+  else if (!tickets.length && readyReview(model?.featId)) stage = 'reviewed (ready for PR or merged)';
+  else if (approvedDesign) stage = tickets.length ? `building (${tickets.filter((t) => t.state === 'DONE').length}/${tickets.filter((t) => t.state !== 'CANCELLED').length} tickets DONE)` : 'building';
+  else if (design !== null) stage = 'planning';
+  else if (model?.specStatus?.kind === 'approved') stage = 'specified';
+  else stage = 'specifying';
+  info.push(`stage: ${stage}`);
+  return { errors, warnings, info, stage, tickets };
+}
+
+function ticketDetails(text, id) {
+  const parts = text.split(/^### /m);
+  const part = parts.find((p) => p.startsWith(`${id}:`) || p.startsWith(`${id} `));
+  return part ?? '';
+}
+
+/** Whether docs/environment.md exists and is Approved (undefined when there is no docs/ at all). */
+export function environmentState(root) {
+  const p = join(root, 'docs/environment.md');
+  if (!existsSync(join(root, 'docs'))) return undefined;
+  return existsSync(p) && parseStatus(readFileSync(p, 'utf8')).kind === 'approved';
+}
+
+export function main(argv, env = process.env) {
+  if (argv.length < 1 || argv.length > 2 || argv.some((a) => a.startsWith('-'))) {
+    console.error('usage: check-status.mjs <project-root> [features-root]');
+    return 2;
+  }
+  const [root, featuresRel = env.SDLC_FEATURES_ROOT || 'docs/features'] = argv;
+  const featuresAbs = join(root, featuresRel);
+  const environmentApproved = environmentState(root);
+  let failed = false;
+  for (const dir of existsSync(featuresAbs) ? featureDirs(featuresAbs) : []) {
+    const { model } = checkFeature(dir);
+    const evidence = model ? checkFeatureEvidence(dir, model) : undefined;
+    const r = checkFeatureStatus(dir, model, evidence, { environmentApproved });
+    const name = basename(dir);
+    for (const e of r.errors) console.log(`ERROR ${name}: ${e}`);
+    for (const w of r.warnings) console.log(`WARN  ${name}: ${w}`);
+    console.log(`INFO  ${name}: stage ${r.stage}${r.tickets.length ? ` · ${r.tickets.map((t) => `${t.id} ${t.state}`).join(', ')}` : ''}`);
+    failed ||= r.errors.length > 0;
+  }
+  return failed ? 1 : 0;
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  process.exitCode = main(process.argv.slice(2));
+}

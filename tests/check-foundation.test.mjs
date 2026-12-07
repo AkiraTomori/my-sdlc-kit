@@ -113,3 +113,48 @@ test('approval order is enforced along the whole chain', () => {
   assert.ok(hasError(variant({ 'docs/product/PRD.md': (t) => t.replace('Approved 2026-11-21 (owner)', 'Draft') }), /catalog\.md is Approved but docs\/product\/PRD\.md is not/));
   assert.ok(hasError(variant({ 'docs/architecture/tech-stack.md': (t) => t.replace('Approved 2026-11-25', 'Approved 2026-11-23') }), /tech-stack\.md was approved \(2026-11-23\) before docs\/architecture\/system-design\.md/));
 });
+
+// ---- environment.md (scaffold)
+const ENV = 'docs/environment.md';
+const draft = (t) => t.replace(/^> \*\*Status:.*$/m, '> **Status:** Draft');
+
+test('the blueprint is complete without environment.md; scaffold comes after it', () => {
+  assert.deepEqual(variant({ [ENV]: null }, { complete: true }).errors, []);
+});
+
+test('every scaffold obligation needs a harness row', () => {
+  const r = variant({ [ENV]: (t) => t.replace(/^\| static \| eslint .*\n/m, '') });
+  assert.ok(hasError(r, /scaffold obligation "static" .* no row in §4/));
+  const d = variant({ [ENV]: (t) => draft(t).replace(/^\| static \| eslint .*\n/m, '') });
+  assert.ok(!hasError(d, /scaffold obligation/), 'a Draft environment reports gaps as info');
+  assert.ok(d.info.some((i) => /scaffold obligation "static"/.test(i)));
+});
+
+test('a CHK that runs on PR must be wired into a harness or CI job', () => {
+  const r = variant({ [ENV]: (t) => t.replace(/CHK-002/g, 'none') });
+  assert.ok(hasError(r, /CHK-002 runs on PR but no §4 harness or §5 CI job runs it/));
+});
+
+test('the SDLC Artifacts Gate must be a required check', () => {
+  const r = variant({ [ENV]: (t) => t.replace('| `check-artifacts.mjs` | yes |', '| `check-artifacts.mjs` | no |') });
+  assert.ok(hasError(r, /no required "SDLC Artifacts Gate"/));
+});
+
+test('the enforcement proof needs a failed and a passed run', () => {
+  const r = variant({ [ENV]: (t) => t.replace(/^\| deliberate failure .*\n/m, '') });
+  assert.ok(hasError(r, /Enforcement proof needs/));
+  const h = variant({ [ENV]: (t) => t.replace('deliberate failure failed; restored passed', 'discovered; passes') });
+  assert.ok(hasError(h, /Proof does not show a deliberate failure/));
+});
+
+test('commands must have passed, a verify command must exist, and no placeholder may remain', () => {
+  assert.ok(hasError(variant({ [ENV]: (t) => t.replace('| `npm ci` | 5555555 | passed |', '| `npm ci` | 5555555 | failed |') }), /command "setup" is not verified/));
+  assert.ok(hasError(variant({ [ENV]: (t) => t.replace('| verify |', '| gate |') }), /no "verify"/));
+  assert.ok(hasError(variant({ [ENV]: (t) => t.replace('| web |', '| <unit> |') }), /still has <placeholders>/));
+});
+
+test('environment.md is approved after the test strategy', () => {
+  const r = variant({ [ENV]: (t) => t.replace('Approved 2026-11-30', 'Approved 2026-11-01') });
+  assert.ok(hasError(r, /environment.md was approved .* before docs\/conventions\/test-strategy.md/));
+  assert.ok(hasError(variant({ [ENV]: (t) => t.replace('## 5. CI', '## 5. Pipelines') }), /section "## N. CI" is missing/));
+});

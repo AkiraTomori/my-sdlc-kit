@@ -7,6 +7,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseStatus } from './check-spec.mjs';
+import { tableRows } from './check-evidence.mjs';
 
 const ID_RE = /\b(?:OPT|G|UJ|REQ|QR|CON|SC|A|DEP|FEAT|INV|DRV|QS|FF|ADR|STK|CHK)-\d+\b/g;
 const idsIn = (s) => [...(s ?? '').matchAll(ID_RE)].map((m) => m[0]);
@@ -74,6 +75,7 @@ export function checkFoundation(root, { complete = false } = {}) {
     data: 'docs/architecture/database-design.md',
     ui: 'docs/ui/README.md',
     tests: 'docs/conventions/test-strategy.md',
+    environment: 'docs/environment.md',
   };
   const text = Object.fromEntries(Object.entries(P).map(([k, p]) => [k, read(join(root, p))]));
   const status = {};
@@ -309,6 +311,43 @@ export function checkFoundation(root, { complete = false } = {}) {
     }
   }
 
+  // --- Environment (scaffold)
+  if (text.environment !== null) {
+    const env = text.environment;
+    const approved = status.environment?.kind === 'approved';
+    const gap = (msg) => (approved ? errors : info).push(`${P.environment}: ${msg}`);
+    for (const title of ['Layout', 'Commands', 'Services', 'Test harness', 'CI', 'Enforcement proof']) {
+      if (section(env, title) === null) errors.push(`${P.environment}: section "## N. ${title}" is missing`);
+    }
+    if (approved && /<[^>\n]+>/.test(env.replace(/<!--[\s\S]*?-->/g, '').replace(/`[^`\n]*`/g, ''))) errors.push(`${P.environment}: Approved but still has <placeholders>`);
+    const commands = tableRows(env, 'Commands');
+    if (!commands.some((r) => /verify/i.test(r[0] ?? ''))) gap('§2 Commands has no "verify" (final gate) row');
+    for (const r of commands) if (approved && r[3] !== 'passed') errors.push(`${P.environment}: command "${r[0]}" is not verified as passed`);
+
+    const harness = tableRows(env, 'Test harness');
+    const layers = new Set(harness.map((r) => (r[0] ?? '').toLowerCase()));
+    const obligations = text.tests !== null ? tableRows(text.tests, 'Scaffold obligations') : [];
+    for (const [layer] of obligations) {
+      if (layer && !layer.includes('<') && !layers.has(layer.toLowerCase())) gap(`scaffold obligation "${layer}" from the test strategy has no row in §4 Test harness`);
+    }
+    for (const r of harness) {
+      if (approved && !/fail/i.test(r[4] ?? '')) errors.push(`${P.environment}: harness "${r[0]}" Proof does not show a deliberate failure failing`);
+    }
+
+    const ci = tableRows(env, 'CI');
+    if (!ci.some((r) => r[1] === 'SDLC Artifacts Gate' && /^yes$/i.test(r[4] ?? ''))) gap('§5 CI has no required "SDLC Artifacts Gate" job');
+    const wired = new Set(idsIn([...harness.map((r) => r[5]), ...ci.map((r) => r[3])].join(' ')).filter((i) => i.startsWith('CHK-')));
+    if (text.tests !== null) {
+      for (const [chk, , , , , runs] of tableRows(text.tests, 'Risk and check catalogue')) {
+        if (/^CHK-\d+$/.test(chk ?? '') && /\bPR\b/.test(runs ?? '') && !wired.has(chk)) gap(`${chk} runs on PR but no §4 harness or §5 CI job runs it`);
+      }
+    }
+
+    const proof = tableRows(env, 'Enforcement proof');
+    const proved = (result) => proof.some((r) => r[4] === result && r[1] && r[3] && !r[3].includes('<'));
+    if (!proved('failed') || !proved('passed')) gap('§6 Enforcement proof needs a deliberate-failure run that failed and a restored run that passed, each with commit and run link');
+  }
+
   // --- Convention files
   const convs = [];
   const convDir = join(root, 'docs/conventions');
@@ -323,7 +362,7 @@ export function checkFoundation(root, { complete = false } = {}) {
 
   // --- Approval order
   const required = (k) => (['system', 'data', 'ui'].includes(k) ? blueprint[k] !== 'na' : true);
-  const chain = ['proposal', 'prd', 'catalog', 'archReadme', 'domain', 'system', 'stack', 'data', 'ui', 'conventions', 'tests'];
+  const chain = ['proposal', 'prd', 'catalog', 'archReadme', 'domain', 'system', 'stack', 'data', 'ui', 'conventions', 'tests', 'environment'];
   const st = (k) => (k === 'conventions' ? null : status[k]);
   const name = (k) => P[k] ?? 'docs/conventions/*.md';
   const approvedIn = (k) => {
@@ -347,8 +386,9 @@ export function checkFoundation(root, { complete = false } = {}) {
   }
 
   if (complete) {
+    // --complete is the blueprint gate (/sdlc:architect tests); the environment comes after it (/sdlc:scaffold).
     for (const k of chain) {
-      if (!required(k)) continue;
+      if (!required(k) || k === 'environment') continue;
       const s = approvedIn(k);
       if (s === undefined) errors.push(`${name(k)} is missing`);
       else if (s.kind !== 'approved') errors.push(`${name(k)} is not Approved`);

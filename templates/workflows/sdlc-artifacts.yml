@@ -1,0 +1,72 @@
+# SDLC artifacts gate: validates the product, architecture and feature documents and their evidence
+# records on every PR. On a pull request it also requires, for a branch named after an item
+# (feat/FEAT-003-T02-...), that the item's latest review record says "ready for PR" and is bound to the
+# PR head: commits after the reviewed SHA may only add evidence records.
+#
+# Copy to .github/workflows/sdlc-artifacts.yml, then make the check "SDLC Artifacts Gate" required
+# in the default branch's ruleset (Settings → Rules → Rulesets → Require status checks to pass).
+# Until it is required, the gate is advice that a red run cannot enforce.
+#
+# The validators come from the sdlc-kit submodule at the commit this project pins, so CI runs the same
+# rules as the agent, and updating sdlc-kit changes CI only when the project bumps the submodule.
+#
+# Adapt before use:
+#   - SDLC_KIT_PATH if the submodule is not at tools/sdlc-kit.
+#   - SDLC_FEATURES_ROOT if AGENTS.md sets a feature root other than docs/features.
+#   - push.branches to the project's default branch.
+#   - If the sdlc-kit repository is private, give the job read access to it (see the step below).
+#
+# The workflow has no path filters on purpose: a required check that does not run leaves the PR blocked
+# or, with some settings, passes without evidence. The run takes seconds.
+
+name: SDLC Artifacts
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  merge_group:
+    types: [checks_requested]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sdlc-artifacts-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  artifacts:
+    name: SDLC Artifacts Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SDLC_KIT_PATH: tools/sdlc-kit
+      SDLC_FEATURES_ROOT: docs/features
+    steps:
+      # The PR head itself, not the synthetic merge commit, with full history so reviewed SHAs resolve.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Fetches exactly the commit recorded in the project's gitlink. For a private sdlc-kit repository,
+      # replace this step with `submodules: true` and `token: ${{ secrets.SDLC_KIT_TOKEN }}` on the
+      # checkout above, where SDLC_KIT_TOKEN is a fine-grained token with read access to sdlc-kit.
+      - name: Fetch the pinned sdlc-kit
+        run: |
+          git submodule update --init -- "$SDLC_KIT_PATH"
+          echo "sdlc-kit $(git -C "$SDLC_KIT_PATH" rev-parse HEAD)"
+          node --version
+
+      # A missing validator fails the job (node exits non-zero); it is never treated as a pass.
+      # The SHAs and branch name are empty outside pull requests: after a squash merge the reviewed SHAs
+      # are no longer on main, so push and merge-queue runs check the records' format only.
+      - name: Validate workflow documents
+        env:
+          SDLC_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          SDLC_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          SDLC_HEAD_REF: ${{ github.head_ref }}
+        run: node "$SDLC_KIT_PATH/plugins/sdlc/scripts/check-artifacts.mjs" .

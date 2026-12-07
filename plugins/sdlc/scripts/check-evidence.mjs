@@ -1,0 +1,347 @@
+#!/usr/bin/env node
+// Validate the evidence records of features: review records (reviews/<ITEM>-<sha7>.md, written by
+// /sdlc:review) and acceptance records (acceptance.md, written by /sdlc:ship accept), and bind the
+// latest review of a branch's item to the branch head.
+// Usage: node check-evidence.mjs [--base <rev>] [--head <rev>] [--branch <name>] <project-root> [features-root]
+// Exit code 1 when any error is found. No dependencies; Node >= 18 (git for --head).
+
+import { execFileSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { basename, join, relative, sep } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { checkFeature, featureDirs } from './check-spec.mjs';
+
+export const SHA_RE = /^[0-9a-f]{40}$/;
+const CONFIRMED_RE = /^(\d{4}-\d{2}-\d{2}) \((.+)\)$/;
+const ITEM_RE = /^(FEAT-\d{3,})(?:-T\d{2,})?$/;
+export const KINDS = ['full', 'delta', 'waiver'];
+export const VERDICTS = ['ready for PR', 'changes required'];
+export const MATRIX_STATUS = ['Implemented', 'Partial', 'Missing', 'Incorrect', 'Not verifiable'];
+export const RESULTS = ['passed', 'failed', 'not run'];
+
+/** "> **Field:** value" lines → { field (lower case): value }. */
+export function parseHeader(text) {
+  const out = {};
+  for (const m of text.matchAll(/^>\s*\*\*(.+?):\*\*\s*(.*?)\s*$/gm)) out[m[1].toLowerCase()] = m[2];
+  return out;
+}
+
+/**
+ * Rows of the first Markdown table under the heading "<title>" (any level, optional "N. " prefix),
+ * as arrays of trimmed cells; the header row and the rule are skipped.
+ */
+export function tableRows(text, title) {
+  const rows = [];
+  let level = 0;
+  let state = 'seek'; // seek → header → body → done
+  let fence = false;
+  for (const line of text.split('\n')) {
+    if (/^\s*```/.test(line)) fence = !fence;
+    if (fence) continue;
+    const h = line.match(/^(#{1,6})\s+(?:\d+\.\s+)?(.+?)\s*$/);
+    if (h) {
+      if (level && h[1].length <= level) break;
+      if (!level && h[2].toLowerCase() === title.toLowerCase()) level = h[1].length;
+      continue;
+    }
+    if (!level) continue;
+    const isRow = line.trim().startsWith('|');
+    if (state === 'body' && !isRow) break;
+    if (!isRow) continue;
+    const cells = line.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+    if (state === 'seek') state = 'header';
+    else if (state === 'header' && cells.every((c) => /^:?-+:?$/.test(c))) state = 'body';
+    else if (state === 'body') rows.push(cells);
+  }
+  return rows;
+}
+
+function sectionBody(text, title) {
+  const m = text.split(/^## /m).find((part) => part.replace(/^\d+\.\s+/, '').toLowerCase().startsWith(title.toLowerCase()));
+  return m === undefined ? null : m.slice(m.indexOf('\n') + 1).replace(/<!--[\s\S]*?-->/g, '');
+}
+
+const isNone = (body) => body !== null && /^\s*None\.?\s*$/.test(body);
+
+/** Parse and check one review record. `model` is check-spec's ID model of the feature. */
+export function checkReview(file, text, model) {
+  const errors = [];
+  const where = `reviews/${basename(file)}`;
+  const h = parseHeader(text);
+  const rec = { file: basename(file), item: h.item, kind: h.kind, reviewed: h.reviewed, base: h.base, verdict: h.verdict };
+
+  const item = h.item?.match(ITEM_RE);
+  if (!item) errors.push(`${where}: Item must be FEAT-NNN or FEAT-NNN-TNN`);
+  else if (model?.featId && item[1] !== model.featId) errors.push(`${where}: Item ${h.item} is not in ${model.featId}`);
+  if (!KINDS.includes(h.kind)) errors.push(`${where}: Kind must be one of ${KINDS.join(', ')}`);
+  if (!SHA_RE.test(h.reviewed ?? '')) errors.push(`${where}: Reviewed must be a full 40-character commit SHA`);
+  if (!SHA_RE.test(h.base ?? '')) errors.push(`${where}: Base must be a full 40-character commit SHA`);
+  if (!VERDICTS.includes(h.verdict)) errors.push(`${where}: Verdict must be "ready for PR" or "changes required"`);
+  const confirmed = h.confirmed?.match(CONFIRMED_RE);
+  if (!confirmed) errors.push(`${where}: Confirmed must be "YYYY-MM-DD (owner)": the owner confirms the verdict before the record is written`);
+  rec.confirmed = confirmed?.[1];
+  if (item && SHA_RE.test(h.reviewed ?? '') && basename(file) !== `${h.item}-${h.reviewed.slice(0, 7)}.md`) {
+    errors.push(`${where}: file name must be ${h.item}-${h.reviewed.slice(0, 7)}.md`);
+  }
+
+  if (h.kind === 'waiver') {
+    if (!h.risk) errors.push(`${where}: a waiver needs a Risk line naming the unreviewed range's residual risk`);
+    if (h.verdict !== 'ready for PR') errors.push(`${where}: a waiver can only record "ready for PR"`);
+    return { errors, record: rec };
+  }
+
+  const rows = tableRows(text, 'Requirement matrix');
+  if (rows.length === 0) errors.push(`${where}: "## 1. Requirement matrix" has no rows`);
+  const listed = new Set();
+  rec.listed = listed;
+  for (const [id, status] of rows) {
+    if (!/^(AC|FR|BR)-\d{3,}$/.test(id ?? '')) {
+      errors.push(`${where}: matrix row "${id}" is not an AC, FR or BR ID`);
+      continue;
+    }
+    listed.add(id);
+    if (model && !model.allAc.has(id) && !model.allReq.has(id)) errors.push(`${where}: matrix cites ${id}, which is not in spec.md`);
+    if (!MATRIX_STATUS.includes(status)) errors.push(`${where}: ${id} status must be one of ${MATRIX_STATUS.join(', ')}`);
+    if (h.verdict === 'ready for PR' && (status === 'Missing' || status === 'Incorrect')) {
+      errors.push(`${where}: ${id} is ${status} but the verdict is "ready for PR"`);
+    }
+  }
+  if (h.kind === 'full' && item && h.item === model?.featId) {
+    for (const ac of model.activeAc) if (!listed.has(ac)) errors.push(`${where}: full review of ${h.item} does not list ${ac}`);
+  }
+  const findings = sectionBody(text, 'Findings');
+  if (findings === null) errors.push(`${where}: "## 2. Findings" is missing`);
+  else if (h.verdict === 'ready for PR' && /^###\s+B\d+\b/m.test(findings)) {
+    errors.push(`${where}: lists a Blocker but the verdict is "ready for PR"`);
+  }
+  return { errors, record: rec };
+}
+
+/** Check acceptance.md of one feature. `reviews` are the feature's parsed review records. */
+export function checkAcceptance(text, model, reviews = []) {
+  const errors = [];
+  const where = 'acceptance.md';
+  const h = parseHeader(text);
+  const status = h.status ?? '';
+  const approved = status.match(/^Approved (\d{4}-\d{2}-\d{2}) \((.+)\)$/);
+  if (status !== 'Draft' && !approved) errors.push(`${where}: Status must be "Draft" or "Approved YYYY-MM-DD (owner)"`);
+  if (!SHA_RE.test(h['verified at'] ?? '')) errors.push(`${where}: Verified at must be the full SHA of the integrated main branch`);
+
+  const rows = tableRows(text, 'Acceptance matrix');
+  const seen = new Map();
+  for (const [ac, merged, code, test, result] of rows) {
+    if (!/^AC-\d{3,}$/.test(ac ?? '')) {
+      errors.push(`${where}: matrix row "${ac}" is not an AC ID`);
+      continue;
+    }
+    if (seen.has(ac)) errors.push(`${where}: ${ac} is listed twice`);
+    seen.set(ac, result);
+    if (model && !model.allAc.has(ac)) errors.push(`${where}: ${ac} is not in spec.md`);
+    if (!merged || merged === '—' || merged === '-') errors.push(`${where}: ${ac} names no merged PR or commit`);
+    if (!code || code === '—' || code === '-') errors.push(`${where}: ${ac} names no code`);
+    if (!test || test === '—' || test === '-') errors.push(`${where}: ${ac} names no test`);
+    if (!RESULTS.includes(result)) errors.push(`${where}: ${ac} result must be one of ${RESULTS.join(', ')}`);
+  }
+  for (const ac of model?.activeAc ?? []) if (!seen.has(ac)) errors.push(`${where}: ${ac} is missing from the acceptance matrix`);
+
+  if (approved) {
+    for (const [ac, result] of seen) if (result !== 'passed') errors.push(`${where}: Approved but ${ac} is "${result}"`);
+    if (!isNone(sectionBody(text, 'Gaps'))) errors.push(`${where}: Approved but "## 3. Gaps" is not "None"`);
+    if (model && model.specStatus?.kind !== 'approved') errors.push(`${where}: Approved but spec.md is not`);
+    if (!reviews.some((r) => r.verdict === 'ready for PR')) errors.push(`${where}: Approved but the feature has no review record with "ready for PR"`);
+  }
+  return { errors, approved: Boolean(approved) };
+}
+
+/** Check every evidence record of one feature folder. */
+export function checkFeatureEvidence(dir, model) {
+  const errors = [];
+  const reviews = [];
+  const reviewDir = join(dir, 'reviews');
+  if (existsSync(reviewDir)) {
+    for (const name of readdirSync(reviewDir).filter((n) => n.endsWith('.md')).sort()) {
+      const r = checkReview(name, readFileSync(join(reviewDir, name), 'utf8'), model);
+      errors.push(...r.errors);
+      reviews.push(r.record);
+    }
+  }
+  let accepted = false;
+  let acceptanceDraft = false;
+  const acc = join(dir, 'acceptance.md');
+  if (existsSync(acc)) {
+    const r = checkAcceptance(readFileSync(acc, 'utf8'), model, reviews);
+    errors.push(...r.errors);
+    accepted = r.approved;
+    acceptanceDraft = !r.approved;
+  }
+  return { errors, reviews, accepted, acceptanceDraft };
+}
+
+// ---------------------------------------------------------------- binding to the branch head
+
+function makeGit(root) {
+  return (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+}
+
+const tryGit = (git, ...args) => {
+  try {
+    return git(...args);
+  } catch {
+    return null;
+  }
+};
+
+/** Paths a commit after the reviewed SHA may touch without invalidating the review. */
+export function isEvidencePath(path, featuresRel) {
+  const p = path.split(sep).join('/');
+  const root = featuresRel.split(sep).join('/').replace(/\/$/, '');
+  if (!p.startsWith(`${root}/`)) return false;
+  return /^FEAT-\d{3,}[^/]*\/(reviews\/[^/]+\.md|acceptance\.md)$/.test(p.slice(root.length + 1));
+}
+
+/** tickets.md with the State cell of every ticket row blanked: two versions that differ only in states compare equal. */
+export function withoutStates(text) {
+  return text
+    .split('\n')
+    .map((line) => (/^\|\s*FEAT-\d{3,}-T\d{2,}\s*\|/.test(line) ? line.replace(/\|[^|]*\|\s*$/, '| |') : line))
+    .join('\n');
+}
+
+/** Item IDs a branch name declares, e.g. feat/FEAT-003-T02-reset → FEAT-003-T02. */
+export function itemsInBranch(branch) {
+  return [...new Set([...(branch ?? '').matchAll(/FEAT-\d{3,}(?:-T\d{2,})?/g)].map((m) => m[0]))];
+}
+
+/**
+ * The latest review of every item the branch carries must say "ready for PR" and be bound to the head:
+ * its Reviewed SHA is an ancestor of head and commits since then touch only evidence records.
+ * Items come from the branch name and from review records the branch adds or changes.
+ */
+export function checkReviewBinding({ root, featuresRel, head, base, branch, git = makeGit(root) }) {
+  const errors = [];
+  const info = [];
+  const headSha = tryGit(git, 'rev-parse', '--verify', `${head}^{commit}`);
+  if (!headSha) return { errors: [`head ${head} is not a commit in this repository`], info };
+
+  const featuresAbs = join(root, featuresRel);
+  const folders = existsSync(featuresAbs) ? featureDirs(featuresAbs) : [];
+  const folderOf = new Map(folders.map((d) => [basename(d).match(/^FEAT-\d{3,}/)?.[0], d]));
+
+  // Documentation branches (docs/foundation, docs/FEAT-NNN-<slug>, docs/accept-FEAT-NNN) carry no built
+  // item, so their names select no review; in exchange they may change nothing outside docs/.
+  const docsBranch = /^docs\//.test(branch ?? '');
+  const items = new Set(docsBranch ? [] : itemsInBranch(branch));
+  if (base) {
+    const mb = tryGit(git, 'merge-base', base, headSha);
+    if (!mb) errors.push(`cannot find a merge base of ${base} and head; fetch full history (fetch-depth: 0)`);
+    else {
+      if (docsBranch) {
+        const outside = git('diff', '--name-only', mb, headSha).split('\n').filter((p) => p && !p.startsWith('docs/') && !p.startsWith(`${featuresRel.replace(/\/$/, '')}/`));
+        if (outside.length) {
+          const shown = outside.slice(0, 5).join(', ') + (outside.length > 5 ? `, … (${outside.length})` : '');
+          errors.push(`docs branch ${branch} changes files outside docs/: ${shown}; code goes on an item branch <type>/<ITEM-ID>-<slug> with a review`);
+        }
+      }
+      const changed = git('diff', '--name-only', mb, headSha, '--', featuresRel).split('\n').filter(Boolean);
+      for (const path of changed) {
+        if (!/\/reviews\/[^/]+\.md$/.test(path) || !existsSync(join(root, path))) continue;
+        const item = parseHeader(readFileSync(join(root, path), 'utf8')).item;
+        if (item && ITEM_RE.test(item)) items.add(item);
+      }
+    }
+  }
+  if (items.size === 0) {
+    info.push(docsBranch ? `docs branch ${branch}: review binding not required` : 'no FEAT item in the branch name or its review records: review binding not required (lane A)');
+    return { errors, info };
+  }
+
+  for (const item of [...items].sort()) {
+    const feat = item.match(ITEM_RE)[1];
+    const dir = folderOf.get(feat);
+    if (!dir) {
+      errors.push(`${item}: branch names the item but ${featuresRel}/${feat}-*/ does not exist`);
+      continue;
+    }
+    const reviewDir = join(dir, 'reviews');
+    const candidates = [];
+    if (existsSync(reviewDir)) {
+      for (const name of readdirSync(reviewDir).filter((n) => n.endsWith('.md'))) {
+        const h = parseHeader(readFileSync(join(reviewDir, name), 'utf8'));
+        if (h.item !== item || !SHA_RE.test(h.reviewed ?? '')) continue;
+        if (tryGit(git, 'merge-base', '--is-ancestor', h.reviewed, headSha) === null) continue;
+        const distance = Number(git('rev-list', '--count', `${h.reviewed}..${headSha}`));
+        candidates.push({ name, h, distance });
+      }
+    }
+    if (candidates.length === 0) {
+      errors.push(`${item}: no review record whose Reviewed SHA is an ancestor of head; run /sdlc:review ${item} assess (a rebase after review needs a new review)`);
+      continue;
+    }
+    // Closest to head wins; on the same SHA, the later confirmation, then the later file name.
+    candidates.sort((a, b) => a.distance - b.distance || (b.h.confirmed ?? '').localeCompare(a.h.confirmed ?? '') || b.name.localeCompare(a.name));
+    const latest = candidates[0];
+    const rel = relative(root, join(reviewDir, latest.name));
+    if (latest.h.verdict !== 'ready for PR') {
+      errors.push(`${item}: latest review ${rel} says "${latest.h.verdict}"; fix and review again`);
+      continue;
+    }
+    const after = git('diff', '--name-only', latest.h.reviewed, headSha).split('\n').filter(Boolean);
+    // A ticket's State may change after review (review → IN-REVIEW, ship pr → DONE); nothing else in tickets.md.
+    const stateOnly = (p) => {
+      if (!/\/FEAT-\d{3,}[^/]*\/tickets\.md$/.test(p)) return false;
+      const before = tryGit(git, 'show', `${latest.h.reviewed}:${p}`);
+      const now = tryGit(git, 'show', `${headSha}:${p}`);
+      return before !== null && now !== null && withoutStates(before) === withoutStates(now);
+    };
+    const unreviewed = after.filter((p) => !isEvidencePath(p, featuresRel) && !stateOnly(p));
+    if (unreviewed.length) {
+      const shown = unreviewed.slice(0, 5).join(', ') + (unreviewed.length > 5 ? `, … (${unreviewed.length})` : '');
+      errors.push(`${item}: commits after the reviewed SHA ${latest.h.reviewed.slice(0, 7)} change ${shown}; run a delta review or record an owner waiver`);
+      continue;
+    }
+    info.push(`${item}: ${rel} (${latest.h.kind}, ready for PR) is bound to head ${headSha.slice(0, 7)}`);
+  }
+  return { errors, info };
+}
+
+// ---------------------------------------------------------------- CLI
+
+export function main(argv, env = process.env) {
+  const opts = { base: env.SDLC_BASE_SHA || undefined, head: env.SDLC_HEAD_SHA || undefined, branch: env.SDLC_HEAD_REF || undefined };
+  const pos = [];
+  for (let i = 0; i < argv.length; i++) {
+    const flag = argv[i].match(/^--(base|head|branch)$/);
+    if (flag) {
+      opts[flag[1]] = argv[++i];
+      if (!opts[flag[1]]) return usage();
+    } else if (argv[i].startsWith('-')) return usage();
+    else pos.push(argv[i]);
+  }
+  if (pos.length < 1 || pos.length > 2) return usage();
+  const [root, featuresRel = env.SDLC_FEATURES_ROOT || 'docs/features'] = pos;
+  let failed = false;
+  const featuresAbs = join(root, featuresRel);
+  for (const dir of existsSync(featuresAbs) ? featureDirs(featuresAbs) : []) {
+    const { model } = checkFeature(dir);
+    const { errors } = checkFeatureEvidence(dir, model);
+    for (const e of errors) console.log(`ERROR ${basename(dir)}: ${e}`);
+    failed ||= errors.length > 0;
+  }
+  if (opts.head) {
+    const { errors, info } = checkReviewBinding({ root, featuresRel, ...opts });
+    for (const e of errors) console.log(`ERROR review binding: ${e}`);
+    for (const i of info) console.log(`INFO  review binding: ${i}`);
+    failed ||= errors.length > 0;
+  }
+  if (!failed) console.log('OK    evidence');
+  return failed ? 1 : 0;
+}
+
+function usage() {
+  console.error('usage: check-evidence.mjs [--base <rev>] [--head <rev>] [--branch <name>] <project-root> [features-root]');
+  return 2;
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  process.exitCode = main(process.argv.slice(2));
+}
