@@ -26,12 +26,12 @@ product ──► architect ──► scaffold ──► spec ──► plan ─
 | Architect | `/sdlc:architect <step>` | `domain` → `system`* → `stack` → `data`* → `ui`* → `conventions` → `tests` | blueprint, ADRs, UI prototype, test strategy |
 | Scaffold | `/sdlc:scaffold <step>` | `runtime` → `tests` → `ci` | runnable codebase, proven harnesses, required CI with an enforcement proof; `docs/environment.md`; scaffold PR merged |
 | Spec | `/sdlc:spec <FEAT> <step>` | `behavior` → `api`* → `data`* → `ui`* → `check` | spec set with traceable IDs |
-| Plan | `/sdlc:plan <FEAT> <step>` | `design` → `review` → `tickets`* | approved design (+ tickets) |
+| Plan | `/sdlc:plan <FEAT> <step>` | `strategy` → `review` → `tickets` | approved strategy (`design.md`) and tickets |
 | Build | `/sdlc:build <FEAT\|TICKET> <step>` | `prepare` → `run` → `check` | reuse inventory, test plan, test-first code, verification |
 | Review | `/sdlc:review <FEAT\|TICKET\|branch> assess` | `assess` (again after every fix, as a delta) | requirement matrix, findings, verdict; review record `reviews/<ID>-<sha7>.md` bound to the reviewed SHA |
 | Ship | `/sdlc:ship <FEAT\|TICKET\|branch> <step>` | `pr` → `merge` (only the exact head the owner authorizes, or the owner merges); per feature `accept` → `release` | PR merged at its approved head; `acceptance.md`, merged by its own PR; exposure only to the authorized target and revision |
 
-\* applies only when recorded as Required (architect: Blueprint set; spec: Specification set; plan: slice-size check).
+\* applies only when recorded as Required (architect: Blueprint set; spec: Specification set).
 
 ## 3. How a step runs
 
@@ -74,7 +74,7 @@ Every workflow step follows the same contract ([Workflow Control](../../../refer
 /sdlc:architect domain → system → stack → data → ui → conventions → tests
 /sdlc:scaffold runtime → tests → ci   (owner merges the scaffold PR)
 /sdlc:spec FEAT-001 behavior → api → data → ui → check
-/sdlc:plan FEAT-001 design → review
+/sdlc:plan FEAT-001 strategy → review
 /sdlc:build FEAT-001 prepare → run → check
 /sdlc:review FEAT-001 assess
 /sdlc:ship FEAT-001 pr → merge         (merge only with the owner's authorization for that head)

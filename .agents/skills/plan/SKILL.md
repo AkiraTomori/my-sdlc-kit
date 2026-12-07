@@ -1,7 +1,7 @@
 ---
 name: plan
 description: Plan one specified feature's delivery in gated steps (design, review, tickets), producing an approved design.md and optionally tickets, by running the design, code-review and to-tickets skills with entry checks; use only when the owner invokes a plan step for a feature ID.
-argument-hint: "<FEAT-ID> <design|review|tickets>"
+argument-hint: "<FEAT-ID> <strategy|review|tickets>"
 disable-model-invocation: true
 ---
 
@@ -17,15 +17,15 @@ Shared rules: [Workflow Control](../../references/workflow-control.md), [IDs and
 
 | Invocation | Runs | Produces | Requires | Gate |
 |---|---|---|---|---|
-| `/sdlc:plan <FEAT> design` | [design](../design/SKILL.md) (all), with [database](../database/SKILL.md) / [frontend-ui-design](../frontend-ui-design/SKILL.md) only for choices the spec set leaves open | `docs/features/FEAT-NNN-<slug>/design.md` in **Proposed** | `/sdlc:spec <FEAT> check` passed | none: next is review |
+| `/sdlc:plan <FEAT> strategy` | [design](../design/SKILL.md) (all), with [database](../database/SKILL.md) / [frontend-ui-design](../frontend-ui-design/SKILL.md) only for choices the spec set leaves open | `docs/features/FEAT-NNN-<slug>/design.md` in **Proposed** | `/sdlc:spec <FEAT> check` passed | none: next is review |
 | `/sdlc:plan <FEAT> review` | [code-review](../code-review/SKILL.md) *Design review*, then fold findings into the design | design with review round in its header; **owner approval** recorded | `design.md` Proposed | **owner** approves the design |
 | `/sdlc:plan <FEAT> tickets` | [to-tickets](../to-tickets/SKILL.md) | `tickets.md` in the feature folder ([template](../to-tickets/assets/tickets-template.md)) with `FEAT-NNN-TNN` IDs, ACs, dependencies and an initial State per ticket | design **Approved** | **owner** approves the breakdown |
 
-Order: **design → review → tickets**. Every feature is built as tickets: a small feature gets one ticket that owns every AC; the slice-size check decides how many. Build, review and ship always take a ticket ID.
+Order: **strategy → review → tickets**. The strategy is written in `design.md` (the step was called `design` before; that name is still understood). Every feature is built as tickets: a small feature gets one ticket that owns every AC; the slice-size check decides how many. Build, review and ship always take a ticket ID.
 
 ## Step details
 
-### design
+### strategy
 
 1. **Entry check:** the spec set is complete (`/sdlc:spec <FEAT> check` result, or run `check-spec.mjs --complete` and report it). Missing → stop; `Next` is the spec step that owns the gap.
 2. **Read:** `spec.md` (ACs in scope), `api.md`, `data-impact.md`, `ui.md`, the blueprint documents and ADRs they cite, `test-strategy.md`, and the code in the modules the slice touches (`repo_explorer` for broad searches).
