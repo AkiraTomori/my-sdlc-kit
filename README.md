@@ -117,7 +117,7 @@ These are skill invocations in Claude Code, not shell commands. A feature ID loo
 | Architect | `domain`: language, invariants `INV-`, Blueprint set · `system`: drivers `DRV-`, ADRs, quality scenarios `QS-`, fitness functions `FF-` · `stack`: choices `STK-` with ≥ 2 candidates · `data` · `ui`: tokens, component states, prototype · `conventions`: rules `CV-` · `tests`: checks `CHK-`, final blueprint check |
 | Scaffold | `runtime`: layout, toolchain, services, verified commands · `tests`: harness per scaffold obligation, deliberate failure fails, restore passes · `ci`: verify job and PR-time `CHK-`s in CI, required checks read back, enforcement proof on the draft PR, **owner approves and merges** |
 | Spec | `behavior`: `BR-`, `FR-`, `NFR-`, Gherkin `AC-` with layer tags `@api @data @ui` · `api`: AC → operation → status and error type · `data`: AC → entity, invariants, concurrency, rollout · `ui`: AC → screen and state, state matrix, copy, accessibility · `check` |
-| Plan | `design`: `design.md` Proposed, linked to the spec set, with test budget · `review`: design review rounds, **owner approval** · `tickets`: `FEAT-NNN-TNN` vertical slices |
+| Plan | `design`: `design.md` Proposed, linked to the spec set, with test budget · `review`: design review rounds, **owner approval** · `tickets`: `FEAT-NNN-TNN` vertical slices in `tickets.md`, each with a State (`READY`/`BLOCKED` → `IN-PROGRESS` → `IN-REVIEW` → `DONE`, or `CANCELLED`) that the validators check against evidence |
 | Build | `prepare`: reuse inventory, test plan, **owner confirms** · `run`: Red → Green → Refactor per plan item, layer conformance, `simplify` · `check`: requirement matrix, sensitivity review, final gate at a recorded SHA |
 | Review | `assess`: requirement matrix with code and test evidence, API/data/UI conformance, findings by class, reviewed SHA, verdict, **owner confirms** → `reviews/<ID>-<sha7>.md`; again as a delta after each fix |
 | Ship | `pr`: branch `<type>/<ITEM-ID>-<slug>`, PR linking the bound review record; **owner merges** · `accept`: `acceptance.md`, every AC → merged code → passing test on main, **owner accepts**, merged by its own PR |
@@ -182,6 +182,7 @@ node tools/sdlc-kit/plugins/sdlc/scripts/check-foundation.mjs --complete .      
 node tools/sdlc-kit/plugins/sdlc/scripts/check-spec.mjs docs/features                 # before each spec gate
 node tools/sdlc-kit/plugins/sdlc/scripts/check-spec.mjs --complete docs/features/FEAT-003-x   # at /sdlc:spec FEAT-003 check
 node tools/sdlc-kit/plugins/sdlc/scripts/check-evidence.mjs .                         # review and acceptance records
+node tools/sdlc-kit/plugins/sdlc/scripts/check-status.mjs .                           # ticket states vs evidence; each feature's stage
 node tools/sdlc-kit/plugins/sdlc/scripts/check-artifacts.mjs .                        # all of them, over every feature: what CI runs
 ```
 
@@ -191,7 +192,7 @@ Worked examples: a project in [`tests/fixtures/project/`](tests/fixtures/project
 
 The validators above only run when a step calls them. The CI gate runs them on every pull request, merge-queue group and push to the default branch, so a document that breaks traceability cannot merge unnoticed.
 
-- **What it runs:** `check-artifacts.mjs`, which runs `check-foundation.mjs` once `docs/` exists, and `check-spec.mjs` plus `check-evidence.mjs` (review and acceptance records) on every `FEAT-NNN-*` folder under `docs/features` (or `SDLC_FEATURES_ROOT`). Drafts pass; the `--complete` checks stay with `/sdlc:architect tests` and `/sdlc:spec <FEAT> check`. A new project with no `docs/` passes and says what it skipped. A feature folder without `spec.md`, or a configured features root that does not exist, fails.
+- **What it runs:** `check-artifacts.mjs`, which runs `check-foundation.mjs` once `docs/` exists, and `check-spec.mjs`, `check-evidence.mjs` (review and acceptance records) and `check-status.mjs` (ticket states against that evidence) on every `FEAT-NNN-*` folder under `docs/features` (or `SDLC_FEATURES_ROOT`). Drafts pass; the `--complete` checks stay with `/sdlc:architect tests` and `/sdlc:spec <FEAT> check`. A new project with no `docs/` passes and says what it skipped. A feature folder without `spec.md`, or a configured features root that does not exist, fails.
 - **Review binding (pull requests only):** for a branch named after an item (`feat/FEAT-003-T02-…`), or one that adds a review record, the item's latest review record must say *ready for PR*, its reviewed SHA must be an ancestor of the PR head, and every commit since may only add evidence records. Anything else (more code, a merge of `main`, a rebase) needs a delta review or an owner waiver record. The workflow checks out the PR head with full history for this. After a squash merge the reviewed SHAs are gone from `main`, so push and merge-queue runs check the records' format only. Locally: `check-artifacts.mjs --base origin/main --head HEAD --branch "$(git branch --show-current)" .`
 - **Which rules:** those of the sdlc-kit commit the project pins as a submodule. No separate version to keep in step.
 - **Enforcement:** copy [`templates/workflows/sdlc-artifacts.yml`](templates/workflows/sdlc-artifacts.yml) to `.github/workflows/`, then in **Settings → Rules → Rulesets** require the status check **SDLC Artifacts Gate** on the default branch (enable *merge queue* there too if you use one; the workflow already listens to `merge_group`). A gate that is not required is only advice.
@@ -231,7 +232,7 @@ plugins/sdlc/
                    diagnose code-review pr handoff
                  imported: ui-ux-pro-max ui-styling (see Imported skills)
   references/    shared rules: workflow control, IDs and traceability, artifact layout, writing AGENTS.md
-  scripts/       check-foundation.mjs, check-spec.mjs, check-evidence.mjs, check-artifacts.mjs (all, for CI)
+  scripts/       check-foundation.mjs, check-spec.mjs, check-evidence.mjs, check-status.mjs, check-artifacts.mjs (all, for CI)
   agents/        repo_explorer implementation_worker test_engineer code_reviewer
   hooks/         guard-actions.mjs + hooks.json (PreToolUse for Bash)
 templates/       AGENTS.md, AGENTS.scoped.md, CLAUDE.md, settings.json,

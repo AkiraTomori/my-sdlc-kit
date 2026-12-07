@@ -9,7 +9,7 @@
 - [ ] The invocation names a feature in the approved catalog (`docs/features/catalog.md`), or an existing `FEAT-NNN` folder. `new: <title>` is allowed only when the project has no catalog; with a catalog, a new feature is added through `/sdlc:product catalog` first.
 - [ ] When the project has architecture documents, `docs/conventions/test-strategy.md` (the last architect step) is **Approved**. For `new:`, allocate the next ID ([IDs §2](../../../references/ids-and-traceability.md#2-feature-folders)) and choose a short kebab-case slug.
 - [ ] Every feature this one depends on (`Depends on:` in the catalog) has an **Approved** `spec.md`. If a dependency is not approved, stop: the step is blocked by it.
-- [ ] If `spec.md` already exists and is **Approved**, this run is an amendment. Follow [Workflow Control §7](../../../references/workflow-control.md#7-amending-an-approved-artifact) and keep every existing ID.
+- [ ] If `spec.md` already exists and is **Approved**, this run is an amendment. Follow [Workflow Control §8](../../../references/workflow-control.md#8-amending-an-approved-artifact) and keep every existing ID.
 
 ## 2. Read set
 

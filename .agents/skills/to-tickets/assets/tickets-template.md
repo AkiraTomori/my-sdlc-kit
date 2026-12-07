@@ -1,0 +1,37 @@
+<!--
+Template for docs/features/FEAT-NNN-<slug>/tickets.md. Written by /sdlc:plan <FEAT> tickets; the Status line
+records the owner's approval of the breakdown, which then freezes every column except State.
+State is a claim the validator (check-status.mjs) checks against evidence:
+  READY        not started, every dependency DONE            (set at approval)
+  BLOCKED      not started, a dependency not DONE            (set at approval; READY once they are DONE)
+  IN-PROGRESS  /sdlc:build <TICKET> prepare started it       (needs design APPROVED, tickets Approved, environment Approved, dependencies DONE)
+  IN-REVIEW    /sdlc:review <TICKET> assess started; stays during fixes
+  DONE         set by /sdlc:ship <TICKET> pr in the ticket's PR, so main shows DONE only once that PR is merged (needs a "ready for PR" review record)
+  CANCELLED    the owner withdrew it (needs a "Cancelled:" line in its details); a CANCELLED dependency stays unsatisfied
+State changes happen on the ticket's branch; main changes from READY to DONE when the ticket's PR merges.
+Every active AC belongs to exactly one ticket that is not CANCELLED. Remove these comments.
+-->
+# FEAT-NNN: <Feature name> — Tickets
+
+> **Status:** Draft
+
+## 1. Tickets
+
+| Ticket | Title | ACs | Depends on | State |
+|---|---|---|---|---|
+| FEAT-NNN-T01 | <user-visible result> | AC-001 | none | READY |
+| FEAT-NNN-T02 | <user-visible result> | AC-002, AC-003 | FEAT-NNN-T01 | BLOCKED |
+
+## 2. Ticket details
+
+### FEAT-NNN-T01: <title>
+
+- **Result:** <what a user or system can do when it is merged>
+- **Design:** <design.md §11 steps it covers>
+- **Completion:** <the tests and checks that prove it, from design §10>
+
+### FEAT-NNN-T02: <title>
+
+- **Result:** <…>
+- **Design:** <…>
+- **Completion:** <…>

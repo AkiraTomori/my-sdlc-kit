@@ -201,3 +201,21 @@ test('binding: a reviewed SHA that is not an ancestor of head (rebased) does not
     r.done();
   }
 });
+
+test('binding: a commit after the review that changes only ticket states is allowed', () => {
+  const r = repo();
+  try {
+    const tickets = (state) => `# FEAT-001 — Tickets\n\n> **Status:** Approved 2026-12-05 (owner)\n\n## 1. Tickets\n\n| Ticket | Title | ACs | Depends on | State |\n|---|---|---|---|---|\n| FEAT-001-T01 | Reset | AC-001, AC-002 | none | ${state} |\n`;
+    r.write('docs/features/FEAT-001-password-reset/tickets.md', tickets('IN-PROGRESS'));
+    const built = r.commit('tickets in progress');
+    r.review(built);
+    r.write('docs/features/FEAT-001-password-reset/tickets.md', tickets('DONE'));
+    r.commit('review record; T01 DONE');
+    assert.deepEqual(r.check().errors, []);
+    r.write('docs/features/FEAT-001-password-reset/tickets.md', tickets('DONE').replace('| Reset |', '| Reset and more |'));
+    r.commit('edit the ticket definition');
+    assert.ok(has(r.check().errors, /change docs\/features\/FEAT-001-password-reset\/tickets\.md/));
+  } finally {
+    r.done();
+  }
+});

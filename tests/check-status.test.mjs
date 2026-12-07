@@ -1,0 +1,143 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { checkFeature } from '../plugins/sdlc/scripts/check-spec.mjs';
+import { checkFeatureEvidence, withoutStates } from '../plugins/sdlc/scripts/check-evidence.mjs';
+import { checkFeatureStatus, designApproved, parseTickets } from '../plugins/sdlc/scripts/check-status.mjs';
+
+const fixture = fileURLToPath(new URL('./fixtures/features/FEAT-001-password-reset', import.meta.url));
+const REVIEW = readFileSync(join(fixture, 'reviews/FEAT-001-1111111.md'), 'utf8');
+
+const DESIGN = '# Design: password reset\n\n**APPROVED 2026-12-04** (D1: option A) · review round 2\n\n## 1. Objective\n';
+const tickets = (t1 = 'DONE', t2 = 'IN-PROGRESS', extra = '') => `# FEAT-001: Password reset — Tickets
+
+> **Status:** Approved 2026-12-05 (owner)
+
+## 1. Tickets
+
+| Ticket | Title | ACs | Depends on | State |
+|---|---|---|---|---|
+| FEAT-001-T01 | Request a reset link | AC-001 | none | ${t1} |
+| FEAT-001-T02 | Use the link once | AC-002 | FEAT-001-T01 | ${t2} |
+
+## 2. Ticket details
+
+### FEAT-001-T01: Request a reset link
+
+- **Result:** a member receives one link
+${extra}
+### FEAT-001-T02: Use the link once
+
+- **Result:** a used link is refused
+`;
+// A "ready for PR" review record of a ticket, listing the given rows.
+const ticketReview = (item, sha, rows) =>
+  REVIEW.replaceAll('1111111111111111111111111111111111111111', sha.repeat(40))
+    .replace('1111111', sha.repeat(7))
+    .replace('**Item:** FEAT-001', `**Item:** ${item}`)
+    .replace(/(\|---\|---\|---\|---\|\n)[\s\S]*?\n\n## 2/, `$1${rows.map((id) => `| ${id} | Implemented | \`x.ts:1\` | \`x.test.ts\` "t" (unit) |`).join('\n')}\n\n## 2`);
+
+// A copy of the feature fixture with design, tickets and reviews as given; acceptance only when asked.
+function feature({ design = DESIGN, ticketsMd = tickets(), reviews = { 'FEAT-001-T01-aaaaaaa.md': ticketReview('FEAT-001-T01', 'a', ['AC-001']) }, acceptance = false, env = true } = {}) {
+  const root = mkdtempSync(join(tmpdir(), 'check-status-'));
+  const dir = join(root, 'FEAT-001-password-reset');
+  cpSync(fixture, dir, { recursive: true });
+  rmSync(join(dir, 'reviews'), { recursive: true });
+  if (!acceptance) rmSync(join(dir, 'acceptance.md'));
+  if (design !== null) writeFileSync(join(dir, 'design.md'), design);
+  if (ticketsMd !== null) writeFileSync(join(dir, 'tickets.md'), ticketsMd);
+  const reviewDir = join(dir, 'reviews');
+  cpSync(join(fixture, 'reviews'), reviewDir, { recursive: true });
+  rmSync(join(reviewDir, 'FEAT-001-1111111.md'));
+  for (const [name, text] of Object.entries(reviews)) writeFileSync(join(reviewDir, name), text);
+  try {
+    const { model } = checkFeature(dir);
+    const evidence = checkFeatureEvidence(dir, model);
+    return { ...checkFeatureStatus(dir, model, evidence, { environmentApproved: env }), evidenceErrors: evidence.errors };
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+const has = (r, re) => r.errors.some((e) => re.test(e));
+
+test('a consistent ticket set passes and reports its stage', () => {
+  const r = feature();
+  assert.deepEqual(r.evidenceErrors, []);
+  assert.deepEqual(r.errors, []);
+  assert.equal(r.stage, 'building (1/2 tickets DONE)');
+});
+
+test('tickets and design headers are parsed', () => {
+  assert.deepEqual(parseTickets(tickets()).map((t) => [t.id, t.acs, t.deps, t.state]), [
+    ['FEAT-001-T01', ['AC-001'], [], 'DONE'],
+    ['FEAT-001-T02', ['AC-002'], ['FEAT-001-T01'], 'IN-PROGRESS'],
+  ]);
+  assert.ok(designApproved(DESIGN));
+  assert.ok(!designApproved('# Design\n\n**Proposed** · round 1\n\n## 1. Objective\nAPPROVED 2026-12-04 later'));
+});
+
+test('a started ticket needs DONE dependencies, an approved design, breakdown and environment', () => {
+  assert.ok(has(feature({ ticketsMd: tickets('IN-PROGRESS', 'IN-PROGRESS') }), /FEAT-001-T02 is IN-PROGRESS but depends on FEAT-001-T01 \(IN-PROGRESS\)/));
+  assert.ok(has(feature({ design: DESIGN.replace('**APPROVED 2026-12-04**', '**Proposed**') }), /T02 is IN-PROGRESS but design.md is not APPROVED/));
+  assert.ok(has(feature({ ticketsMd: tickets().replace('Approved 2026-12-05 (owner)', 'Draft') }), /breakdown is not Approved/));
+  assert.ok(has(feature({ env: false }), /docs\/environment.md is not Approved/));
+});
+
+test('READY and BLOCKED must match the dependencies', () => {
+  assert.ok(has(feature({ ticketsMd: tickets('IN-PROGRESS', 'READY') }), /T02 is READY but depends on FEAT-001-T01/));
+  const r = feature({ ticketsMd: tickets('DONE', 'BLOCKED') });
+  assert.deepEqual(r.errors, []);
+  assert.ok(r.warnings.some((w) => /T02 is BLOCKED but every dependency is DONE/.test(w)));
+});
+
+test('DONE needs a "ready for PR" review record of that ticket', () => {
+  assert.ok(has(feature({ reviews: {} }), /T01 is DONE but has no review record/));
+  const changes = ticketReview('FEAT-001-T01', 'a', ['AC-001']).replace('**Verdict:** ready for PR', '**Verdict:** changes required');
+  assert.ok(has(feature({ reviews: { 'FEAT-001-T01-aaaaaaa.md': changes } }), /T01 is DONE but has no review record/));
+});
+
+test('every active AC is in exactly one live ticket; IDs and dependencies are valid', () => {
+  assert.ok(has(feature({ ticketsMd: tickets().replace('| AC-002 |', '| AC-001 |') }), /AC-001 is in both FEAT-001-T01 and FEAT-001-T02/));
+  assert.ok(has(feature({ ticketsMd: tickets().replace('| AC-002 |', '| AC-009 |') }), /cites AC-009, which is not in spec.md/));
+  assert.ok(has(feature({ ticketsMd: tickets('DONE', 'CANCELLED') }), /AC-002 is in no ticket that is not CANCELLED/));
+  assert.ok(has(feature({ ticketsMd: tickets().replace('| none |', '| FEAT-001-T02 |').replace('| DONE |', '| READY |') }), /dependency cycle/));
+  assert.ok(has(feature({ ticketsMd: tickets().replace('| Use the link once | AC-002 | FEAT-001-T01', '| Use the link once | AC-002 | FEAT-001-T07') }), /depends on FEAT-001-T07, which is not a ticket/));
+  assert.ok(has(feature({ ticketsMd: tickets('DONE', 'STARTED') }), /state "STARTED" must be one of/));
+});
+
+test('a cancelled ticket needs a Cancelled line', () => {
+  const t = tickets('DONE', 'CANCELLED').replace('| AC-001 |', '| AC-001, AC-002 |');
+  assert.ok(has(feature({ ticketsMd: t }), /T02 is CANCELLED without a "- \*\*Cancelled:\*\*/));
+  const ok = t.replace('- **Result:** a used link is refused', '- **Result:** a used link is refused\n- **Cancelled:** 2026-12-06 (owner): merged into T01');
+  const reviews = { 'FEAT-001-T01-aaaaaaa.md': ticketReview('FEAT-001-T01', 'a', ['AC-001', 'AC-002']) };
+  assert.deepEqual(feature({ ticketsMd: ok, reviews }).errors, []);
+});
+
+test('review records name real tickets, and a full ticket review lists its ACs', () => {
+  const ghost = ticketReview('FEAT-001-T09', 'b', ['AC-001']);
+  assert.ok(has(feature({ reviews: { 'FEAT-001-T01-aaaaaaa.md': ticketReview('FEAT-001-T01', 'a', ['AC-001']), 'FEAT-001-T09-bbbbbbb.md': ghost } }), /FEAT-001-T09 is not a ticket/));
+  assert.ok(has(feature({ reviews: { 'FEAT-001-T01-aaaaaaa.md': ticketReview('FEAT-001-T01', 'a', ['FR-001']) } }), /full review of FEAT-001-T01 does not list AC-001/));
+});
+
+test('an accepted feature needs every ticket DONE or CANCELLED', () => {
+  const reviews = { 'FEAT-001-T01-aaaaaaa.md': ticketReview('FEAT-001-T01', 'a', ['AC-001']) };
+  assert.ok(has(feature({ acceptance: true, reviews }), /acceptance.md: Approved but FEAT-001-T02 \(IN-PROGRESS\) not DONE/));
+  reviews['FEAT-001-T02-ccccccc.md'] = ticketReview('FEAT-001-T02', 'c', ['AC-002']);
+  const r = feature({ acceptance: true, reviews, ticketsMd: tickets('DONE', 'DONE') });
+  assert.deepEqual(r.errors, []);
+  assert.equal(r.stage, 'accepted');
+});
+
+test('a single-slice feature (no tickets.md) derives its stage from evidence', () => {
+  assert.equal(feature({ ticketsMd: null, reviews: {} }).stage, 'building');
+  assert.equal(feature({ ticketsMd: null, design: null, reviews: {} }).stage, 'specified');
+  assert.equal(feature({ ticketsMd: null, design: '# Design\n\n**Proposed**\n\n## 1. Objective\n', reviews: {} }).stage, 'planning');
+});
+
+test('state-only edits of tickets.md compare equal; other edits do not', () => {
+  assert.equal(withoutStates(tickets('DONE', 'IN-PROGRESS')), withoutStates(tickets('DONE', 'DONE')));
+  assert.notEqual(withoutStates(tickets()), withoutStates(tickets().replace('| AC-002 |', '| AC-001, AC-002 |')));
+});

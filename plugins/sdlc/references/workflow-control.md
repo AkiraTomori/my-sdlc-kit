@@ -13,7 +13,7 @@ A workflow step is invoked as:
 ```
 
 - `<ITEM-ID>` is a stable work-item ID ([IDs and Traceability](ids-and-traceability.md)). `spec` and `plan` take a feature ID such as `FEAT-003`; `build`, `review` and `ship` take a feature or ticket ID (`FEAT-003-T02`); `review` and `ship` also take a branch for lane A. `product`, `architect` and `scaffold` work on the whole project and take no item ID.
-- The phases run in this order: `product` (proposal → prd → catalog) → `architect` (domain → system → stack → data → ui → conventions → tests) → `scaffold` (runtime → tests → ci; its PR merged) → per feature: `spec` (behavior → api → data → ui → check) → `plan` (design → review → tickets) → `build` (prepare → run → check) → `review` (assess) → `ship` (pr; then accept for the feature). A later phase never starts before the earlier one is approved, except that an approved later artifact may be amended after an earlier amendment (§7).
+- The phases run in this order: `product` (proposal → prd → catalog) → `architect` (domain → system → stack → data → ui → conventions → tests) → `scaffold` (runtime → tests → ci; its PR merged) → per feature: `spec` (behavior → api → data → ui → check) → `plan` (design → review → tickets) → `build` (prepare → run → check) → `review` (assess) → `ship` (pr; then accept for the feature). A later phase never starts before the earlier one is approved, except that an approved later artifact may be amended after an earlier amendment (§8).
 - `<step>` is one of the steps listed in the skill's **Steps** table.
 - One invocation runs **one** step. Never run a second step, even when it looks obvious.
 - If the input does not match the accepted form, print the accepted form and the list of steps, change nothing, and stop.
@@ -54,7 +54,7 @@ Then wait. Requested changes are applied, affected checks are rerun, and a new g
 ## 5. Recording approval
 
 - Approval is recorded **only** in the artifact's status line, as `Approved YYYY-MM-DD (<owner>)`, and only after the owner's explicit statement. A draft, a passing validator or earlier code is never approval.
-- An approved artifact is **frozen**. Later edits are amendments (§7).
+- An approved artifact is **frozen**. Later edits are amendments (§8).
 - Recording approval does not authorize a commit, push, PR, merge or migration. Those follow `AGENTS.md`.
 - Review and acceptance outcomes are recorded as **evidence records** ([Artifact Layout](artifact-layout.md)): `reviews/<ITEM>-<sha7>.md` and `acceptance.md`, each with `Confirmed`/`Status` naming the owner and date, bound to a full commit SHA and never edited afterwards.
 
@@ -73,7 +73,21 @@ Next: /sdlc:<skill> [<ITEM-ID>] <next step>   (exactly one; do not run it)
 
 When the result is *blocked*, `Next` is the command that resolves the blocker, or "owner decision: <OD-ID>".
 
-## 7. Amending an approved artifact
+## 7. Work-item state
+
+A ticket's State lives in the State column of `tickets.md`; it is a claim that `check-status.mjs` checks against evidence on disk, and CI runs it on every PR.
+
+| State | Set by | Requires |
+|---|---|---|
+| `READY` / `BLOCKED` | `plan tickets` at approval | `READY` only when every dependency is `DONE` |
+| `IN-PROGRESS` | `build prepare`, on the ticket's branch | design APPROVED, breakdown Approved, `docs/environment.md` Approved, every dependency `DONE` |
+| `IN-REVIEW` | `review assess`, with the review record | — (stays during fixes) |
+| `DONE` | `ship pr`, in the ticket's PR | a *ready for PR* review record of the ticket; true on the default branch only once merged |
+| `CANCELLED` | the owner | a `Cancelled: <date> (<owner>): <reason>` line; a cancelled dependency stays unsatisfied |
+
+A feature without tickets is one slice; its stage is derived from its evidence (design, review record, `acceptance.md`). A feature is accepted when an Approved `acceptance.md` is on the default branch, which requires every ticket `DONE` or `CANCELLED`. Read states from the default branch when deciding what may start.
+
+## 8. Amending an approved artifact
 
 When later work shows that an approved artifact is wrong or incomplete:
 

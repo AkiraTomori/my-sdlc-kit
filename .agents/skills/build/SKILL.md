@@ -25,7 +25,7 @@ Shared rules: [Workflow Control](../../references/workflow-control.md), the proj
 
 ## Step rules
 
-- **prepare** writes no production code. If the test plan differs from `design.md` §10, the difference is shown at the gate. A plan the owner changed is the plan.
+- **prepare** writes no production code. If the test plan differs from `design.md` §10, the difference is shown at the gate. A plan the owner changed is the plan. For a ticket, its State on the default branch must be `READY`; after the owner confirms the plan, create the item's branch (`<type>/<ITEM-ID>-<slug>`) and set the ticket's State to `IN-PROGRESS` there (a commit that changes only that cell).
 - **run** follows the confirmed plan and design §11 order, test-first. A new behavior found on the way is added to the plan with its source; a changed expectation or scope stops the step and goes back to the owner (or to `/sdlc:spec` as an amendment). A hard failure goes to [diagnose](../diagnose/SKILL.md), which does not by itself permit a fix outside the slice.
 - **check** reports only checks that actually ran, with the SHA. Any requirement row that is not *Implemented* with a test, or a red gate, sends the work back to `run`.
 - Running a migration against a database with data, new external resources, production writes and destructive actions always need the owner's separate approval. Committing on the slice branch follows `AGENTS.md`; pushing, PRs and merges belong to `/sdlc:ship`.

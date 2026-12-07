@@ -3,7 +3,8 @@
 // Usage: node check-artifacts.mjs [--features <dir>] [--base <rev>] [--head <rev>] [--branch <name>] <project-root>
 //   Foundation documents (check-foundation.mjs) are checked once docs/ exists.
 //   Every FEAT-NNN-* folder under the features root (default docs/features, or $SDLC_FEATURES_ROOT)
-//   is checked with check-spec.mjs, and its review and acceptance records with check-evidence.mjs.
+//   is checked with check-spec.mjs, its review and acceptance records with check-evidence.mjs, and its
+//   ticket states against that evidence with check-status.mjs.
 //   Drafts are allowed; --complete gates stay with the workflow steps.
 //   With --head (or $SDLC_HEAD_SHA, set by CI on pull requests), the latest review of each item the
 //   branch carries must be "ready for PR" and bound to the head. --base / $SDLC_BASE_SHA is the PR base,
@@ -17,6 +18,7 @@ import { pathToFileURL } from 'node:url';
 import { checkFoundation } from './check-foundation.mjs';
 import { checkFeature, featureDirs } from './check-spec.mjs';
 import { checkFeatureEvidence, checkReviewBinding } from './check-evidence.mjs';
+import { checkFeatureStatus, environmentState } from './check-status.mjs';
 
 const isDir = (p) => existsSync(p) && statSync(p).isDirectory();
 
@@ -37,10 +39,18 @@ export function checkArtifacts(root, { features, base, head, branch } = {}) {
   if (isDir(featuresRoot)) {
     const dirs = featureDirs(featuresRoot);
     if (dirs.length === 0) notes.push(`${rel}: no feature folders yet`);
+    const environmentApproved = environmentState(root);
     for (const dir of dirs) {
       const spec = checkFeature(dir);
-      const evidence = spec.model ? checkFeatureEvidence(dir, spec.model).errors : [];
-      units.push({ name: relative(root, dir) || basename(dir), ...spec, errors: [...spec.errors, ...evidence] });
+      const unit = { name: relative(root, dir) || basename(dir), errors: [...spec.errors], warnings: [...spec.warnings], info: [...spec.info] };
+      if (spec.model) {
+        const evidence = checkFeatureEvidence(dir, spec.model);
+        const status = checkFeatureStatus(dir, spec.model, evidence, { environmentApproved });
+        unit.errors.push(...evidence.errors, ...status.errors);
+        unit.warnings.push(...status.warnings);
+        unit.info.push(...status.info);
+      }
+      units.push(unit);
     }
   } else if (features) {
     // An explicitly configured root that does not exist is a misconfiguration, not an empty project.

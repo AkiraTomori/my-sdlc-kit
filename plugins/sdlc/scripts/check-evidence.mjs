@@ -93,6 +93,7 @@ export function checkReview(file, text, model) {
   const rows = tableRows(text, 'Requirement matrix');
   if (rows.length === 0) errors.push(`${where}: "## 1. Requirement matrix" has no rows`);
   const listed = new Set();
+  rec.listed = listed;
   for (const [id, status] of rows) {
     if (!/^(AC|FR|BR)-\d{3,}$/.test(id ?? '')) {
       errors.push(`${where}: matrix row "${id}" is not an AC, FR or BR ID`);
@@ -165,13 +166,15 @@ export function checkFeatureEvidence(dir, model) {
     }
   }
   let accepted = false;
+  let acceptanceDraft = false;
   const acc = join(dir, 'acceptance.md');
   if (existsSync(acc)) {
     const r = checkAcceptance(readFileSync(acc, 'utf8'), model, reviews);
     errors.push(...r.errors);
     accepted = r.approved;
+    acceptanceDraft = !r.approved;
   }
-  return { errors, reviews, accepted };
+  return { errors, reviews, accepted, acceptanceDraft };
 }
 
 // ---------------------------------------------------------------- binding to the branch head
@@ -194,6 +197,14 @@ export function isEvidencePath(path, featuresRel) {
   const root = featuresRel.split(sep).join('/').replace(/\/$/, '');
   if (!p.startsWith(`${root}/`)) return false;
   return /^FEAT-\d{3,}[^/]*\/(reviews\/[^/]+\.md|acceptance\.md)$/.test(p.slice(root.length + 1));
+}
+
+/** tickets.md with the State cell of every ticket row blanked: two versions that differ only in states compare equal. */
+export function withoutStates(text) {
+  return text
+    .split('\n')
+    .map((line) => (/^\|\s*FEAT-\d{3,}-T\d{2,}\s*\|/.test(line) ? line.replace(/\|[^|]*\|\s*$/, '| |') : line))
+    .join('\n');
 }
 
 /** Item IDs a branch name declares, e.g. feat/FEAT-003-T02-reset → FEAT-003-T02. */
@@ -265,7 +276,14 @@ export function checkReviewBinding({ root, featuresRel, head, base, branch, git 
       continue;
     }
     const after = git('diff', '--name-only', latest.h.reviewed, headSha).split('\n').filter(Boolean);
-    const unreviewed = after.filter((p) => !isEvidencePath(p, featuresRel));
+    // A ticket's State may change after review (review → IN-REVIEW, ship pr → DONE); nothing else in tickets.md.
+    const stateOnly = (p) => {
+      if (!/\/FEAT-\d{3,}[^/]*\/tickets\.md$/.test(p)) return false;
+      const before = tryGit(git, 'show', `${latest.h.reviewed}:${p}`);
+      const now = tryGit(git, 'show', `${headSha}:${p}`);
+      return before !== null && now !== null && withoutStates(before) === withoutStates(now);
+    };
+    const unreviewed = after.filter((p) => !isEvidencePath(p, featuresRel) && !stateOnly(p));
     if (unreviewed.length) {
       const shown = unreviewed.slice(0, 5).join(', ') + (unreviewed.length > 5 ? `, … (${unreviewed.length})` : '');
       errors.push(`${item}: commits after the reviewed SHA ${latest.h.reviewed.slice(0, 7)} change ${shown}; run a delta review or record an owner waiver`);
