@@ -25,7 +25,7 @@ Before anything else, read these shared rules. They are part of every step:
 | `/sdlc:spec <FEAT-ID> behavior` | `spec.md` | none (feature dependencies merged, see the step) | [behavior.md](references/behavior.md) |
 | `/sdlc:spec <FEAT-ID> api` | `api.md` + contract changes under `docs/contracts/` | `spec.md` | [api.md](references/api.md) |
 | `/sdlc:spec <FEAT-ID> data` | `data-impact.md` | `spec.md`, and `api.md` if api applies | [data.md](references/data.md) |
-| `/sdlc:spec <FEAT-ID> ui` | `ui.md` (+ optional `ui-prototype/`) | `spec.md`, and `api.md` / `data-impact.md` where they apply | [ui.md](references/ui.md) |
+| `/sdlc:spec <FEAT-ID> ui` | `ui.md` and `ui-prototype/` (required) | `spec.md`, and `api.md` / `data-impact.md` where they apply | [ui.md](references/ui.md) |
 | `/sdlc:spec <FEAT-ID> check` | no artifact; consistency report | every applicable artifact | [check.md](references/check.md) |
 
 Order is fixed: **behavior → api → data → ui → check**. A step whose row in the Specification Set (`spec.md` §11) says *Not applicable* is skipped. Its *Next* command points at the following applicable step.

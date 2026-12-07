@@ -95,6 +95,42 @@ function parseSpecSet(text) {
   return result;
 }
 
+/**
+ * Every feature with a ui step has a prototype: ui-prototype/index.html and a README whose "Browser check"
+ * table records each viewport viewed (states, keyboard, date). Gaps are errors once ui.md is Approved.
+ */
+function checkPrototype(dir, uiText, strict, info) {
+  const errors = [];
+  const gap = (msg) => (strict ? errors : info).push(`ui-prototype: ${msg}`);
+  const header = uiText.match(/^>\s*\*\*Prototype:\*\*\s*(.*)$/m)?.[1] ?? '';
+  if (!/ui-prototype\/README\.md/.test(header)) gap('ui.md "Prototype:" must link ui-prototype/README.md (a prototype is required whenever ui applies)');
+  if (!existsSync(join(dir, 'ui-prototype', 'index.html'))) gap('ui-prototype/index.html does not exist');
+  const readme = join(dir, 'ui-prototype', 'README.md');
+  if (!existsSync(readme)) {
+    gap('ui-prototype/README.md does not exist');
+    return errors;
+  }
+  const rows = tableRowsBy(readFileSync(readme, 'utf8'), 'Browser check');
+  if (rows.length === 0) gap('README.md "Browser check" records no viewport viewed in a real browser');
+  for (const r of rows) {
+    const [viewport, states, keyboard, viewed] = r;
+    if ([viewport, states, keyboard, viewed].some((c) => !c || c.includes('<'))) gap(`README.md "Browser check" row "${viewport}" is incomplete`);
+    else if (!/^\d{4}-\d{2}-\d{2}$/.test(viewed)) gap(`README.md "Browser check" row "${viewport}": Viewed must be a date (YYYY-MM-DD)`);
+  }
+  return errors;
+}
+
+/** Body rows of the first table under "## N. <title>". */
+function tableRowsBy(text, title) {
+  const body = sectionByTitle(text, title);
+  if (body === null) return [];
+  return body
+    .split('\n')
+    .filter((l) => /^\s*\|/.test(l))
+    .slice(2)
+    .map((l) => l.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim()));
+}
+
 function coverageIds(text) {
   const body = sectionByTitle(text, 'Coverage');
   if (body === null) return null;
@@ -245,6 +281,7 @@ export function checkFeature(dir, { complete = false } = {}) {
     for (const ac of tagged[layer]) {
       if (!cov.has(ac)) errors.push(`${ARTIFACT[layer]}: ${ac} is tagged @${layer} but missing from Coverage`);
     }
+    if (layer === 'ui') errors.push(...checkPrototype(dir, text, complete || st.kind === 'approved', info));
   }
 
   // Approval order: spec -> api -> data -> ui

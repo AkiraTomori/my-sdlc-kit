@@ -41,7 +41,6 @@ Approval of an artifact authorizes only the writes stated at its gate. A push, a
 | Spike scripts | `<scripts/spikes/>` |
 | Owner-only documents | <documents agents read and cite but never edit, or "none"> |
 | Authority when sources disagree | <owner-signed spec> > <rest of the spec> > <ADR> > <conventions> > <target schema> > <prototype>. When sources conflict, stop and report both; never rewrite a requirement to match code. |
-| UI prototype per feature | <required for new screens / only when the owner asks> |
 | Release (exposure) | <how unfinished behavior stays away from users: feature flags / unreleased builds / none>; conditions: <deployment conditions> |
 | Conversation language | <language> |
 | Documentation language | <language> |

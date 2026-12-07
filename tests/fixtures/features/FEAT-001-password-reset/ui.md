@@ -2,6 +2,7 @@
 
 > **Status:** Approved 2026-12-04 (owner)
 > **Owner:** owner
+> **Prototype:** [ui-prototype/README.md](ui-prototype/README.md)
 
 ## 1. Summary
 

@@ -103,3 +103,13 @@ test('an approved spec needs at least one @acceptance scenario', () => {
   assert.ok(!hasError(d, /@acceptance/) && d.info.some((i) => /@acceptance/.test(i)), 'a Draft spec is only told');
   assert.deepEqual([...variant({}).model.acceptanceAc], ['AC-001']);
 });
+
+test('a feature with a ui step must have a prototype viewed in a browser', () => {
+  assert.ok(hasError(variant({ 'ui-prototype/index.html': null }), /ui-prototype\/index\.html does not exist/));
+  assert.ok(hasError(variant({ 'ui.md': (t) => t.replace(/^> \*\*Prototype:.*\n/m, '> **Prototype:** none\n') }), /"Prototype:" must link ui-prototype\/README\.md/));
+  assert.ok(hasError(variant({ 'ui-prototype/README.md': (t) => t.replace(/^\| 375×812 .*\n\| 1280×800 .*\n/m, '') }), /records no viewport viewed/));
+  assert.ok(hasError(variant({ 'ui-prototype/README.md': (t) => t.replace('| 2026-12-04 |\n| 1280', '| yesterday |\n| 1280') }), /Viewed must be a date/));
+  assert.ok(hasError(variant({ 'ui-prototype/README.md': (t) => t.replace('| 375×812 | all |', '| 375×812 | <states> |') }), /row "375×812" is incomplete/));
+  const d = variant({ 'ui-prototype/index.html': null, 'ui.md': (t) => t.replace(/^> \*\*Status:.*$/m, '> **Status:** Draft') });
+  assert.ok(!hasError(d, /ui-prototype/) && d.info.some((i) => /index\.html does not exist/.test(i)), 'a Draft ui.md is only told');
+});
