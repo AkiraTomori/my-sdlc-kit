@@ -132,6 +132,21 @@ test('test strategy must check every quality scenario and fitness function', () 
   assert.ok(hasError(r, /FF-01 from the system design has no check/));
 });
 
+test('test strategy: runs, sources, locations, verifiers, obligations and isolation', () => {
+  const s = 'docs/conventions/test-strategy.md';
+  const row2 = (fn) => variant({ [s]: (t) => t.replace(/^\| CHK-002 .*$/m, fn) });
+  assert.ok(hasError(row2((l) => l.replace('| PR |', '| sometimes |')), /CHK-002 Runs must be one or more of local, pr/));
+  assert.ok(hasError(row2((l) => l.replace('module boundaries, FF-01', 'module boundaries')), /CHK-002 risk cites no source ID/));
+  assert.ok(hasError(row2((l) => l.replace('| `eslint.config.js` boundary rule |', '|  |')), /CHK-002 has no Location/));
+  assert.ok(hasError(row2((l) => l.replace('| static |', '| integration |')), /CHK-002 runs on PR at layer "integration", which has no row in Scaffold obligations/));
+  assert.ok(hasError(row2((l) => l.replace('| static |', '| manual |')), /CHK-002 is manual but names no verifier role/));
+  assert.ok(!hasError(row2((l) => l.replace('| static |', '| manual |').replace('boundary rule', 'procedure; verifier: tech lead')), /CHK-002/));
+  assert.ok(hasError(variant({ [s]: (t) => t.replace(/^\| static \| none .*\n/m, '') }), /scaffold obligation "static" has no row in "Test data and isolation"/));
+  assert.ok(hasError(variant({ [s]: (t) => t.replace(' Location |', '').replace(/\| `perf\/search\.k6\.js` \|/, '').replace(/ `eslint\.config\.js` boundary rule \|/, '').replace('|---|---|---|---|---|---|---|---|', '|---|---|---|---|---|---|---|') }), /has no "Location" column/));
+  const d = variant({ [s]: (t) => t.replace('Approved 2026-11-28 (owner)', 'Draft').replace('module boundaries, FF-01', 'module boundaries, FF-01').replace(/^\| static \| none .*\n/m, '') }, {});
+  assert.ok(!hasError(d, /Test data and isolation/) && d.warnings.some((w) => /Test data and isolation/.test(w)), 'a Draft strategy only warns');
+});
+
 test('blueprint set governs which documents may exist and are required', () => {
   assert.ok(hasError(variant({ 'docs/ui/README.md': '# UI\n\n> **Status:** Draft\n' }), /docs\/ui\/README\.md exists but the Blueprint set marks ui Not applicable/));
   const r = variant({ 'docs/architecture/README.md': (t) => t.replace('| ui | Not applicable | example fixture keeps UI out |', '| ui | Required | web client |') }, { complete: true });

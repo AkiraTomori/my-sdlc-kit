@@ -7,9 +7,10 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseStatus } from './check-spec.mjs';
-import { tableRows } from './check-evidence.mjs';
+import { table, tableRows } from './check-evidence.mjs';
 
 const ID_RE = /\b(?:OPT|G|UJ|REQ|QR|CON|SC|A|DEP|FEAT|INV|DRV|QS|FF|ADR|STK|CHK)-\d+\b/g;
+const RUNS = ['local', 'pr', 'post-merge', 'nightly', 'release', 'manual'];
 const idsIn = (s) => [...(s ?? '').matchAll(ID_RE)].map((m) => m[0]);
 const prefixOf = (id) => id.replace(/-\d+$/, '');
 
@@ -348,6 +349,34 @@ export function checkFoundation(root, { complete = false } = {}) {
     const ts = new Set(idsIn(text.tests));
     for (const id of sysIds) {
       if ((id.startsWith('QS-') || id.startsWith('FF-')) && !ts.has(id)) errors.push(`${P.tests}: ${id} from the system design has no check`);
+    }
+  }
+  if (text.tests !== null) {
+    // Scaffold builds from this table: each check says where it lives, when it runs and what sets it up.
+    const testGap = status.tests?.kind === 'approved' ? errors : warnings;
+    const catalogue = table(text.tests, 'Risk and check catalogue');
+    const col = (name) => catalogue.header.indexOf(name);
+    const [cLayer, cRuns, cLocation] = [col('layer'), col('runs'), col('location')];
+    if (catalogue.rows.length && cLocation < 0) testGap.push(`${P.tests}: §8 Risk and check catalogue has no "Location" column (where each check's tests or procedure live)`);
+    const obligations = new Set(tableRows(text.tests, 'Scaffold obligations').map((r) => (r[0] ?? '').toLowerCase()).filter((l) => l && !l.includes('<')));
+    const isolated = new Set(tableRows(text.tests, 'Test data and isolation').map((r) => (r[0] ?? '').toLowerCase()).filter((l) => l && !l.includes('<')));
+    for (const row of catalogue.rows) {
+      const [chk, risk] = row;
+      if (!/^CHK-\d+$/.test(chk ?? '')) continue;
+      const layer = (row[cLayer] ?? '').trim();
+      const runs = (row[cRuns] ?? '').split(/[,;]/).map((x) => x.trim()).filter(Boolean);
+      const bad = runs.filter((r) => !RUNS.includes(r.toLowerCase()));
+      if (runs.length === 0 || bad.length) errors.push(`${P.tests}: ${chk} Runs must be one or more of ${RUNS.join(', ')} (found "${row[cRuns] ?? ''}")`);
+      if (idsIn(risk).length === 0) testGap.push(`${P.tests}: ${chk} risk cites no source ID (UJ-, REQ-, QR-, INV-, DRV-, QS-, FF-)`);
+      if (cLocation >= 0 && !(row[cLocation] ?? '').trim()) testGap.push(`${P.tests}: ${chk} has no Location`);
+      const manual = /^manual$/i.test(layer) || runs.some((r) => /^manual$/i.test(r));
+      if (manual && !/verifier/i.test(row.join(' '))) testGap.push(`${P.tests}: ${chk} is manual but names no verifier role ("verifier: <role>" in Location)`);
+      if (!manual && runs.some((r) => /^(pr|post-merge)$/i.test(r)) && layer && !obligations.has(layer.toLowerCase())) {
+        testGap.push(`${P.tests}: ${chk} runs on ${runs.join(', ')} at layer "${layer}", which has no row in Scaffold obligations`);
+      }
+    }
+    for (const layer of obligations) {
+      if (!isolated.has(layer)) testGap.push(`${P.tests}: scaffold obligation "${layer}" has no row in "Test data and isolation" (fixtures, real or substituted dependencies, isolation and reset)`);
     }
   }
 
