@@ -64,14 +64,14 @@ Lane A calls capability skills directly (`/sdlc:implement`, `/sdlc:verify`, `/sd
 |---|---|---|---|---|
 | F1 | Proposal | Problem with evidence; at least two options screened against hard constraints and compared; one chosen | **owner** chooses and approves | `/sdlc:product proposal` |
 | F2 | PRD | Every goal has a metric with an owner-set target; every journey has requirements; every requirement has support; no open decision | **owner** | `/sdlc:product prd` |
-| F3 | Catalog | Every REQ/UJ covered by an outcome-shaped feature; dependencies justified, acyclic; order set | **owner** | `/sdlc:product catalog` |
+| F3 | Catalog | Every REQ/UJ covered by an outcome-shaped feature with beneficiary, exclusions, demonstration and quality share; dependencies justified, acyclic; order set; the product PR (`docs/product`) merged before F4 | **owner** | `/sdlc:product catalog` |
 | F4 | Domain | Language, areas, invariants with owners, scenario walks; Blueprint set decided | **owner** | `/sdlc:architect domain` |
 | F5 | System | Every QR in a driver; every driver addressed (ADR or section) and verified (QS/FF) | **owner** (+ each ADR) | `/sdlc:architect system` |
-| F6 | Stack | Every choice compared (≥ 2 candidates or reason), facts checked with source and date | **owner** (+ ADRs) | `/sdlc:architect stack` |
+| F6 | Stack | Every choice compared (≥ 2 candidates or reason), facts checked with source and date; version, pin and placement (development, CI, staging, production) for each | **owner** (+ ADRs) | `/sdlc:architect stack` |
 | F7 | Data | Entities mapped, invariants enforced, indexes from access patterns, lifecycle stated | **owner** | `/sdlc:architect data` |
 | F8 | UI | Direction chosen; tokens with contrast; component states; prototype checked in a browser at each viewport | **owner** reviews the rendered prototype | `/sdlc:architect ui` |
 | F9 | Conventions | Every rule has scope and enforcement | **owner** | `/sdlc:architect conventions` |
-| F10 | Tests | Risk → check catalogue; every QS/FF has a check; final blueprint check with no Blocker | **owner** | `/sdlc:architect tests` |
+| F10 | Tests | Risk → check catalogue with source, runs, tool and location per check; every QS/FF has a check; every PR or post-merge layer has a scaffold obligation with its test data and isolation; final blueprint check with no Blocker; the architecture PR (`docs/architecture`) merged before F11 | **owner** | `/sdlc:architect tests` |
 | F11 | Runtime | Layout per building block; toolchain at the stack's versions; services start; setup/run/inner-loop/verify commands ran on a clean checkout | **owner** confirms | `/sdlc:scaffold runtime` |
 | F12 | Test harness | Every scaffold obligation of the test strategy has a harness whose smoke test is discovered, fails on a deliberate assertion and passes when restored | **owner** confirms | `/sdlc:scaffold tests` |
 | F13 | CI | Verify job and every PR-time `CHK-` run in CI; *SDLC Artifacts Gate* and the verify job are **required** on the default branch (read back); a deliberate failure turned the required check red and its restoration green on the draft PR; `environment.md` Approved | **owner** approves; **owner merges** the scaffold PR | `/sdlc:scaffold ci` |
