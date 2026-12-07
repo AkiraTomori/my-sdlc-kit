@@ -1,5 +1,5 @@
 <!--
-Template for docs/features/FEAT-NNN-<slug>/design.md. Written by /sdlc:plan <FEAT> design, reviewed and approved by
+Template for docs/features/FEAT-NNN-<slug>/design.md. Written by /sdlc:plan <FEAT> strategy, reviewed and approved by
 /sdlc:plan <FEAT> review. Keep every section number: write "None" in a section that does not apply, so other documents
 can cite §2, §10, §11, §12. Link the spec set; never restate it. Remove these comments.
 After approval the design is frozen: only link/typo fixes, or what the owner explicitly asks for (marked

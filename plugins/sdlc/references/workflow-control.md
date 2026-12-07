@@ -12,8 +12,8 @@ A workflow step is invoked as:
 /sdlc:<skill> [<ITEM-ID>] <step>
 ```
 
-- `<ITEM-ID>` is a stable work-item ID ([IDs and Traceability](ids-and-traceability.md)). `spec` and `plan` take a feature ID such as `FEAT-003`; `build`, `review` and `ship` take a feature or ticket ID (`FEAT-003-T02`); `review` and `ship` also take a branch for lane A. `product`, `architect` and `scaffold` work on the whole project and take no item ID.
-- The phases run in this order: `product` (proposal → prd → catalog) → `architect` (domain → system → stack → data → ui → conventions → tests) → `scaffold` (runtime → tests → ci; its PR merged) → per feature: `spec` (behavior → api → data → ui → check) → `plan` (design → review → tickets) → `build` (prepare → run → check) → `review` (assess) → `ship` (pr; then accept for the feature). A later phase never starts before the earlier one is approved, except that an approved later artifact may be amended after an earlier amendment (§7).
+- `<ITEM-ID>` is a stable work-item ID ([IDs and Traceability](ids-and-traceability.md)). `spec` and `plan` take a feature ID such as `FEAT-003`; `build`, `review` and `ship` take a ticket ID (`FEAT-003-T02`), and `ship accept|release` a feature ID; `review` and `ship` also take a branch for lane A. `product`, `architect` and `scaffold` work on the whole project and take no item ID.
+- The phases run in this order: `product` (proposal → prd → catalog) → `architect` (domain → system → stack → data → ui → conventions → tests) → `scaffold` (runtime → tests → ci; its PR merged) → per feature: `spec` (behavior → api → data → ui → check) → `plan` (strategy → review → tickets) → `build` (prepare → run → check, per ticket and task by task) → `review` (assess) → `ship` (pr; then accept for the feature). A later phase never starts before the earlier one is approved, except that an approved later artifact may be amended after an earlier amendment (§7).
 - `<step>` is one of the steps listed in the skill's **Steps** table.
 - One invocation runs **one** step. Never run a second step, even when it looks obvious.
 - If the input does not match the accepted form, print the accepted form and the list of steps, change nothing, and stop.
@@ -81,6 +81,10 @@ When later work shows that an approved artifact is wrong or incomplete:
 2. List every downstream artifact that depends on the changed IDs (use the coverage tables).
 3. Return to the step that owns the artifact (`/sdlc:spec <FEAT> <owning step>`). Keep existing IDs; add new IDs for new obligations; mark withdrawn items `Withdrawn YYYY-MM-DD: <reason>` instead of deleting them.
 4. The amended artifact goes through its gate again. Every downstream artifact whose coverage cites a changed ID returns to *Draft* and passes its own gate again.
+
+Staleness is detected, not remembered:
+- an Approved `spec.md` records `Basis:`, a fingerprint of its catalog entry and the PRD entries it claims; `check-foundation.mjs` reports it stale when they change;
+- `design.md` is APPROVED on or after every artifact of the spec set, and `tickets.md` on or after the design (`check-status.mjs`).
 
 Never edit an approved upstream artifact from inside a downstream step to make the downstream step fit.
 

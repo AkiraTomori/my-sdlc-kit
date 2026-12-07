@@ -3,6 +3,7 @@
 // Usage: node check-foundation.mjs [--complete] <project-root>
 // Exit code 1 when any error is found. No dependencies; Node >= 18.
 
+import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -59,6 +60,20 @@ function section(text, title) {
 }
 
 const read = (p) => (existsSync(p) ? readFileSync(p, 'utf8') : null);
+const BASIS_FIELDS = ['outcome', 'beneficiary', 'excludes', 'demonstration', 'covers', 'quality', 'depends on'];
+
+/**
+ * The upstream content one feature's spec was approved against: its catalog entry (without priority and folder)
+ * and the PRD entries it claims or shares quality of. A spec records this as "Basis:" when approved; a different
+ * value later means the PRD or catalog changed underneath it.
+ */
+export function specBasis(featEntry, prdEntries) {
+  const norm = (s) => (s ?? '').replace(/\s+/g, ' ').trim();
+  const ids = [...new Set([...idsIn(featEntry.fields.covers), ...idsIn(featEntry.fields.quality).filter((i) => i.startsWith('QR-'))])].sort();
+  const parts = [`${featEntry.id}: ${norm(featEntry.title)}`, ...BASIS_FIELDS.map((f) => `${f}: ${norm(featEntry.fields[f])}`)];
+  for (const id of ids) parts.push(`${id}: ${norm(prdEntries.get(id)?.title)} ${norm(prdEntries.get(id)?.body)}`);
+  return createHash('sha256').update(parts.join('\n')).digest('hex').slice(0, 12);
+}
 const withdrawn = (e) => /Withdrawn/.test(e.title) || /Withdrawn/.test(e.body);
 
 export function checkFoundation(root, { complete = false } = {}) {
@@ -234,6 +249,13 @@ export function checkFoundation(root, { complete = false } = {}) {
       for (const id of covers) {
         if (!claimed.has(id)) gap.push(`${where}: does not claim ${id}, which the catalog lists under ${m[1]} "Covers:" (claim it, or amend the catalog)`);
       }
+      // Freshness: an approved spec names the upstream it was approved against.
+      const basis = specBasis(feat, prd);
+      const recorded = spec.match(/^>\s*\*\*Basis:\*\*\s*(\S+)/m)?.[1];
+      if (parseStatus(spec).kind === 'approved') {
+        if (!recorded) errors.push(`${where}: Approved without "> **Basis:** ${basis}" (the PRD and catalog entries it was approved against)`);
+        else if (recorded !== basis) errors.push(`${where}: the catalog entry of ${m[1]} or the PRD entries it claims (${[...covers].join(', ')}) changed since the spec was approved (Basis ${recorded}, now ${basis}); amend the spec through /sdlc:spec ${m[1]} behavior`);
+      } else if (recorded !== basis) info.push(`${where}: on approval record "> **Basis:** ${basis}"`);
       const nfrs = parseEntries(spec).filter((e) => e.id.startsWith('NFR-') && !withdrawn(e));
       for (const qr of idsIn(feat.fields.quality).filter((id) => id.startsWith('QR-'))) {
         if (!nfrs.some((n) => idsIn(n.fields.source).includes(qr))) gap.push(`${where}: the catalog gives ${m[1]} a share of ${qr} but no NFR- in §7 has "Source: ${qr}"`);

@@ -18,7 +18,7 @@ function withProject(fn, { foundation = true, features = true } = {}) {
     cpSync(feature, dir, { recursive: true });
     // The feature fixture claims REQ-004 of another product; point it at the project fixture's FEAT-001 requirement.
     const spec = join(dir, 'spec.md');
-    if (foundation) writeFileSync(spec, readFileSync(spec, 'utf8').replace('**Claims:** REQ-004', '**Claims:** REQ-001, UJ-01').replaceAll('REQ-004', 'REQ-001'));
+    if (foundation) writeFileSync(spec, readFileSync(spec, 'utf8').replace('**Claims:** REQ-004', '**Claims:** REQ-001, UJ-01\n> **Basis:** 706737e8c85d').replaceAll('REQ-004', 'REQ-001'));
   }
   try {
     return fn(root);

@@ -80,7 +80,7 @@ test('feature folders must be in the catalog and claims must exist in the PRD', 
   assert.ok(hasError(r, /claims REQ-007, which is not in the PRD/));
 });
 
-const SPEC = (status, claims, nfr = '') => `# FEAT-002: Search\n\n> **Status:** ${status}\n> **Claims:** ${claims}\n\n## 7. Quality requirements\n\n${nfr}`;
+const SPEC = (status, claims, nfr = '', basis = 'ff31c1e88918') => `# FEAT-002: Search\n\n> **Status:** ${status}\n> **Claims:** ${claims}\n> **Basis:** ${basis}\n\n## 7. Quality requirements\n\n${nfr}`;
 const NFR = '### NFR-001: Search latency\n\nThe search MUST answer in time.\n\n- **Source:** QR-01\n- **Assessed by:** load test\n';
 const specAt = (s) => ({ 'docs/features/FEAT-002-search/spec.md': s });
 
@@ -91,6 +91,26 @@ test('spec claims must equal the catalog covers, both ways', () => {
   assert.ok(hasError(variant(specAt('# FEAT-002: Search\n\n> **Status:** Approved 2026-12-01 (owner)\n')), /no "Claims:" line/));
   const d = variant(specAt(SPEC('Draft', 'REQ-002', NFR)));
   assert.ok(!hasError(d, /does not claim/) && d.warnings.some((w) => /does not claim UJ-01/.test(w)), 'a Draft spec only warns');
+});
+
+test('freshness: an approved spec records the upstream basis it was approved against', () => {
+  const ok = SPEC('Approved 2026-12-01 (owner)', 'REQ-002, UJ-01', NFR);
+  assert.deepEqual(variant(specAt(ok)).errors, []);
+  assert.ok(hasError(variant(specAt(ok.replace(/^> \*\*Basis:.*\n/m, ''))), /Approved without "> \*\*Basis:\*\* ff31c1e88918"/));
+  const prd = 'docs/product/PRD.md';
+  const changed = variant({ ...specAt(ok), [prd]: (t) => t.replace(/(#### REQ-002: [^\n]*\n\n)([^\n]+)/, '$1$2 Also by tag.') });
+  assert.ok(hasError(changed, /FEAT-002 or the PRD entries it claims \(REQ-002, UJ-01\) changed since the spec was approved/));
+  const c = 'docs/features/catalog.md';
+  assert.ok(hasError(variant({ ...specAt(ok), [c]: (t) => t.replace("searching other students' notes", 'searching shared notes') }), /changed since the spec was approved/));
+  const reprioritized = (t) => {
+    const out = t.replace(/(Quality:\*\* QR-01[^\n]*\n(?:.*\n)*?- \*\*Priority:\*\*) P1: G-01/, '$1 P2: later');
+    assert.notEqual(out, t);
+    return out;
+  };
+  assert.deepEqual(variant({ ...specAt(ok), [c]: reprioritized }).errors, [], 'priority is not part of the basis');
+  assert.deepEqual(variant({ ...specAt(ok), [c]: (t) => t + '\n### FEAT-003: Export\n\n- **Outcome:** x\n' }).errors.filter((e) => /changed since/.test(e)), [], 'another feature added to the catalog does not stale this spec');
+  const d = variant(specAt(SPEC('Draft', 'REQ-002, UJ-01', NFR, 'none')));
+  assert.ok(d.info.some((i) => /on approval record "> \*\*Basis:\*\* ff31c1e88918"/.test(i)));
 });
 
 test('a quality share in the catalog needs an NFR with that source', () => {

@@ -103,3 +103,37 @@ test('compareIssue reports each mismatch on its own', () => {
   const r = compareIssue({ id: 'FEAT-001-T02', state: 'IN-REVIEW' }, 'FEAT-001', issue(42, 'FEAT-001-T02', 'open', ['status:in-review', 'feature:FEAT-001']));
   assert.deepEqual(r, { errors: [], warnings: [] });
 });
+
+// ---- tasks as sub-issues of the ticket's issue
+const TASKS = (rows) => `\n#### Tasks\n\n| Task | Covers | Test first | State | Issue |\n|---|---|---|---|---|\n${rows.join('\n')}\n`;
+const withTasks = (rows) => TICKETS('DONE', 'IN-PROGRESS', ['- **Issue:** #41', `- **Issue:** #42\n${TASKS(rows)}`]);
+const sub = (number, id, state, label) => issue(number, id, state, [label, 'feature:FEAT-001']);
+function runTasks(md, children) {
+  const root = mkdtempSync(join(tmpdir(), 'check-tracker-tasks-'));
+  const dir = join(root, 'docs/features/FEAT-001-password-reset');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'tickets.md'), md);
+  try {
+    return checkTracker(join(root, 'docs/features'), (n) => GOOD[n] ?? null, (n) => (n === 42 ? children : []));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+const ROWS = ['| FEAT-001-T02-K01 | AC-002 | `a.test.ts` "x" | DONE | #51 |', '| FEAT-001-T02-K02 | AC-002 | `a.test.ts` "y" | TODO | #52 |'];
+const KIDS = [sub(51, 'FEAT-001-T02-K01', 'done', 'status:done'), sub(52, 'FEAT-001-T02-K02', 'open', 'status:todo')];
+
+test('tasks match their sub-issues of the ticket issue', () => {
+  assert.deepEqual(runTasks(withTasks(ROWS), KIDS), { errors: [], warnings: [] });
+});
+
+test('a task needs an Issue that is a sub-issue of its ticket, in the same state', () => {
+  assert.ok(has(runTasks(withTasks([ROWS[0].replace('| #51 |', '|  |'), ROWS[1]]), KIDS), /FEAT-001-T02-K01: task has no Issue \(#N\)/));
+  assert.ok(has(runTasks(withTasks(ROWS), [KIDS[1]]), /#51 is not a sub-issue of the ticket's issue #42/));
+  assert.ok(has(runTasks(withTasks(ROWS), [sub(51, 'FEAT-001-T02-K01', 'open', 'status:done'), KIDS[1]]), /task is DONE but its sub-issue is open/));
+  assert.ok(has(runTasks(withTasks(ROWS), [KIDS[0], sub(52, 'FEAT-001-T02-K02', 'open', 'status:done')]), /label status:done but the ticket is TODO/));
+  assert.ok(has(runTasks(withTasks(ROWS.slice(0, 1)), KIDS), /sub-issue #52 "FEAT-001-T02-K02: title" is not a task in tickets\.md/));
+  assert.deepEqual(expected('CANCELLED'), { open: false, reason: 'NOT_PLANNED', label: 'status:cancelled' });
+  const built = withTasks([ROWS[0], ROWS[1].replace('| TODO |', '| IN-REVIEW |')]);
+  assert.deepEqual(runTasks(built, [KIDS[0], sub(52, 'FEAT-001-T02-K02', 'open', 'status:in-review')]).errors, [], 'a built task waits open, labelled status:in-review');
+  assert.ok(has(runTasks(built, [KIDS[0], sub(52, 'FEAT-001-T02-K02', 'done', 'status:in-review')]), /issue is closed but the ticket is IN-REVIEW/));
+});

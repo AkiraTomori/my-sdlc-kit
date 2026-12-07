@@ -1,7 +1,7 @@
 # Step: check
 
 **Produces:** no artifact. A consistency report in the response.
-**Owns:** the decision that the feature's specification set is complete and consistent enough for `/sdlc:plan <FEAT> design`.
+**Owns:** the decision that the feature's specification set is complete and consistent enough for `/sdlc:plan <FEAT> strategy`.
 
 ## 1. Entry check
 
@@ -25,7 +25,7 @@ Every artifact in the feature folder, the contract operations listed in `api.md`
 
 ## 4. Result
 
-- No Blocker → result *approved*; the specification set is ready for design. `Next: /sdlc:plan FEAT-NNN design`.
+- No Blocker → result *approved*; the specification set is ready for design. `Next: /sdlc:plan FEAT-NNN strategy`.
 - Any Blocker → result *blocked*. `Next` is the step that owns the first Blocker (for example `/sdlc:spec FEAT-NNN api`), which handles it as an amendment.
 
 This step changes no file. It does not record anything in the artifacts.

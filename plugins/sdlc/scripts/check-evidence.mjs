@@ -251,8 +251,29 @@ export function isEvidencePath(path, featuresRel) {
 export function withoutStates(text) {
   return text
     .split('\n')
-    .map((line) => (/^\|\s*FEAT-\d{3,}-T\d{2,}\s*\|/.test(line) ? line.replace(/\|[^|]*\|\s*$/, '| |') : line))
+    .map((line) => {
+      // A ticket row's State is its last cell; a task row's State is its fourth (Task | Covers | Test first | State | Issue).
+      if (/^\|\s*FEAT-\d{3,}-T\d{2,}\s*\|/.test(line)) return line.replace(/\|[^|]*\|\s*$/, '| |');
+      if (/^\|\s*FEAT-\d{3,}-T\d{2,}-K\d{2,}\s*\|/.test(line)) {
+        const cells = line.split('|');
+        if (cells.length > 5) cells[4] = ' ';
+        return cells.join('|');
+      }
+      return line;
+    })
     .join('\n');
+}
+
+/** tickets.md without the build-time records: ticket States and the "#### Tasks" sections build writes. */
+export function withoutBuildRecords(text) {
+  const out = [];
+  let skipping = false;
+  for (const line of withoutStates(text.replace(/<!--[\s\S]*?-->/g, '')).split('\n')) {
+    if (/^#### Tasks\s*$/.test(line)) skipping = true;
+    else if (skipping && /^#{1,4} /.test(line)) skipping = false;
+    if (!skipping) out.push(line);
+  }
+  return out.join('\n');
 }
 
 /** Item IDs a branch name declares, e.g. feat/FEAT-003-T02-reset → FEAT-003-T02. */

@@ -3,7 +3,8 @@
 // Usage: node check-lane.mjs --base <rev> --head <rev> --branch <name> [--body-file <path>] <project-root>
 //   (check-artifacts.mjs runs the same check as its "lane" unit when it is given a head SHA.)
 //
-// A branch that names no item (FEAT-NNN[-TNN]) and is neither a docs/ branch nor chore/scaffold is lane A.
+// A branch naming a ticket (FEAT-NNN-TNN) is lane B; one naming only a feature is an error (builds are per ticket).
+// A branch that names no item and is neither a docs/ branch nor chore/scaffold is lane A.
 //   1. Lane A may not change a lane B path: lockfiles, migrations, contract and schema files, auth code
 //      (built-in defaults) and the project's own list in AGENTS.md "Lane B paths", read at the merge base. Renames count by both
 //      names. Such a change needs a FEAT item, its spec and design, on <type>/<ITEM-ID>-<slug>, unless the
@@ -104,7 +105,8 @@ export function checkLane({ root, base, head, branch, body, git = makeGit(root) 
   const info = [];
   const name = branch ?? '';
   if (/^docs\//.test(name)) return { errors, info: [`docs branch ${name}: may change only docs/ (checked by review binding)`] };
-  if (/FEAT-\d{3,}/.test(name)) return { errors, info: [`item branch ${name}: lane B`] };
+  if (/FEAT-\d{3,}-T\d{2,}/.test(name)) return { errors, info: [`ticket branch ${name}: lane B`] };
+  if (/FEAT-\d{3,}/.test(name)) return { errors: [`branch ${name} names a feature but no ticket: every feature is built as tickets, on <type>/FEAT-NNN-TNN-<slug>`], info };
   if (!base) return { errors, info: ['no base SHA: lane not checked'] };
   const headSha = tryGit(git, 'rev-parse', '--verify', `${head}^{commit}`);
   const mb = headSha && tryGit(git, 'merge-base', base, headSha);

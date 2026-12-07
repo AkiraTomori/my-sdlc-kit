@@ -10,7 +10,7 @@ import { main } from '../plugins/sdlc/scripts/check-baseline.mjs';
 const project = fileURLToPath(new URL('./fixtures/project', import.meta.url));
 const feature = fileURLToPath(new URL('./fixtures/features/FEAT-001-password-reset', import.meta.url));
 const FEAT = 'docs/features/FEAT-001-password-reset';
-const REVIEW = readFileSync(join(feature, 'reviews/FEAT-001-1111111.md'), 'utf8');
+const REVIEW = readFileSync(join(feature, 'reviews/FEAT-001-T01-1111111.md'), 'utf8').replace('**Item:** FEAT-001-T01', '**Item:** FEAT-001');
 const DESIGN = '# Design: password reset\n\n**APPROVED 2026-12-04** · review round 2\n\n## 1. Objective\n';
 const tickets = (t1, t2) => `# FEAT-001: Password reset — Tickets
 
@@ -71,7 +71,7 @@ function setup({ remote = true } = {}) {
     cpSync(feature, join(root, FEAT), { recursive: true });
     rmSync(join(root, FEAT, 'reviews'), { recursive: true });
     rmSync(join(root, FEAT, 'acceptance.md'));
-    write(`${FEAT}/spec.md`, readFileSync(join(feature, 'spec.md'), 'utf8').replace('**Claims:** REQ-004', '**Claims:** REQ-001, UJ-01').replaceAll('REQ-004', 'REQ-001'));
+    write(`${FEAT}/spec.md`, readFileSync(join(feature, 'spec.md'), 'utf8').replace('**Claims:** REQ-004', '**Claims:** REQ-001, UJ-01\n> **Basis:** 706737e8c85d').replaceAll('REQ-004', 'REQ-001'));
     write(`${FEAT}/design.md`, DESIGN);
   };
   return { root, write, commit, merge, out, addFeature, envText: readFileSync(join(project, 'docs/environment.md'), 'utf8'), done: () => rmSync(top, { recursive: true, force: true }) };
@@ -130,18 +130,22 @@ test('architect starts only from a merged, approved product phase', () => {
   }
 });
 
-test('build of a feature needs its spec set and design merged', () => {
+test('build needs the spec set, design and tickets merged, and always takes a ticket', () => {
   const s = setup();
   try {
     s.write('docs/environment.md', s.envText);
     s.merge('foundation and scaffold');
     s.addFeature();
-    s.commit('spec and design, not merged');
-    const r = s.out(['--item', 'FEAT-001']);
+    s.write(`${FEAT}/tickets.md`, tickets('READY', 'BLOCKED'));
+    s.commit('spec, design and tickets, not merged');
+    const r = s.out(['--item', 'FEAT-001-T01']);
     assert.equal(r.code, 1);
     assert.match(r.out, /FEAT-001: no feature folder on the baseline/);
     s.merge('spec and plan PR merged');
-    assert.equal(s.out(['--item', 'FEAT-001']).code, 0);
+    assert.equal(s.out(['--item', 'FEAT-001-T01']).code, 0);
+    const whole = s.out(['--item', 'FEAT-001']);
+    assert.equal(whole.code, 1);
+    assert.match(whole.out, /build takes a ticket \(FEAT-NNN-TNN\), never the whole feature; pick one from tickets\.md/);
   } finally {
     s.done();
   }
@@ -159,7 +163,7 @@ test('build of a ticket needs it READY and its dependencies DONE on the baseline
     assert.equal(r.code, 1);
     assert.match(r.out, /State on the baseline is BLOCKED/);
     assert.match(r.out, /dependency FEAT-001-T01 is READY on the baseline, not DONE/);
-    assert.match(s.out(['--item', 'FEAT-001']).out, /build a ticket/);
+    assert.match(s.out(['--item', 'FEAT-001']).out, /build takes a ticket/);
     // T01's PR merges: its review record and DONE land on main together.
     s.write(`${FEAT}/reviews/FEAT-001-T01-aaaaaaa.md`, t01Review);
     s.write(`${FEAT}/tickets.md`, tickets('DONE', 'READY'));

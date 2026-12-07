@@ -5,11 +5,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkFeature } from '../plugins/sdlc/scripts/check-spec.mjs';
-import { checkFeatureEvidence, withoutStates } from '../plugins/sdlc/scripts/check-evidence.mjs';
-import { checkFeatureStatus, designApproved, parseTickets } from '../plugins/sdlc/scripts/check-status.mjs';
+import { checkFeatureEvidence, withoutBuildRecords, withoutStates } from '../plugins/sdlc/scripts/check-evidence.mjs';
+import { checkFeatureStatus, designApproved, parseTasks, parseTickets } from '../plugins/sdlc/scripts/check-status.mjs';
 
 const fixture = fileURLToPath(new URL('./fixtures/features/FEAT-001-password-reset', import.meta.url));
-const REVIEW = readFileSync(join(fixture, 'reviews/FEAT-001-1111111.md'), 'utf8');
+const REVIEW = readFileSync(join(fixture, 'reviews/FEAT-001-T01-1111111.md'), 'utf8').replace('**Item:** FEAT-001-T01', '**Item:** FEAT-001');
 
 const DESIGN = '# Design: password reset\n\n**APPROVED 2026-12-04** (D1: option A) · review round 2\n\n## 1. Objective\n';
 const tickets = (t1 = 'DONE', t2 = 'IN-PROGRESS', extra = '') => `# FEAT-001: Password reset — Tickets
@@ -49,10 +49,12 @@ function feature({ design = DESIGN, ticketsMd = tickets(), reviews = { 'FEAT-001
   if (!acceptance) rmSync(join(dir, 'acceptance.md'));
   else if (acceptanceEdit) writeFileSync(join(dir, 'acceptance.md'), acceptanceEdit(readFileSync(join(dir, 'acceptance.md'), 'utf8')));
   if (design !== null) writeFileSync(join(dir, 'design.md'), design);
+  else rmSync(join(dir, 'design.md'));
   if (ticketsMd !== null) writeFileSync(join(dir, 'tickets.md'), ticketsMd);
+  else rmSync(join(dir, 'tickets.md'));
   const reviewDir = join(dir, 'reviews');
   cpSync(join(fixture, 'reviews'), reviewDir, { recursive: true });
-  rmSync(join(reviewDir, 'FEAT-001-1111111.md'));
+  rmSync(join(reviewDir, 'FEAT-001-T01-1111111.md'));
   for (const [name, text] of Object.entries(reviews)) writeFileSync(join(reviewDir, name), text);
   try {
     const { model } = checkFeature(dir);
@@ -132,8 +134,13 @@ test('an accepted feature needs every ticket DONE or CANCELLED', () => {
   assert.equal(r.stage, 'accepted');
 });
 
-test('a single-slice feature (no tickets.md) derives its stage from evidence', () => {
-  assert.equal(feature({ ticketsMd: null, reviews: {} }).stage, 'building');
+test('every feature is built as tickets; feature-level reviews survive only on accepted legacy features', () => {
+  assert.equal(feature({ ticketsMd: null, reviews: {} }).stage, 'ticketing');
+  const whole = { 'FEAT-001-bbbbbbb.md': ticketReview('FEAT-001', 'b', ['AC-001', 'AC-002']) };
+  assert.ok(has(feature({ ticketsMd: null, reviews: whole }), /reviews are per ticket \(FEAT-001-TNN\)/));
+  const legacy = feature({ ticketsMd: null, reviews: whole, acceptance: true });
+  assert.ok(!has(legacy, /per ticket/) && legacy.warnings.some((w) => /per ticket/.test(w)) && legacy.warnings.some((w) => /accepted without tickets\.md/.test(w)));
+  assert.ok(has(feature({ ticketsMd: null, reviews: whole, acceptance: true, acceptanceEdit: (t) => t.replace(/^> \*\*Status:.*$/m, '> **Status:** Draft') }), /acceptance\.md is written but there is no tickets\.md/));
   assert.equal(feature({ ticketsMd: null, design: null, reviews: {} }).stage, 'specified');
   assert.equal(feature({ ticketsMd: null, design: '# Design\n\n**Proposed**\n\n## 1. Objective\n', reviews: {} }).stage, 'planning');
 });
@@ -242,4 +249,83 @@ test('a repair after acceptance (e.g. a failed release) does not fail the accept
   const r = feature({ acceptance: true, ticketsMd: withRepair('IN-REVIEW', 'READY'), reviews: bothDone });
   assert.deepEqual(r.errors, []);
   assert.ok(has(feature({ acceptance: true, ticketsMd: withRepair('IN-REVIEW', 'DONE'), reviews: bothDone }), /FEAT-001-T01 \(IN-REVIEW\) not DONE/), 'once the repair is DONE its target must be DONE again');
+});
+
+test('freshness: the design is approved after the spec set, the breakdown after the design', () => {
+  const stale = feature({ design: DESIGN.replace('2026-12-04', '2026-12-01') });
+  assert.ok(has(stale, /design\.md: APPROVED 2026-12-01, before ui\.md was approved \(2026-12-04\)/));
+  const early = feature({ ticketsMd: tickets().replace('Approved 2026-12-05', 'Approved 2026-12-03') });
+  assert.ok(has(early, /tickets\.md: approved 2026-12-03, before design\.md was APPROVED \(2026-12-04\)/));
+});
+
+// ---- tasks inside a ticket
+const TASKS = (rows) => `\n#### Tasks\n\n| Task | Covers | Test first | State |\n|---|---|---|---|\n${rows.join('\n')}\n`;
+const K = (n, covers, state = 'DONE', test = '`reset.spec.ts` "case"') => `| FEAT-001-T01-K0${n} | ${covers} | ${test} | ${state} |`;
+const withTasks = (rows, t1 = 'DONE', t2 = 'IN-PROGRESS') => tickets(t1, t2, TASKS(rows));
+
+test('tasks of a ticket are parsed from its details', () => {
+  const { found, tasks } = parseTasks(withTasks([K(1, 'AC-001; design §11 step 1')]), 'FEAT-001-T01');
+  assert.equal(found, true);
+  assert.deepEqual(tasks.map((k) => [k.id, k.acs, k.state]), [['FEAT-001-T01-K01', ['AC-001'], 'DONE']]);
+  assert.equal(parseTasks(tickets(), 'FEAT-001-T02').found, false);
+});
+
+test('a ticket under review has every task DONE and every AC covered by a task', () => {
+  assert.deepEqual(feature({ ticketsMd: withTasks([K(1, 'AC-001')]) }).errors, []);
+  assert.ok(has(feature({ ticketsMd: withTasks([K(1, 'AC-001', 'TODO')]) }), /FEAT-001-T01 is DONE but task FEAT-001-T01-K01 \(TODO\) not DONE/));
+  assert.ok(has(feature({ ticketsMd: withTasks([K(1, 'AC-001', 'CANCELLED'), K(2, 'none')]) }), /AC-001 is covered by no task that is not CANCELLED/));
+  assert.ok(has(feature({ ticketsMd: withTasks([K(1, 'AC-001, AC-002')]) }), /task FEAT-001-T01-K01 covers AC-002, which is not an AC of the ticket/));
+});
+
+test('task IDs, states and tests are well formed', () => {
+  assert.ok(has(feature({ ticketsMd: withTasks([K(1, 'AC-001'), K(1, 'AC-001')]) }), /duplicate task FEAT-001-T01-K01/));
+  assert.ok(has(feature({ ticketsMd: withTasks([K(1, 'AC-001').replace('FEAT-001-T01-K01', 'FEAT-001-T02-K01')]) }), /task "FEAT-001-T02-K01" must be FEAT-001-T01-KNN/));
+  assert.ok(has(feature({ ticketsMd: withTasks([K(1, 'AC-001', 'WIP')]) }), /state "WIP" must be one of TODO, IN-REVIEW, DONE, CANCELLED/));
+  assert.ok(has(feature({ ticketsMd: withTasks([K(1, 'AC-001', 'DONE', '—')]) }), /task FEAT-001-T01-K01 names no test/));
+  assert.ok(has(feature({ ticketsMd: tickets('DONE', 'IN-PROGRESS', '\n#### Tasks\n\n| Task | Covers | Test first | State |\n|---|---|---|---|\n') }), /has a Tasks section with no rows/));
+});
+
+test('a fix task during review keeps the ticket IN-REVIEW, and blocks DONE', () => {
+  const fixing = feature({ ticketsMd: withTasks([K(1, 'AC-001'), K(2, 'AC-001', 'TODO')], 'IN-REVIEW', 'BLOCKED') });
+  assert.ok(!has(fixing, /not DONE/), 'changes required → build run: an open fix task is allowed while IN-REVIEW');
+  assert.ok(has(feature({ ticketsMd: withTasks([K(1, 'AC-001'), K(2, 'AC-001', 'TODO')]) }), /FEAT-001-T01 is DONE but task FEAT-001-T01-K02 \(TODO\) not DONE/));
+});
+
+test('the template comment with an example Tasks table is not a Tasks table', () => {
+  const example = '\n<!-- Written by build prepare.\n#### Tasks\n\n| Task | Covers | Test first | State |\n|---|---|---|---|\n| FEAT-NNN-T01-K01 | AC-001 | `<file>` "<test>" | TODO |\n-->\n';
+  const md = tickets('READY', 'BLOCKED', example);
+  assert.equal(parseTasks(md, 'FEAT-001-T01').found, false);
+  assert.ok(!has(feature({ ticketsMd: md, reviews: {} }), /task/));
+  const built = tickets('IN-PROGRESS', 'BLOCKED', `${example}${TASKS([K(1, 'AC-001', 'TODO')])}`);
+  assert.equal(withoutBuildRecords(md), withoutBuildRecords(built), 'the comment stays; the real Tasks table is a build record');
+});
+
+test('IN-REVIEW needs tasks; a DONE ticket from before tasks only warns', () => {
+  const inReview = feature({ ticketsMd: tickets('IN-REVIEW', 'BLOCKED') });
+  assert.ok(has(inReview, /FEAT-001-T01 is IN-REVIEW without a "#### Tasks" table/));
+  const legacy = feature({ ticketsMd: tickets('DONE', 'IN-PROGRESS') });
+  assert.ok(!has(legacy, /Tasks/) && legacy.warnings.some((w) => /FEAT-001-T01 is DONE without a "#### Tasks" table/.test(w)));
+});
+
+test('tasks are build records: the baseline comparison ignores them, review binding does not', () => {
+  const before = tickets('READY', 'BLOCKED');
+  const during = withTasks([K(1, 'AC-001', 'TODO')], 'IN-PROGRESS', 'BLOCKED');
+  assert.equal(withoutBuildRecords(before), withoutBuildRecords(during));
+  assert.notEqual(withoutStates(before), withoutStates(during));
+});
+
+test('with the github tracker a task row carries its sub-issue as #N', () => {
+  const md = tickets('DONE', 'IN-PROGRESS', '\n#### Tasks\n\n| Task | Covers | Test first | State | Issue |\n|---|---|---|---|---|\n| FEAT-001-T01-K01 | AC-001 | `a.test.ts` "x" | DONE | 51 |\n');
+  assert.ok(has(feature({ ticketsMd: md }), /task FEAT-001-T01-K01 Issue must be "#N" \(got "51"\)/));
+  assert.equal(parseTasks(md.replace('| 51 |', '| #51 |'), 'FEAT-001-T01').tasks[0].issue, '#51');
+});
+
+test('a built task is IN-REVIEW; only the ticket review makes it DONE', () => {
+  const building = withTasks([K(1, 'AC-001', 'IN-REVIEW')], 'IN-PROGRESS', 'BLOCKED');
+  assert.deepEqual(feature({ ticketsMd: building, reviews: {} }).errors, []);
+  assert.ok(has(feature({ ticketsMd: withTasks([K(1, 'AC-001', 'DONE')], 'IN-PROGRESS', 'BLOCKED'), reviews: {} }), /task FEAT-001-T01-K01 is DONE but the ticket has no review record with "ready for PR"/));
+  assert.ok(has(feature({ ticketsMd: withTasks([K(1, 'AC-001', 'IN-REVIEW')]) }), /FEAT-001-T01 is DONE but task FEAT-001-T01-K01 \(IN-REVIEW\) not DONE/));
+  // The review record commit turns IN-REVIEW tasks DONE: a state-only change review binding allows.
+  assert.equal(withoutStates(withTasks([K(1, 'AC-001', 'IN-REVIEW')], 'IN-PROGRESS')), withoutStates(withTasks([K(1, 'AC-001', 'DONE')], 'IN-REVIEW')));
+  assert.notEqual(withoutStates(withTasks([K(1, 'AC-001')])), withoutStates(withTasks([K(1, 'AC-001'), K(2, 'AC-001', 'TODO')])), 'a new task is not a state change');
 });

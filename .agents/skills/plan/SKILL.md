@@ -1,7 +1,7 @@
 ---
 name: plan
 description: Plan one specified feature's delivery in gated steps (design, review, tickets), producing an approved design.md and optionally tickets, by running the design, code-review and to-tickets skills with entry checks; use only when the owner invokes a plan step for a feature ID.
-argument-hint: "<FEAT-ID> <design|review|tickets>"
+argument-hint: "<FEAT-ID> <strategy|review|tickets>"
 disable-model-invocation: true
 ---
 
@@ -17,15 +17,15 @@ Shared rules: [Workflow Control](../../references/workflow-control.md), [IDs and
 
 | Invocation | Runs | Produces | Requires | Gate |
 |---|---|---|---|---|
-| `/sdlc:plan <FEAT> design` | [design](../design/SKILL.md) (all), with [database](../database/SKILL.md) / [frontend-ui-design](../frontend-ui-design/SKILL.md) only for choices the spec set leaves open | `docs/features/FEAT-NNN-<slug>/design.md` in **Proposed** | `/sdlc:spec <FEAT> check` passed | none: next is review |
+| `/sdlc:plan <FEAT> strategy` | [design](../design/SKILL.md) (all), with [database](../database/SKILL.md) / [frontend-ui-design](../frontend-ui-design/SKILL.md) only for choices the spec set leaves open | `docs/features/FEAT-NNN-<slug>/design.md` in **Proposed** | `/sdlc:spec <FEAT> check` passed | none: next is review |
 | `/sdlc:plan <FEAT> review` | [code-review](../code-review/SKILL.md) *Design review*, then fold findings into the design | design with review round in its header; **owner approval** recorded | `design.md` Proposed | **owner** approves the design |
-| `/sdlc:plan <FEAT> tickets` | [to-tickets](../to-tickets/SKILL.md) | `tickets.md` in the feature folder ([template](../to-tickets/assets/tickets-template.md)) with `FEAT-NNN-TNN` IDs, ACs, dependencies and an initial State per ticket | design **Approved**; slice-size check says split | **owner** approves the breakdown |
+| `/sdlc:plan <FEAT> tickets` | [to-tickets](../to-tickets/SKILL.md) | `tickets.md` in the feature folder ([template](../to-tickets/assets/tickets-template.md)) with `FEAT-NNN-TNN` IDs, ACs, dependencies and an initial State per ticket | design **Approved** | **owner** approves the breakdown |
 
-Order: **design → review → (tickets)**. `tickets` is skipped when one slice delivers the feature; then `Next` is `/sdlc:build <FEAT> prepare`.
+Order: **strategy → review → tickets**. The strategy is written in `design.md` (the step was called `design` before; that name is still understood). Every feature is built as tickets: a small feature gets one ticket that owns every AC; the slice-size check decides how many. Build, review and ship always take a ticket ID.
 
 ## Step details
 
-### design
+### strategy
 
 1. **Entry check:** the spec set is complete (`/sdlc:spec <FEAT> check` result, or run `check-spec.mjs --complete` and report it). Missing → stop; `Next` is the spec step that owns the gap.
 2. **Read:** `spec.md` (ACs in scope), `api.md`, `data-impact.md`, `ui.md`, the blueprint documents and ADRs they cite, `test-strategy.md`, and the code in the modules the slice touches (`repo_explorer` for broad searches).
@@ -41,7 +41,7 @@ Order: **design → review → (tickets)**. `tickets` is skipped when one slice 
 
 ### tickets
 
-1. **Entry check:** design **Approved**; the slice-size check ([Lanes and Stages §6](../../references/lanes-and-stages.md#6-slice-size)) recommends splitting, or the owner asks.
+1. **Entry check:** design **Approved**. Always runs; the slice-size check ([Lanes and Stages §6](../../references/lanes-and-stages.md#6-slice-size)) decides whether that is one ticket or several.
 2. **Work:** follow [to-tickets](../to-tickets/SKILL.md). Each ticket `FEAT-NNN-TNN` is a vertical slice with its ACs, dependencies and completion criteria, mapped to design §11 order.
 3. **Self-check:** run `check-status.mjs`: every active AC in exactly one ticket, dependencies exist and form no cycle, each State is `READY` or `BLOCKED` as its dependencies say.
 4. **Gate:** the owner approves the breakdown; record `Status: Approved <date> (<owner>)`. Every column except State is then frozen. New work later is a new ticket with an `Added:` line (the owner's approval of that ticket; `Status:` stays Approved); a repair of a failed post-merge check also has a `Repairs:` line ([Git Publication §7](../../references/git-publication.md#7-verify-delivery-repair-a-failed-post-merge-check)); a withdrawn ticket is `CANCELLED` with a `Cancelled:` line. Then publish per the tracker in *Project settings*: local needs nothing more; github creates one issue per ticket and records `- **Issue:** #N` in `tickets.md` ([GitHub tracker](../../references/trackers/github.md)), then runs `check-tracker.mjs`. `tickets.md` stays the record the validators read.

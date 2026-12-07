@@ -10,13 +10,15 @@ The tracker is set in *Project settings*: [local](trackers/local.md) (`tickets.m
 |---|---|---|
 | `READY` / `BLOCKED` | `plan tickets` at approval | `READY` only when every dependency is `DONE` |
 | `IN-PROGRESS` | `build prepare`, on the ticket's branch | design APPROVED, breakdown Approved, `docs/environment.md` Approved, every dependency `DONE` |
-| `IN-REVIEW` | `review assess`, with the review record | — (stays during fixes) |
-| `DONE` | `ship pr`, in the ticket's PR | a *ready for PR* review record of the ticket; true on the default branch only once merged |
+| `IN-REVIEW` | `review assess`, with the review record | a `#### Tasks` table with no `TODO` task when the review starts (stays during fixes; a fix may be a new `TODO` task) |
+| `DONE` | `ship pr`, in the ticket's PR | a *ready for PR* review record of the ticket and every task `DONE` or `CANCELLED`; true on the default branch only once merged |
 | `CANCELLED` | the owner | a `Cancelled: <date> (<owner>): <reason>` line; a cancelled dependency stays unsatisfied |
 
 Tickets added after the breakdown was approved (new work, or a repair) carry `- **Added:** <date> (<owner>): <reason>` in their details: that line is their approval, and the file's `Status:` stays Approved so work in flight is not invalidated. A repair ticket also carries `- **Repairs:** <ITEM-ID or FEAT-NNN>`; it owns no AC, and while it is open the repaired ticket is `IN-REVIEW`, not `DONE` ([Git Publication §7](git-publication.md#7-verify-delivery-repair-a-failed-post-merge-check)). Work that started while a dependency was `DONE` stays valid when that dependency is reopened for a repair; unstarted dependents wait.
 
-A feature without tickets is one slice; its stage is derived from its evidence (design, review record, `acceptance.md`). A feature is accepted when an Approved `acceptance.md` is on the default branch, which requires every ticket `DONE` or `CANCELLED`. Read states from the default branch when deciding what may start.
+**Tasks.** Each ticket's children are its tasks (`FEAT-NNN-TNN-KNN`), written by `build prepare` as a `#### Tasks` table in the ticket's details: the ACs each covers, the test it starts from, and a State: `TODO` (not built), `IN-REVIEW` (built and green, waiting for the ticket's review), `DONE` (set only by the ticket's *ready for PR* review record commit) or `CANCELLED`. Every AC of the ticket has a live task; a review starts only when no task is `TODO`; a fix after *changes required* may add a `TODO` task while the ticket stays `IN-REVIEW`; the ticket is `DONE` only when every task is `DONE` or `CANCELLED`. Task State changes after the review are state-only changes that review binding allows; a new task is not. Tasks share the ticket's branch, PR and review record; with the github tracker each is a sub-issue of the ticket's issue. They are build records: the baseline comparison ignores them, but review binding does not, so a task added after the review needs a delta review.
+
+Every feature is built as tickets (one ticket for a small feature). A feature accepted before that rule may have no `tickets.md`; it keeps its feature-level review record. A feature is accepted when an Approved `acceptance.md` is on the default branch, which requires every ticket `DONE` or `CANCELLED`. Read states from the default branch when deciding what may start.
 
 ## 2. Evidence records
 

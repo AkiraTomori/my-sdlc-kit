@@ -37,6 +37,61 @@ export function checkTestMethods(design, approved) {
 }
 
 export const STATES = ['READY', 'BLOCKED', 'IN-PROGRESS', 'IN-REVIEW', 'DONE', 'CANCELLED'];
+export const TASK_STATES = ['TODO', 'IN-REVIEW', 'DONE', 'CANCELLED'];
+
+/**
+ * The tasks of one ticket: the "#### Tasks" table build prepare writes into its details. Columns by header:
+ * Task, Covers, Test first, State, and (github tracker) Issue.
+ * Returns { found, tasks: [{ id, acs, covers, test, state, issue }] }; issue is the number or null.
+ */
+export function parseTasks(ticketsText, id) {
+  const details = ticketDetails(ticketsText, id).replace(/<!--[\s\S]*?-->/g, '');
+  if (!/^#### Tasks\s*$/m.test(details)) return { found: false, tasks: [] };
+  const { header, rows } = table(details, 'Tasks');
+  const at = (row, name, fallback) => {
+    const i = header.findIndex((h) => h.startsWith(name));
+    return row[i >= 0 ? i : fallback];
+  };
+  return {
+    found: true,
+    tasks: rows.map((row) => {
+      const covers = at(row, 'covers', 1);
+      const issue = header.some((h) => h.startsWith('issue')) ? at(row, 'issue', -1) : undefined;
+      return { id: at(row, 'task', 0), acs: ids(covers, /\bAC-\d{3,}\b/g), covers, test: at(row, 'test', 2), state: at(row, 'state', 3), issue: issue === undefined ? null : issue };
+    }),
+  };
+}
+
+/** Task rules for one ticket: IDs, states, coverage of the ticket's ACs, and a test (or method) per task. */
+function checkTasks(ticketsText, t, reopened, reviewedReady) {
+  const errors = [];
+  const warnings = [];
+  const { found, tasks } = parseTasks(ticketsText, t.id);
+  const where = `tickets.md: ${t.id}`;
+  if (found && tasks.length === 0) errors.push(`${where} has a Tasks section with no rows`);
+  const seen = new Set();
+  for (const k of tasks) {
+    if (!new RegExp(`^${t.id}-K\\d{2,}$`).test(k.id ?? '')) errors.push(`${where}: task "${k.id}" must be ${t.id}-KNN`);
+    if (seen.has(k.id)) errors.push(`${where}: duplicate task ${k.id}`);
+    seen.add(k.id);
+    if (!TASK_STATES.includes(k.state)) errors.push(`${where}: task ${k.id} state "${k.state}" must be one of ${TASK_STATES.join(', ')}`);
+    for (const ac of k.acs) if (!t.acs.includes(ac)) errors.push(`${where}: task ${k.id} covers ${ac}, which is not an AC of the ticket`);
+    if (k.issue && !/^#\d+$/.test(k.issue)) errors.push(`${where}: task ${k.id} Issue must be "#N" (got "${k.issue}")`);
+    // A task is built to IN-REVIEW; only the ticket's "ready for PR" review makes it DONE.
+    if (k.state === 'DONE' && !reviewedReady) errors.push(`${where}: task ${k.id} is DONE but the ticket has no review record with "ready for PR"; a built task is IN-REVIEW until the ticket's review passes`);
+    if (!k.test || k.test === '—' || k.test === '-' || k.test.includes('<')) errors.push(`${where}: task ${k.id} names no test (the failing test it starts from, or "manual: <verifier>" / "test-after: <reason>" as design §10 allows)`);
+  }
+  const live = tasks.filter((k) => k.state !== 'CANCELLED');
+  if (tasks.length) for (const ac of t.acs) if (!live.some((k) => k.acs.includes(ac))) errors.push(`${where}: ${ac} is covered by no task that is not CANCELLED`);
+  if (t.state === 'IN-REVIEW' || t.state === 'DONE') {
+    // Under review a fix may be an open task (changes required → build run); it must be DONE before the ticket is.
+    const open = t.state === 'DONE' ? live.filter((k) => k.state !== 'DONE') : [];
+    if (open.length) errors.push(`${where} is ${t.state} but task${open.length > 1 ? 's' : ''} ${open.map((k) => `${k.id} (${k.state})`).join(', ')} not DONE`);
+    if (!tasks.length && !t.repairs && !reopened) (t.state === 'DONE' ? warnings : errors).push(`${where} is ${t.state} without a "#### Tasks" table (build prepare writes the ticket's tasks)`);
+  }
+  if (tasks.length && (t.state === 'READY' || t.state === 'BLOCKED')) warnings.push(`${where} has tasks but is ${t.state}; build prepare sets it IN-PROGRESS with them`);
+  return { errors, warnings };
+}
 const STARTED = new Set(['IN-PROGRESS', 'IN-REVIEW', 'DONE']);
 const TICKET_RE = /^(FEAT-\d{3,})-T\d{2,}$/;
 const ids = (cell, re) => [...(cell ?? '').matchAll(re)].map((m) => m[0]);
@@ -54,8 +109,12 @@ export function parseTickets(text) {
 
 /** "APPROVED YYYY-MM-DD" in the design header (first lines before the first section). */
 export function designApproved(text) {
+  return designApprovalDate(text) !== null;
+}
+
+export function designApprovalDate(text) {
   const header = text.split(/^## /m)[0];
-  return /\bAPPROVED \d{4}-\d{2}-\d{2}\b/.test(header);
+  return header.match(/\bAPPROVED (\d{4}-\d{2}-\d{2})\b/)?.[1] ?? null;
 }
 
 function cycles(tickets) {
@@ -92,6 +151,17 @@ export function checkFeatureStatus(dir, model, evidence, { environmentApproved }
   if (design !== null && !/^## 13\. Exposure boundary/m.test(design)) warnings.push('design.md: no "## 13. Exposure boundary": say how merged work stays away from users until release, or why it needs nothing');
   const ticketsText = read('tickets.md');
   const reviews = evidence?.reviews ?? [];
+  // Freshness inside the feature: each layer is approved after what it builds on was last approved.
+  const designDate = design !== null ? designApprovalDate(design) : null;
+  if (designDate) {
+    for (const f of ['spec.md', 'api.md', 'data-impact.md', 'ui.md']) {
+      const t = read(f);
+      const st = t !== null ? parseStatus(t) : null;
+      if (st?.kind === 'approved' && st.date > designDate) errors.push(`design.md: APPROVED ${designDate}, before ${f} was approved (${st.date}); the design must be reviewed and approved again against it`);
+    }
+  }
+  const ticketsStatus = ticketsText !== null ? parseStatus(ticketsText) : null;
+  if (designDate && ticketsStatus?.kind === 'approved' && ticketsStatus.date < designDate) errors.push(`tickets.md: approved ${ticketsStatus.date}, before design.md was APPROVED (${designDate}); approve the breakdown again`);
   const readyReview = (item) => reviews.some((r) => r.item === item && r.verdict === 'ready for PR');
 
   let tickets = [];
@@ -146,6 +216,9 @@ export function checkFeatureStatus(dir, model, evidence, { environmentApproved }
     // A ticket reopened for a repair does not invalidate work that started while it was DONE.
     const underRepair = new Set(tickets.filter((x) => x.repairs && x.state !== 'DONE' && x.state !== 'CANCELLED').map((x) => x.repairs));
     for (const t of tickets) {
+      const tk = checkTasks(ticketsText, t, underRepair.has(t.id), readyReview(t.id));
+      errors.push(...tk.errors);
+      warnings.push(...tk.warnings);
       const missing = [];
       for (const d of t.deps) {
         if (d === t.id) errors.push(`tickets.md: ${t.id} depends on itself`);
@@ -174,6 +247,15 @@ export function checkFeatureStatus(dir, model, evidence, { environmentApproved }
       if (replacement && !byId.has(replacement)) errors.push(`tickets.md: ${t.id} is replaced by ${replacement}, which is not a ticket of this feature`);
     }
   }
+
+  // Every feature is built as tickets. A feature-level review or acceptance without tickets.md is only
+  // tolerated on a feature accepted before this rule (it is never edited afterwards).
+  const legacy = Boolean(evidence?.accepted);
+  for (const r of reviews) {
+    if (r.item && model?.featId && r.item === model.featId) (legacy ? warnings : errors).push(`reviews/${r.file}: reviews are per ticket (${model.featId}-TNN); a feature-level review is kept only on a feature accepted before tickets were required`);
+  }
+  if (ticketsText === null && legacy) warnings.push('accepted without tickets.md (a single-slice feature from before tickets were required)');
+  if (ticketsText === null && evidence?.acceptanceDraft) errors.push('acceptance.md is written but there is no tickets.md: every feature is built as tickets');
 
   // Review records name real tickets, and a full ticket review lists the ticket's ACs.
   const ticketIds = new Map(tickets.map((t) => [t.id, t]));
@@ -206,8 +288,8 @@ export function checkFeatureStatus(dir, model, evidence, { environmentApproved }
   if (evidence?.accepted) stage = 'accepted';
   else if (evidence?.acceptanceDraft) stage = 'accepting';
   else if (tickets.length && tickets.every((t) => t.state === 'DONE' || t.state === 'CANCELLED')) stage = 'built (ready to accept)';
-  else if (!tickets.length && readyReview(model?.featId)) stage = 'reviewed (ready for PR or merged)';
-  else if (approvedDesign) stage = tickets.length ? `building (${tickets.filter((t) => t.state === 'DONE').length}/${tickets.filter((t) => t.state !== 'CANCELLED').length} tickets DONE)` : 'building';
+  else if (approvedDesign && tickets.length && ticketsStatus?.kind === 'approved') stage = `building (${tickets.filter((t) => t.state === 'DONE').length}/${tickets.filter((t) => t.state !== 'CANCELLED').length} tickets DONE)`;
+  else if (approvedDesign) stage = 'ticketing';
   else if (design !== null) stage = 'planning';
   else if (model?.specStatus?.kind === 'approved') stage = 'specified';
   else stage = 'specifying';

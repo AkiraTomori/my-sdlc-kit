@@ -17,10 +17,10 @@ import {
 } from '../plugins/sdlc/scripts/check-evidence.mjs';
 
 const fixture = fileURLToPath(new URL('./fixtures/features/FEAT-001-password-reset', import.meta.url));
-const REVIEW = 'reviews/FEAT-001-1111111.md';
+const REVIEW = 'reviews/FEAT-001-T01-1111111.md';
 const read = (f) => readFileSync(join(fixture, f), 'utf8');
 const { model } = checkFeature(fixture);
-const reviewErrors = (text, name = 'FEAT-001-1111111.md') => checkReview(name, text, model).errors;
+const reviewErrors = (text, name = 'FEAT-001-T01-1111111.md') => checkReview(name, text, model).errors;
 const has = (errors, re) => errors.some((e) => re.test(e));
 
 test('the fixture review and acceptance records pass', () => {
@@ -34,7 +34,7 @@ test('review header fields are required and well formed', () => {
   assert.ok(has(reviewErrors(r.replace('**Verdict:** ready for PR', '**Verdict:** looks good')), /Verdict must be/));
   assert.ok(has(reviewErrors(r.replace('**Kind:** full', '**Kind:** quick')), /Kind must be/));
   assert.ok(has(reviewErrors(r.replace('**Item:** FEAT-001', '**Item:** FEAT-002')), /not in FEAT-001/));
-  assert.ok(has(reviewErrors(r, 'FEAT-001-2222222.md'), /file name must be FEAT-001-1111111\.md/));
+  assert.ok(has(reviewErrors(r, 'FEAT-001-2222222.md'), /file name must be FEAT-001-T01-1111111\.md/));
 });
 
 test('"ready for PR" allows no Missing or Incorrect row and no Blocker', () => {
@@ -47,15 +47,16 @@ test('"ready for PR" allows no Missing or Incorrect row and no Blocker', () => {
 
 test('a full feature review lists every active AC and cites only spec IDs', () => {
   const r = read(REVIEW);
-  assert.ok(has(reviewErrors(r.replace(/^\| AC-002 .*\n/m, '')), /does not list AC-002/));
+  const whole = r.replace('**Item:** FEAT-001-T01', '**Item:** FEAT-001');
+  assert.ok(has(reviewErrors(whole.replace(/^\| AC-002 .*\n/m, ''), 'FEAT-001-1111111.md'), /does not list AC-002/));
   assert.ok(has(reviewErrors(r.replace('| FR-002 |', '| FR-009 |')), /FR-009, which is not in spec.md/));
   assert.ok(has(reviewErrors(r.replace('| BR-001 | Partial', '| BR-001 | Done')), /status must be one of/));
 });
 
 test('a waiver needs a Risk line and records only "ready for PR"', () => {
   const waiver = [
-    '# Review: FEAT-001 at 1111111',
-    '> **Item:** FEAT-001',
+    '# Review: FEAT-001-T01 at 1111111',
+    '> **Item:** FEAT-001-T01',
     '> **Kind:** waiver',
     '> **Reviewed:** 1111111111111111111111111111111111111111',
     '> **Base:** 0000000000000000000000000000000000000000',
@@ -133,7 +134,9 @@ function repo({ code = true } = {}) {
   }
   // Write a review record of `sha` with `verdict`, as the review step does after the owner confirms.
   const review = (sha, verdict = 'ready for PR', kind = 'full', extra = '') => {
+    // Binding is the same for any item; these tests bind a record of the item named FEAT-001.
     const text = read(REVIEW)
+      .replace('**Item:** FEAT-001-T01', '**Item:** FEAT-001')
       .replaceAll('1111111111111111111111111111111111111111', sha)
       .replace('1111111', sha.slice(0, 7))
       .replace('**Verdict:** ready for PR', `**Verdict:** ${verdict}`)
