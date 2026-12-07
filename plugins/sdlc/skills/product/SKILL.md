@@ -46,6 +46,6 @@ Order is fixed: **proposal → prd → catalog**. An amendment returns to the ow
 5. **Validate before the gate.** Run `node <sdlc-kit>/plugins/sdlc/scripts/check-foundation.mjs <project-root>` and report its real output.
 6. **No progress in documents.** Status lines only.
 
-Defining the product does not authorize architecture, code, repositories, services or spending. Committing the artifacts and opening a PR follow `AGENTS.md`.
+Defining the product does not authorize architecture, code, repositories, services or spending. All three steps commit on the branch `docs/product`; its PR is opened after `catalog` is approved and must be merged before `/sdlc:architect domain` ([Git Publication §1](../../references/git-publication.md#1-branches-and-the-merged-baseline)). Committing and opening the PR follow `AGENTS.md`.
 
 **Handoff:** end with the exit report from [Workflow Control §6](../../references/workflow-control.md#6-exit-report). After `catalog`, `Next` is `/sdlc:architect domain`.

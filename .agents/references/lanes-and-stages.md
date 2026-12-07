@@ -76,7 +76,7 @@ Lane A calls capability skills directly (`/sdlc:implement`, `/sdlc:verify`, `/sd
 | F12 | Test harness | Every scaffold obligation of the test strategy has a harness whose smoke test is discovered, fails on a deliberate assertion and passes when restored | **owner** confirms | `/sdlc:scaffold tests` |
 | F13 | CI | Verify job and every PR-time `CHK-` run in CI; *SDLC Artifacts Gate* and the verify job are **required** on the default branch (read back); a deliberate failure turned the required check red and its restoration green on the draft PR; `environment.md` Approved | **owner** approves; **owner merges** the scaffold PR | `/sdlc:scaffold ci` |
 
-F5, F7 and F8 run only when the Blueprint set marks them Required. Validator: `check-foundation.mjs .` before every foundation gate; `--complete` at F10. Changing an approved foundation document is an amendment at its owning stage; every document that cites a changed ID returns to Draft.
+Each phase is one branch and one PR: product (F1–F3) on `docs/product`, merged before F4 (`check-baseline.mjs --product`); architecture (F4–F10) on `docs/architecture`, merged before F11 (`--blueprint`); scaffold (F11–F13) on `chore/scaffold`, merged before the first spec. F5, F7 and F8 run only when the Blueprint set marks them Required. Validator: `check-foundation.mjs .` before every foundation gate; `--complete` at F10. Changing an approved foundation document is an amendment at its owning stage; every document that cites a changed ID returns to Draft.
 
 ## 5. Finding classes
 

@@ -6,7 +6,7 @@
 
 ## 1. Entry check
 
-- [ ] `docs/product/PRD.md` and `docs/features/catalog.md` are **Approved**.
+- [ ] `docs/product/PRD.md` and `docs/features/catalog.md` are **Approved and merged**: `check-baseline.mjs --product <project-root>` exits 0 ([Git Publication §1](../../../references/git-publication.md#1-branches-and-the-merged-baseline)); exit 3 makes this step *blocked*. Architecture work happens on `docs/architecture`, branched from the refreshed default branch.
 
 ## 2. Read set
 

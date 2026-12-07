@@ -269,7 +269,7 @@ export function checkReviewBinding({ root, featuresRel, head, base, branch, git 
   const folders = existsSync(featuresAbs) ? featureDirs(featuresAbs) : [];
   const folderOf = new Map(folders.map((d) => [basename(d).match(/^FEAT-\d{3,}/)?.[0], d]));
 
-  // Documentation branches (docs/foundation, docs/FEAT-NNN-<slug>, docs/accept-FEAT-NNN) carry no built
+  // Documentation branches (docs/product, docs/architecture, docs/FEAT-NNN-<slug>, docs/accept-FEAT-NNN) carry no built
   // item, so their names select no review; in exchange they may change nothing outside docs/.
   const docsBranch = /^docs\//.test(branch ?? '');
   const items = new Set(docsBranch ? [] : itemsInBranch(branch));
