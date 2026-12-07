@@ -313,3 +313,9 @@ test('tasks are build records: the baseline comparison ignores them, review bind
   assert.equal(withoutBuildRecords(before), withoutBuildRecords(during));
   assert.notEqual(withoutStates(before), withoutStates(during));
 });
+
+test('with the github tracker a task row carries its sub-issue as #N', () => {
+  const md = tickets('DONE', 'IN-PROGRESS', '\n#### Tasks\n\n| Task | Covers | Test first | State | Issue |\n|---|---|---|---|---|\n| FEAT-001-T01-K01 | AC-001 | `a.test.ts` "x" | DONE | 51 |\n');
+  assert.ok(has(feature({ ticketsMd: md }), /task FEAT-001-T01-K01 Issue must be "#N" \(got "51"\)/));
+  assert.equal(parseTasks(md.replace('| 51 |', '| #51 |'), 'FEAT-001-T01').tasks[0].issue, '#51');
+});

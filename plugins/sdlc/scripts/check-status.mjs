@@ -40,14 +40,26 @@ export const STATES = ['READY', 'BLOCKED', 'IN-PROGRESS', 'IN-REVIEW', 'DONE', '
 export const TASK_STATES = ['TODO', 'DONE', 'CANCELLED'];
 
 /**
- * The tasks of one ticket: the "#### Tasks" table build prepare writes into its details.
- * Returns { found, tasks: [{ id, acs, test, state }] }.
+ * The tasks of one ticket: the "#### Tasks" table build prepare writes into its details. Columns by header:
+ * Task, Covers, Test first, State, and (github tracker) Issue.
+ * Returns { found, tasks: [{ id, acs, covers, test, state, issue }] }; issue is the number or null.
  */
 export function parseTasks(ticketsText, id) {
   const details = ticketDetails(ticketsText, id).replace(/<!--[\s\S]*?-->/g, '');
   if (!/^#### Tasks\s*$/m.test(details)) return { found: false, tasks: [] };
-  const { rows } = table(details, 'Tasks');
-  return { found: true, tasks: rows.map(([tid, covers, test, state]) => ({ id: tid, acs: ids(covers, /\bAC-\d{3,}\b/g), covers, test, state })) };
+  const { header, rows } = table(details, 'Tasks');
+  const at = (row, name, fallback) => {
+    const i = header.findIndex((h) => h.startsWith(name));
+    return row[i >= 0 ? i : fallback];
+  };
+  return {
+    found: true,
+    tasks: rows.map((row) => {
+      const covers = at(row, 'covers', 1);
+      const issue = header.some((h) => h.startsWith('issue')) ? at(row, 'issue', -1) : undefined;
+      return { id: at(row, 'task', 0), acs: ids(covers, /\bAC-\d{3,}\b/g), covers, test: at(row, 'test', 2), state: at(row, 'state', 3), issue: issue === undefined ? null : issue };
+    }),
+  };
 }
 
 /** Task rules for one ticket: IDs, states, coverage of the ticket's ACs, and a test (or method) per task. */
@@ -64,6 +76,7 @@ function checkTasks(ticketsText, t, reopened) {
     seen.add(k.id);
     if (!TASK_STATES.includes(k.state)) errors.push(`${where}: task ${k.id} state "${k.state}" must be one of ${TASK_STATES.join(', ')}`);
     for (const ac of k.acs) if (!t.acs.includes(ac)) errors.push(`${where}: task ${k.id} covers ${ac}, which is not an AC of the ticket`);
+    if (k.issue && !/^#\d+$/.test(k.issue)) errors.push(`${where}: task ${k.id} Issue must be "#N" (got "${k.issue}")`);
     if (!k.test || k.test === '—' || k.test === '-' || k.test.includes('<')) errors.push(`${where}: task ${k.id} names no test (the failing test it starts from, or "manual: <verifier>" / "test-after: <reason>" as design §10 allows)`);
   }
   const live = tasks.filter((k) => k.state !== 'CANCELLED');
