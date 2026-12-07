@@ -8,8 +8,9 @@
 //   --product     architect entry: the PRD and the feature catalog are Approved and valid on the baseline.
 //   --blueprint   scaffold entry: the blueprint is complete (check-foundation --complete) on the baseline.
 //   (default)     spec entry: the blueprint is complete and docs/environment.md is Approved on the baseline.
-//   --item <ID>   build entry: the above, plus the feature's spec set is complete, design.md APPROVED, and for a
-//                 ticket: tickets.md Approved, the ticket READY (or already started) and its dependencies DONE.
+//   --item <ID>   build entry, for a ticket FEAT-NNN-TNN (every feature is built as tickets): the above, plus the
+//                 feature's spec set is complete, design.md APPROVED, tickets.md Approved, the ticket READY (or
+//                 already started) and its dependencies DONE.
 // The ref defaults to the remote's default branch (origin/HEAD, else origin/main); $SDLC_BASE_REF overrides it.
 // Exit codes: 0 satisfied, 1 not satisfied, 2 bad usage, 3 blocked (no remote, fetch failed, ref unknown).
 // A blocked check never falls back to local files. No dependencies; Node >= 18 and git.
@@ -143,8 +144,8 @@ export function checkBaselineTree(base, { stage = 'spec', item, featuresRel = 'd
         }
       }
     }
-  } else if (existsSync(ticketsPath)) {
-    errors.push(`${feat} is split into tickets: build a ticket (FEAT-NNN-TNN), not the whole feature`);
+  } else {
+    errors.push(`${feat}: build takes a ticket (FEAT-NNN-TNN), never the whole feature; ${existsSync(ticketsPath) ? 'pick one from tickets.md' : 'plan them with /sdlc:plan ' + feat + ' tickets'}`);
   }
   if (spec.model) {
     const status = checkFeatureStatus(dir, spec.model, checkFeatureEvidence(dir, spec.model), { environmentApproved: envApproved });

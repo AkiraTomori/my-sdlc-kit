@@ -1,7 +1,7 @@
 ---
 name: review
 description: Assess a built feature slice, ticket or lane A branch against its approved spec set and design in one gated step (assess), producing the requirement matrix, layer conformance, classified findings, the reviewed SHA and a verdict, recorded after the owner confirms it as a review record bound to that SHA, by running the code-review skill with entry checks; use only when the owner invokes a review step.
-argument-hint: "<FEAT-ID|TICKET-ID|branch> assess"
+argument-hint: "<TICKET-ID|branch> assess"
 disable-model-invocation: true
 ---
 
@@ -19,7 +19,7 @@ Shared rules: [Workflow Control](../../references/workflow-control.md), [Lanes a
 |---|---|---|---|---|
 | `/sdlc:review <ID> assess` | [code-review](../code-review/SKILL.md) §1–§4 as a **code review**, read-only for code | requirement matrix, API/data/UI conformance tables, findings by class, what could not be verified, **reviewed SHA**, verdict; after the owner confirms: the **review record** `reviews/<ID>-<sha7>.md` ([template](assets/review-record-template.md)) | lane B: `/sdlc:build <ID> check` passed at the current HEAD; lane A: a branch with the change and its verification | *ready for PR* → `/sdlc:ship <ID> pr`; *changes required* → `/sdlc:build <ID> run` |
 
-`<ID>` is a feature ID, a ticket ID `FEAT-NNN-TNN`, or a branch name for lane A.
+`<ID>` is a ticket ID `FEAT-NNN-TNN`, or a branch name for lane A.
 
 ## Step rules
 

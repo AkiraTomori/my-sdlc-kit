@@ -190,6 +190,15 @@ export function checkFeatureStatus(dir, model, evidence, { environmentApproved }
     }
   }
 
+  // Every feature is built as tickets. A feature-level review or acceptance without tickets.md is only
+  // tolerated on a feature accepted before this rule (it is never edited afterwards).
+  const legacy = Boolean(evidence?.accepted);
+  for (const r of reviews) {
+    if (r.item && model?.featId && r.item === model.featId) (legacy ? warnings : errors).push(`reviews/${r.file}: reviews are per ticket (${model.featId}-TNN); a feature-level review is kept only on a feature accepted before tickets were required`);
+  }
+  if (ticketsText === null && legacy) warnings.push('accepted without tickets.md (a single-slice feature from before tickets were required)');
+  if (ticketsText === null && evidence?.acceptanceDraft) errors.push('acceptance.md is written but there is no tickets.md: every feature is built as tickets');
+
   // Review records name real tickets, and a full ticket review lists the ticket's ACs.
   const ticketIds = new Map(tickets.map((t) => [t.id, t]));
   for (const r of reviews) {
@@ -221,8 +230,8 @@ export function checkFeatureStatus(dir, model, evidence, { environmentApproved }
   if (evidence?.accepted) stage = 'accepted';
   else if (evidence?.acceptanceDraft) stage = 'accepting';
   else if (tickets.length && tickets.every((t) => t.state === 'DONE' || t.state === 'CANCELLED')) stage = 'built (ready to accept)';
-  else if (!tickets.length && readyReview(model?.featId)) stage = 'reviewed (ready for PR or merged)';
-  else if (approvedDesign) stage = tickets.length ? `building (${tickets.filter((t) => t.state === 'DONE').length}/${tickets.filter((t) => t.state !== 'CANCELLED').length} tickets DONE)` : 'building';
+  else if (approvedDesign && tickets.length && ticketsStatus?.kind === 'approved') stage = `building (${tickets.filter((t) => t.state === 'DONE').length}/${tickets.filter((t) => t.state !== 'CANCELLED').length} tickets DONE)`;
+  else if (approvedDesign) stage = 'ticketing';
   else if (design !== null) stage = 'planning';
   else if (model?.specStatus?.kind === 'approved') stage = 'specified';
   else stage = 'specifying';

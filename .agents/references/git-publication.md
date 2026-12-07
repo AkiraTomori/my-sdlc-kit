@@ -12,7 +12,7 @@ An approved document counts for a later phase only once it is **merged** into th
 | Architecture documents (blueprint, ADRs, conventions, test strategy) | `docs/architecture` | `scaffold runtime` |
 | Scaffold | `chore/scaffold` | the first `spec` |
 | A feature's spec set, design and `tickets.md` | `docs/FEAT-NNN-<slug>` | `build prepare` of that feature or any of its tickets |
-| A slice or ticket: build, review, fixes, its State changes | `<type>/<ITEM-ID>-<slug>` | dependents of the ticket (`DONE` reaches main with it) |
+| A ticket: build, review, fixes, its State changes | `<type>/<TICKET-ID>-<slug>` | dependents of the ticket (`DONE` reaches main with it) |
 | Feature acceptance | `docs/accept-FEAT-NNN` | the feature counts as accepted |
 
 CI ties branches to evidence: an item branch must carry the item's bound *ready for PR* review record; a `docs/…` branch needs none but may change nothing outside `docs/` (and the features root), so code cannot ride on it; any other branch is lane A and may not change a lane B path, and its PR body declares the lane ([Lanes and Stages §1](lanes-and-stages.md#1-classify-pick-a-lane)).
@@ -74,7 +74,7 @@ A merge is delivered only when the default branch's required post-merge checks p
 When a required post-merge check fails:
 
 1. Do not claim delivery. Keep the failed run as evidence (check name, run link, merge SHA); do not rerun it until green and call that a pass.
-2. Through the feature's docs branch (`docs/FEAT-NNN-<slug>`, a `/sdlc:plan <FEAT> tickets` addition), add a **repair ticket**: next ticket number, State `READY`, details with `- **Repairs:** <ITEM-ID> — <check> failed at <sha7> (<run link>)` and `- **Added:** <date> (<owner>): <reason>`. Set the repaired ticket's State back to `IN-REVIEW` in the same commit. A single-slice feature is repaired by a ticket that `Repairs: FEAT-NNN`.
+2. Through the feature's docs branch (`docs/FEAT-NNN-<slug>`, a `/sdlc:plan <FEAT> tickets` addition), add a **repair ticket**: next ticket number, State `READY`, details with `- **Repairs:** <ITEM-ID> — <check> failed at <sha7> (<run link>)` and `- **Added:** <date> (<owner>): <reason>`. Set the repaired ticket's State back to `IN-REVIEW` in the same commit. A feature accepted before tickets were required (no `tickets.md`) is repaired by a ticket that `Repairs: FEAT-NNN`.
 3. The repair goes through build, review and ship like any ticket. Its PR sets both the repair and the repaired ticket to `DONE` (State-only for the repaired one), so main shows them DONE together once it merges.
 4. After the repair merges, verify the same required checks pass on the repaired default branch, and record both PRs and runs in the repair's PR. `check-status.mjs` fails while a ticket is `DONE` but its repair is open.
 5. Before acceptance, acceptance waits for every ticket, repairs included. **After** acceptance (a failure found later, or on the release target, §8), an open repair and the ticket it reopened do not un-accept the feature: the gate stays green while the repair is open, and the repair must still reach `DONE` with its target. A failure that needs new behavior rather than a fix is a new feature, not a repair.

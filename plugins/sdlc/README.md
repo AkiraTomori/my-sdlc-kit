@@ -13,7 +13,7 @@ A project-agnostic plugin of scoped skills, four optional agents and a shell gua
 | /sdlc:architect <step> | domain → system → stack → data → ui → conventions → tests |
 | /sdlc:spec <FEAT-ID> <step> | behavior → api → data → ui → check |
 | /sdlc:plan <FEAT-ID> <step> | design → review → tickets |
-| /sdlc:build <FEAT-ID\|TICKET-ID> <step> | prepare → run → check |
+| /sdlc:build <TICKET-ID> <step> | prepare → run → check |
 | /sdlc:review <FEAT-ID\|TICKET-ID\|branch> assess | Spec-based code review: matrix, findings, reviewed SHA, verdict |
 | /sdlc:ship <FEAT-ID\|TICKET-ID\|branch> <step> | pr; merge (exact authorized head); accept, release (feature) |
 

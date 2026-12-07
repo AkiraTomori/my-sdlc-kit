@@ -1,7 +1,7 @@
 ---
 name: ship
 description: Ship a reviewed slice, ticket or feature in gated steps (pr, merge, accept, release), opening the pull request, merging one exact authorized head, checking feature acceptance across merged work into an acceptance record, and exposing an accepted feature only to an authorized target and revision, by running the pr and verify skills with entry checks; use only when the owner invokes a ship step.
-argument-hint: "<FEAT-ID|TICKET-ID|branch> <pr|merge|accept|release>"
+argument-hint: "<TICKET-ID|branch> <pr|merge> or <FEAT-ID> <accept|release>"
 disable-model-invocation: true
 ---
 
@@ -20,9 +20,9 @@ Shared rules: [Workflow Control](../../references/workflow-control.md), [Lanes a
 | `/sdlc:ship <ID> pr` | [pr](../pr/SKILL.md) | an open PR (never merged) with evidence, findings by class, reviewed SHA, deferred items, a link to the review record | lane B: the item's latest review record says *ready for PR* and is bound to HEAD (only evidence records committed since; otherwise a delta review or a waiver record); lane A: a review in the response at the current HEAD, and a PR body with `Lane: A — <reason>`, every trigger answered *no*, and (for code) `Reviewed:` / `Verdict:` lines (`check-lane.mjs`); the owner asked for the PR | **owner** merges after green CI |
 | `/sdlc:ship <ID> merge` | [Git Publication §5](../../references/git-publication.md#5-merge-the-approved-head) | the PR merged at the authorized head; the merge read back | the owner authorized merging **this PR at this SHA**; head unchanged, review bound, required checks green on that head | the authorization itself |
 | `/sdlc:ship <FEAT> release` | [Git Publication §8](../../references/git-publication.md#8-release-authorize-exposure-separately) | the feature exposed on the authorized target at the authorized revision, observed there | Approved `acceptance.md` merged; the owner authorized **this target and this revision** | the authorization itself |
-| `/sdlc:ship <FEAT> accept` | [verify](../verify/SKILL.md) on the integrated main branch + [spec-compliance](../code-review/references/spec-compliance.md) over the whole feature | `acceptance.md` ([template](assets/acceptance-template.md)): every AC in `spec.md` → merged PR, code, passing test, at a recorded main SHA; its PR | every ticket in `tickets.md` on the default branch is `DONE` or `CANCELLED`, no repair is open, and required post-merge checks passed on main (single slice: its PR merged) | **owner** accepts the feature; then merges the acceptance PR |
+| `/sdlc:ship <FEAT> accept` | [verify](../verify/SKILL.md) on the integrated main branch + [spec-compliance](../code-review/references/spec-compliance.md) over the whole feature | `acceptance.md` ([template](assets/acceptance-template.md)): every AC in `spec.md` → merged PR, code, passing test, at a recorded main SHA; its PR | every ticket in `tickets.md` on the default branch is `DONE` or `CANCELLED`, no repair is open, and required post-merge checks passed on main | **owner** accepts the feature; then merges the acceptance PR |
 
-`<ID>` is a feature ID, a ticket ID or, for lane A, a branch name (`accept` takes a feature ID only). The owner may always merge by hand instead of `merge`.
+`<ID>` is a ticket ID or, for lane A, a branch name (`accept` and `release` take a feature ID). The owner may always merge by hand instead of `merge`.
 
 ## Step rules
 

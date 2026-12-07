@@ -9,7 +9,7 @@ import { checkFeatureEvidence, withoutStates } from '../plugins/sdlc/scripts/che
 import { checkFeatureStatus, designApproved, parseTickets } from '../plugins/sdlc/scripts/check-status.mjs';
 
 const fixture = fileURLToPath(new URL('./fixtures/features/FEAT-001-password-reset', import.meta.url));
-const REVIEW = readFileSync(join(fixture, 'reviews/FEAT-001-1111111.md'), 'utf8');
+const REVIEW = readFileSync(join(fixture, 'reviews/FEAT-001-T01-1111111.md'), 'utf8').replace('**Item:** FEAT-001-T01', '**Item:** FEAT-001');
 
 const DESIGN = '# Design: password reset\n\n**APPROVED 2026-12-04** (D1: option A) · review round 2\n\n## 1. Objective\n';
 const tickets = (t1 = 'DONE', t2 = 'IN-PROGRESS', extra = '') => `# FEAT-001: Password reset — Tickets
@@ -49,10 +49,12 @@ function feature({ design = DESIGN, ticketsMd = tickets(), reviews = { 'FEAT-001
   if (!acceptance) rmSync(join(dir, 'acceptance.md'));
   else if (acceptanceEdit) writeFileSync(join(dir, 'acceptance.md'), acceptanceEdit(readFileSync(join(dir, 'acceptance.md'), 'utf8')));
   if (design !== null) writeFileSync(join(dir, 'design.md'), design);
+  else rmSync(join(dir, 'design.md'));
   if (ticketsMd !== null) writeFileSync(join(dir, 'tickets.md'), ticketsMd);
+  else rmSync(join(dir, 'tickets.md'));
   const reviewDir = join(dir, 'reviews');
   cpSync(join(fixture, 'reviews'), reviewDir, { recursive: true });
-  rmSync(join(reviewDir, 'FEAT-001-1111111.md'));
+  rmSync(join(reviewDir, 'FEAT-001-T01-1111111.md'));
   for (const [name, text] of Object.entries(reviews)) writeFileSync(join(reviewDir, name), text);
   try {
     const { model } = checkFeature(dir);
@@ -132,8 +134,13 @@ test('an accepted feature needs every ticket DONE or CANCELLED', () => {
   assert.equal(r.stage, 'accepted');
 });
 
-test('a single-slice feature (no tickets.md) derives its stage from evidence', () => {
-  assert.equal(feature({ ticketsMd: null, reviews: {} }).stage, 'building');
+test('every feature is built as tickets; feature-level reviews survive only on accepted legacy features', () => {
+  assert.equal(feature({ ticketsMd: null, reviews: {} }).stage, 'ticketing');
+  const whole = { 'FEAT-001-bbbbbbb.md': ticketReview('FEAT-001', 'b', ['AC-001', 'AC-002']) };
+  assert.ok(has(feature({ ticketsMd: null, reviews: whole }), /reviews are per ticket \(FEAT-001-TNN\)/));
+  const legacy = feature({ ticketsMd: null, reviews: whole, acceptance: true });
+  assert.ok(!has(legacy, /per ticket/) && legacy.warnings.some((w) => /per ticket/.test(w)) && legacy.warnings.some((w) => /accepted without tickets\.md/.test(w)));
+  assert.ok(has(feature({ ticketsMd: null, reviews: whole, acceptance: true, acceptanceEdit: (t) => t.replace(/^> \*\*Status:.*$/m, '> **Status:** Draft') }), /acceptance\.md is written but there is no tickets\.md/));
   assert.equal(feature({ ticketsMd: null, design: null, reviews: {} }).stage, 'specified');
   assert.equal(feature({ ticketsMd: null, design: '# Design\n\n**Proposed**\n\n## 1. Objective\n', reviews: {} }).stage, 'planning');
 });
