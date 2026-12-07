@@ -87,6 +87,7 @@ test('lane A may not change a lane B path, built in or from AGENTS.md', () => {
     const ok = run(head, BODY({ extra: '**Override:** 2026-12-08T09:00Z lane-a (owner): security bump of a transitive dependency' }));
     assert.ok(!has(ok, /lane B paths/), "the owner's lane-a override allows it");
     assert.ok(!has(run(head, BODY(), 'feat/FEAT-001-T01-x'), /./), 'an item branch is lane B');
+    assert.ok(has(run(head, BODY(), 'feat/FEAT-001-x'), /names a feature but no ticket/), 'code is built per ticket');
   });
 });
 
