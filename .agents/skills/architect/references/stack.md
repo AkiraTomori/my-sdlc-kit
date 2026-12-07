@@ -30,14 +30,16 @@ Always applies.
 4. **Screen (per `STK-`).** List the candidates (at least two when two exist). Check each against every hard constraint (`CON-`, mandated versions, licence, budget, hosting): *meets*, *fails* or *unverified* with evidence. A failing candidate is eliminated with the reason. Resolve *unverified* items that could change the choice before the gate.
 5. **Compare.** Agree the criteria with the owner (driver fit, team capability, ecosystem and support window, operational burden, cost, portability). Rate **Strong / Adequate / Weak / Unknown** with a reason per cell. Group interdependent choices (language + runtime + framework) and compare them as bundles.
 6. **Verify facts.** Current stable version, end of support, licence and any limit that matters, looked up with the date checked and a source; or marked *unverified*.
-7. **Decide.** The owner chooses. Record `Choice:`, `Candidates:`, the deciding reasons, and `Revisit when:` (a measurable trigger). Write an ADR when the choice meets the bar.
-8. **Compatibility (§4).** The supported runtime and browser matrix, how versions are pinned, and how the stack will be shown to work (carried to scaffold, not done here).
+7. **Version, pin and placement.** For each `STK-`: the exact `Version:` or approved range; `Pinned by:` (the lockfile, `engines`, tool-versions file or image tag and digest that scaffold will create and that keeps every machine on it); `Runs on:` for development, CI, staging and production, with provider, plan or region when they change behavior, and for a managed service who upgrades it and how. A choice whose hosting limits break an earlier assumption returns to step 4.
+8. **Decide.** The owner chooses. Record `Choice:`, `Candidates:`, the deciding reasons, and `Revisit when:` (a measurable trigger). Write an ADR when the choice meets the bar.
+9. **Compatibility (§4).** The supported runtime and browser matrix, how versions are pinned, and how the stack will be shown to work (carried to scaffold, not done here).
 
 ## 5. Self-check
 
 - [ ] Every `STK-` lists at least two candidates, or states why only one survives.
 - [ ] Every candidate is screened against every hard constraint.
 - [ ] Ratings have reasons; facts have sources and dates or are marked unverified.
+- [ ] Every `STK-` has `Version:`, `Pinned by:` and `Runs on:`; nothing scaffold must install is left to "latest".
 - [ ] Every component traces to a driver or building block; nothing is added "just in case".
 - [ ] Every High driver from system design is served by some choice.
 - [ ] `check-foundation.mjs` passes, or its absence is reported.

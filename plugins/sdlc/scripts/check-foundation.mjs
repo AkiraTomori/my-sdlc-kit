@@ -321,6 +321,17 @@ export function checkFoundation(root, { complete = false } = {}) {
         errors.push(`${P.stack}: ${s.id} needs at least two candidates, or "Only: <reason>"`);
       }
       for (const id of idsIn(s.fields['decided by'])) if (id.startsWith('ADR-') && !adrs.has(id)) errors.push(`${P.stack}: ${s.id} is decided by ${id}, which does not exist`);
+      // What scaffold installs and pins comes from here, so it must be exact before approval.
+      const stackGap = status.stack?.kind === 'approved' ? errors : warnings;
+      for (const field of ['version', 'pinned by', 'runs on', 'facts checked']) {
+        if (!s.fields[field]) stackGap.push(`${P.stack}: ${s.id} has no "${field}:"`);
+        else placeholder('stack', s, field);
+      }
+      const version = s.fields.version ?? '';
+      if (version && !version.includes('<') && !/\d/.test(version)) errors.push(`${P.stack}: ${s.id} "Version:" must name a version or range (found "${version}")`);
+      const facts = s.fields['facts checked'] ?? '';
+      if (facts && !facts.includes('<') && !/\d{4}-\d{2}-\d{2}/.test(facts) && !/unverified/i.test(facts)) errors.push(`${P.stack}: ${s.id} "Facts checked:" needs a source with the date checked (YYYY-MM-DD), or "unverified"`);
+      else if (/unverified/i.test(facts)) warnings.push(`${P.stack}: ${s.id} has unverified facts; they cannot decide the choice alone`);
     }
   }
 

@@ -116,6 +116,17 @@ test('stack choices need two candidates or a reason', () => {
   assert.ok(hasError(r, /STK-01 needs at least two candidates/));
 });
 
+test('stack choices carry version, pin, placement and dated facts', () => {
+  const s = 'docs/architecture/tech-stack.md';
+  assert.ok(hasError(variant({ [s]: (t) => t.replace(/- \*\*Pinned by:\*\* `engines`.*\n/, '') }), /STK-01 has no "pinned by:"/));
+  assert.ok(hasError(variant({ [s]: (t) => t.replace('- **Version:** 17.x', '- **Version:** latest') }), /STK-02 "Version:" must name a version/));
+  assert.ok(hasError(variant({ [s]: (t) => t.replace('(postgresql.org versioning policy, checked 2026-11-24)', '(postgresql.org)').replace('until 2029-11-08 ', '') }), /STK-02 "Facts checked:" needs a source with the date/));
+  const u = variant({ [s]: (t) => t.replace(/- \*\*Facts checked:\*\* PostgreSQL.*$/m, '- **Facts checked:** unverified') });
+  assert.ok(!hasError(u, /Facts checked/) && u.warnings.some((w) => /STK-02 has unverified facts/.test(w)));
+  const d = variant({ [s]: (t) => t.replace('Approved 2026-11-25 (owner)', 'Draft').replace(/- \*\*Runs on:\*\* managed.*\n/, '') });
+  assert.ok(!hasError(d, /has no "runs on:"/) && d.warnings.some((w) => /STK-02 has no "runs on:"/.test(w)), 'a Draft stack only warns');
+});
+
 test('test strategy must check every quality scenario and fitness function', () => {
   const r = variant({ 'docs/conventions/test-strategy.md': (t) => t.replace(/\| CHK-002.*\n/, '') });
   assert.ok(hasError(r, /FF-01 from the system design has no check/));
