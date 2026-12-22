@@ -11,6 +11,7 @@ An approved document counts for a later phase only once it is **merged** into th
 | Setup (config, instructions, CI gate; nothing else) | `chore/setup` | `docs/product` |
 | Product documents (proposal, PRD, catalog) | `docs/product` | `architect domain` |
 | Architecture documents (blueprint, ADRs, conventions, test strategy) | `docs/architecture` | `scaffold runtime` |
+| Code patterns (`docs/conventions/patterns.md`, optional) | `docs/patterns` | nothing waits for it |
 | Scaffold | `chore/scaffold` | the first `spec` |
 | A feature's spec set, design and `tickets.md` | `docs/FEAT-NNN-<slug>` | `build prepare` of that feature or any of its tickets |
 | A ticket: build, review, fixes, its State changes | `<type>/<TICKET-ID>-<slug>` | dependents of the ticket (`DONE` reaches main with it) |

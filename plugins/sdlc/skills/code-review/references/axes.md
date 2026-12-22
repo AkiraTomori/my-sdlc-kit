@@ -34,6 +34,7 @@ The method and the full control list are in [security-review](../../security-rev
 ## Maintainability and reuse
 
 - New helper, type, component or client that duplicates existing code (search for it; cite the existing one).
+- The diff against the reuse decisions (`design.md` §14, the ticket's `#### Reuse`): code marked *reuse* or *extend* that the diff does not use; new code no row explains; a *new* row whose search missed code you can find. In a design review, open each named path and check it does what the row says.
 - A business rule implemented in two places.
 - Unclear names that disagree with the glossary; functions doing several things; deep nesting; dead code; comments that restate code.
 - Speculative generality: options, layers or interfaces nothing uses.
@@ -42,6 +43,8 @@ The method and the full control list are in [security-review](../../security-rev
 ## Conventions
 
 Each `CV-` rule that applies to the touched paths, and module dependency rules from the system design. Cite the rule ID.
+
+`CV-PAT-` rules (`patterns.md`): open the *Follow* example and compare. When a change copied an older way that no rule covers, report the finding and suggest a pattern rule to the owner (`/sdlc:architect conventions`); do not write it during the review.
 
 ## Performance
 

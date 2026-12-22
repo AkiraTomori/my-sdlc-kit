@@ -57,3 +57,11 @@ None.
 ## 13. Exposure boundary
 
 Behind the `password-reset` feature flag until release.
+
+## 14. Existing code
+
+| Need | Decision | Existing code | Why |
+|---|---|---|---|
+| validate the email address | reuse | `src/shared/validation.ts` `isEmail` | same rule as sign-up |
+| send the reset email | extend | `src/mail/mail.service.ts` `MailService.send` | new template only |
+| store the reset token | new | — | searched `token`, `expiresAt`: only sessions, which are not single-use |

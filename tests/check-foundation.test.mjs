@@ -232,3 +232,40 @@ test('environment.md is approved after the test strategy', () => {
   assert.ok(hasError(r, /environment.md was approved .* before docs\/conventions\/test-strategy.md/));
   assert.ok(hasError(variant({ [ENV]: (t) => t.replace('## 5. CI', '## 5. Pipelines') }), /section "## N. CI" is missing/));
 });
+
+// ---- docs/conventions/patterns.md
+const PAT = 'docs/conventions/patterns.md';
+const patterns = ({ status = 'Approved 2027-01-15 (owner)', follow = '`src/orders/orders.controller.ts`', avoid = '`src/legacy/**` → the shared error types', id = 'CV-PAT-01' } = {}) =>
+  `# Conventions: patterns\n\n> **Status:** ${status}\n> **Owner:** owner\n\n## 1. Rules\n\n### ${id}: new endpoint\n\n- **Applies to:** \`src/**\`\n- **Follow:** ${follow}\n- **Avoid:** ${avoid}\n- **Why:** review of FEAT-001-T01\n- **Enforced by:** review\n`;
+const CODE = { 'src/orders/orders.controller.ts': 'export {};\n', 'src/legacy/old.ts': 'export {};\n' };
+
+test('patterns.md may be approved long after the blueprint without reopening it', () => {
+  const r = variant({ ...CODE, [PAT]: patterns() }, { complete: true });
+  assert.deepEqual(r.errors, []);
+  assert.ok(!r.warnings.some((w) => /patterns\.md/.test(w)));
+  const other = variant({ 'docs/conventions/late.md': patterns() });
+  assert.ok(hasError(other, /test-strategy\.md was approved .* before/), 'any other convention file stays in the approval order');
+  assert.ok(hasError(variant({ ...CODE, [PAT]: patterns(), 'docs/conventions/backend.md': null }, { complete: true }), /docs\/conventions\/\*\.md is missing/), 'patterns alone are not the conventions');
+});
+
+test('patterns.md warns when an example or the code to avoid is gone', () => {
+  const r = variant({ [PAT]: patterns() });
+  assert.deepEqual(r.errors, []);
+  assert.ok(r.warnings.some((w) => /CV-PAT-01 follows `src\/orders\/orders\.controller\.ts`, which does not exist/.test(w)));
+  assert.ok(r.warnings.some((w) => /CV-PAT-01 avoids `src\/legacy\/\*\*`, which does not exist/.test(w)));
+  const line = variant({ ...CODE, [PAT]: patterns({ follow: '`src/orders/orders.controller.ts:12-40` `OrdersController`' }) });
+  assert.ok(!line.warnings.some((w) => /patterns\.md/.test(w)), 'line numbers and symbols are not part of the path');
+});
+
+test('patterns.md rules are complete once approved', () => {
+  const bad = (o) => variant({ ...CODE, [PAT]: patterns(o) });
+  assert.ok(hasError(bad({ follow: 'the orders controller' }), /"Follow:" names no example path/));
+  assert.ok(hasError(bad({ avoid: '`src/legacy/**`' }), /"Avoid:" does not say what to use instead/));
+  assert.ok(!hasError(bad({ avoid: 'none' }), /Avoid/));
+  assert.ok(hasError(bad({ id: 'CV-BE-01' }), /must be "CV-PAT-NN/));
+  assert.ok(hasError(variant({ [PAT]: patterns().replace(/^- \*\*Why.*\n/m, '') }), /CV-PAT-01 has no "Why:"/));
+  assert.ok(hasError(variant({ [PAT]: patterns().split('### ')[0] }), /no CV-PAT-NN rule/));
+  assert.ok(hasError(bad({ status: 'soon' }), /patterns\.md: invalid or missing Status/));
+  const draft = bad({ status: 'Draft', follow: 'x' });
+  assert.ok(!hasError(draft, /patterns/) && draft.warnings.some((w) => /Follow/.test(w)));
+});

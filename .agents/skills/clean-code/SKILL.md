@@ -12,12 +12,13 @@ Good code here means: **a reader who knows this codebase understands the change 
 
 ## 1. Before writing: reuse first
 
-Follow [reuse-first.md](references/reuse-first.md). Survey the codebase for what already does, or almost does, the job: modules, services, helpers, validators, error types, API clients, UI components, hooks, test fixtures and factories. Write a **reuse inventory** in the response before the first edit:
+Follow [reuse-first.md](references/reuse-first.md). Survey the codebase for what already does, or almost does, the job: modules, services, helpers, validators, error types, API clients, UI components, hooks, test fixtures and factories. Write a **reuse inventory** before the first edit, starting from `design.md` §14 when there is one ([where it is recorded](references/reuse-first.md#4-recording-it)):
 
-| Need in this change | Existing code to use or extend | New code (and why nothing existing fits) |
-|---|---|---|
-| validate email | `src/shared/validation.ts` `isEmail` | — |
-| send reset email | `MailService.send` with a new template | template `reset-link` (no reset template exists) |
+| Need | Decision | Existing code | Why |
+|---|---|---|---|
+| validate email | reuse | `src/shared/validation.ts` `isEmail` | same rule as sign-up |
+| send reset email | extend | `src/mail/mail.service.ts` `MailService.send` | add the template `reset-link` |
+| hash the reset token | new | — | searched `hash`, `sha256`, `token`: only the password hasher, which is slow by design |
 
 ## 2. While writing
 

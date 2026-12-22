@@ -6,7 +6,7 @@
 
 ## 1. Entry check
 
-- [ ] `tech-stack.md` and every Required earlier step are **Approved**.
+- [ ] `tech-stack.md` and every Required earlier step are **Approved**. Not needed when the step only writes or revises `patterns.md`: follow [patterns.md](patterns.md) instead of the sections below.
 
 ## 2. Read set
 
@@ -28,7 +28,8 @@ Always applies.
 2. **Write rules (`CV-<AREA>-NN`).** Each rule has scope, the rule in imperative form, a short reason when it is not obvious, exceptions, and **Enforced by:** a named tool rule, a review checklist item or a test. "Enforced by: review" is allowed but must be explicit.
 3. **Prefer the ecosystem default.** Adopt the framework's and formatter's conventions; write a rule only for a project choice or a deviation, with the reason.
 4. **Link, don't restate.** When an ADR, the system design, the data design or the UI README owns a decision, the convention links it.
-5. **Open choices go to the owner** with a recommendation; significant ones become ADRs.
+5. **Patterns are optional.** `patterns.md` names which existing code to imitate; write it only under the conditions in [patterns.md](patterns.md), never for a codebase that has no competing examples yet.
+6. **Open choices go to the owner** with a recommendation; significant ones become ADRs.
 
 ## 5. Self-check
 

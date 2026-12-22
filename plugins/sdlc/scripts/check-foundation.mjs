@@ -42,6 +42,41 @@ export function parseEntries(text) {
   return entries;
 }
 
+/**
+ * docs/conventions/patterns.md: which existing code to imitate. Each CV-PAT rule names its example and, for an older
+ * way to avoid, what to use instead. `exists` resolves a path from the project root. A path that is gone only warns:
+ * the change that moved it is often right, and the rule is what needs the owner.
+ */
+export function checkPatterns(text, exists) {
+  const errors = [];
+  const warnings = [];
+  const where = 'docs/conventions/patterns.md';
+  const rules = text.replace(/<!--[\s\S]*?-->/g, '').split(/^### /m).slice(1).map((r) => r.split(/^#{1,2} /m)[0]);
+  if (!rules.length) errors.push(`${where}: no CV-PAT-NN rule; delete the file if no pattern needs one`);
+  const seen = new Set();
+  // Paths are the backticked tokens with a slash; a glob is checked up to its first wildcard, `file:12` without the line.
+  const paths = (s) => [...(s ?? '').matchAll(/`([^`]+)`/g)].map((m) => m[1]).filter((p) => p.includes('/') && !/[\s<]/.test(p));
+  const base = (p) => (/[*?{[]/.test(p) ? p.slice(0, p.search(/[*?{[]/)).replace(/[^/]*$/, '') : p.replace(/(?::\d+(?:-\d+)?|#.*)$/, ''));
+  for (const rule of rules) {
+    const id = rule.match(/^(CV-PAT-\d{2,}): *\S/)?.[1];
+    if (!id) {
+      errors.push(`${where}: "${rule.split('\n')[0]}" must be "CV-PAT-NN: <kind of work>"`);
+      continue;
+    }
+    if (seen.has(id)) errors.push(`${where}: duplicate ${id}`);
+    seen.add(id);
+    const field = (name) => rule.match(new RegExp(`^- \\*\\*${name}:\\*\\* *(.*)$`, 'm'))?.[1].trim() ?? '';
+    for (const name of ['Applies to', 'Why', 'Enforced by']) if (!field(name) || field(name).startsWith('<')) errors.push(`${where}: ${id} has no "${name}:"`);
+    if (!paths(field('Follow')).length) errors.push(`${where}: ${id} "Follow:" names no example path in backticks`);
+    const avoid = field('Avoid');
+    if (avoid && !/^none\b/i.test(avoid) && !/→\s*[^\s<]/.test(avoid)) errors.push(`${where}: ${id} "Avoid:" does not say what to use instead (… → <instead>)`);
+    const gone = (name) => paths(field(name)).filter((p) => base(p) && !exists(base(p)));
+    for (const p of gone('Follow')) warnings.push(`${where}: ${id} follows \`${p}\`, which does not exist; choose a new example with the owner`);
+    for (const p of gone('Avoid')) warnings.push(`${where}: ${id} avoids \`${p}\`, which does not exist; the rule may be obsolete`);
+  }
+  return { errors, warnings };
+}
+
 function section(text, title) {
   const lines = text.split('\n');
   let out = null;
@@ -452,6 +487,13 @@ export function checkFoundation(root, { complete = false } = {}) {
       const t = readFileSync(join(convDir, name), 'utf8');
       const st = parseStatus(t);
       if (st.kind === 'missing' || st.kind === 'invalid') errors.push(`docs/conventions/${name}: invalid or missing Status line`);
+      // patterns.md points at code that exists only later, so it stays out of the blueprint's approval order.
+      if (name === 'patterns.md') {
+        const r = checkPatterns(t, (p) => existsSync(join(root, p)));
+        (st.kind === 'approved' ? errors : warnings).push(...r.errors);
+        warnings.push(...r.warnings);
+        continue;
+      }
       convs.push({ name: `docs/conventions/${name}`, status: st });
     }
   }

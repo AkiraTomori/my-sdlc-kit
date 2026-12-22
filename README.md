@@ -63,6 +63,8 @@ git add tools/sdlc-kit && git commit -m "chore: update sdlc-kit"
 
 Each project pins a commit, so updating this repository breaks no project until it upgrades on purpose. The CI gate runs the validators of the pinned commit, so bumping the submodule updates the rules for the agent and for CI together. Process rules live in the plugin's references, so most upgrades need no change in the project. Templates already copied into a project do not change: merge the managed region of `AGENTS.md` (`<!-- sdlc:begin -->` … `<!-- sdlc:end -->`, a short pointer to the plugin), the PR template and the CI workflow by hand.
 
+**Upgrading to 1.8.0:** designs gain *§14 Existing code* and started tickets a `#### Reuse` table. Approved designs and tickets without them only get a warning; nothing has to be rewritten. A codebase with several ways to do the same work can name the one to follow in the optional `docs/conventions/patterns.md` (`/sdlc:architect conventions`).
+
 **Upgrading to 1.7.0:** reviews are stricter. Records already merged stay valid, but a PR open during the upgrade needs a new `/sdlc:review <ID> assess`, because only `Format: 2` records can bind a PR. Run `/sdlc:setup configure` to move the machine-read settings out of the `AGENTS.md` table into `sdlc.config.json`, and add `templates/workflows/security.yml` through `/sdlc:scaffold ci` (until then `check-foundation.mjs` warns).
 
 <details>

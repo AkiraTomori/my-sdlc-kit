@@ -329,3 +329,47 @@ test('a built task is IN-REVIEW; only the ticket review makes it DONE', () => {
   assert.equal(withoutStates(withTasks([K(1, 'AC-001', 'IN-REVIEW')], 'IN-PROGRESS')), withoutStates(withTasks([K(1, 'AC-001', 'DONE')], 'IN-REVIEW')));
   assert.notEqual(withoutStates(withTasks([K(1, 'AC-001')])), withoutStates(withTasks([K(1, 'AC-001'), K(2, 'AC-001', 'TODO')])), 'a new task is not a state change');
 });
+
+// ---- reuse decisions: design §14 and a ticket's "#### Reuse"
+const REUSE = (rows) => `| Need | Decision | Existing code | Why |\n|---|---|---|---|\n${rows.join('\n')}\n`;
+const withExisting = (body) => `${DESIGN}\n## 14. Existing code\n\n${body}`;
+const GOOD = ['| validate email | reuse | `src/validation.ts` `isEmail` | same rule |', '| send email | extend | `src/mail.ts` | new template |', '| token store | new | — | searched `token`: only sessions |'];
+
+test('design §14 states reuse, extend or new for every need', () => {
+  assert.ok(feature().warnings.some((w) => /14\. Existing code/.test(w)), 'a design frozen before §14 existed only warns');
+  assert.ok(!has(feature(), /§14/));
+  const good = feature({ design: withExisting(REUSE(GOOD)) });
+  assert.ok(!has(good, /§14/) && !good.warnings.some((w) => /Existing code/.test(w)));
+  assert.ok(!has(feature({ design: withExisting('None: first slice of the product.\n') }), /§14/));
+  const errorsOf = (body) => feature({ design: withExisting(body) });
+  assert.ok(has(errorsOf('To do.\n'), /§14 has no rows/));
+  assert.ok(has(errorsOf('None:\n'), /§14 has no rows/));
+  assert.ok(has(errorsOf(REUSE(['| x | maybe | `a.ts` | y |'])), /"x" decision "maybe" must be one of reuse, extend, new/));
+  assert.ok(has(errorsOf(REUSE(['| x | new | — | — |'])), /"x" is new without a reason/));
+  assert.ok(has(errorsOf(REUSE(['| x | reuse | the mail service | fits |'])), /"x" is reuse but names no existing code/));
+  assert.ok(has(errorsOf('| Need | Existing code |\n|---|---|\n| x | `a.ts` |\n'), /§14 needs the columns/));
+  const draft = feature({ design: withExisting('To do.\n').replace('**APPROVED 2026-12-04**', '**Proposed**'), ticketsMd: null, reviews: {} });
+  assert.ok(!has(draft, /§14/) && draft.warnings.some((w) => /§14 has no rows/.test(w)), 'a proposed design warns');
+});
+
+test('a ticket records its reuse inventory where the review can read it', () => {
+  const t = (extra, state = 'IN-PROGRESS') => tickets(state, 'BLOCKED', `${TASKS([K(1, 'AC-001', 'TODO')])}${extra}`);
+  const missing = feature({ ticketsMd: t(''), reviews: {} });
+  assert.ok(!has(missing, /Reuse/) && missing.warnings.some((w) => /FEAT-001-T01 is IN-PROGRESS without a "#### Reuse" table/.test(w)));
+  for (const body of [REUSE(GOOD), 'None: covered by design §14.\n']) {
+    const r = feature({ ticketsMd: t(`\n#### Reuse\n\n${body}`), reviews: {} });
+    assert.ok(!has(r, /Reuse/) && !r.warnings.some((w) => /Reuse/.test(w)));
+  }
+  assert.ok(has(feature({ ticketsMd: t(`\n#### Reuse\n\n${REUSE(['| x | new | — | — |'])}`), reviews: {} }), /FEAT-001-T01 Reuse "x" is new without a reason/));
+  assert.ok(has(feature({ ticketsMd: t('\n#### Reuse\n\n'), reviews: {} }), /FEAT-001-T01 Reuse has no rows/));
+  assert.equal(parseTasks(t(`\n#### Reuse\n\n${REUSE(GOOD)}`), 'FEAT-001-T01').tasks.length, 1, 'Reuse rows are not tasks');
+  assert.ok(!feature().warnings.some((w) => /is DONE without a "#### Reuse"/.test(w)), 'finished tickets are left alone');
+});
+
+test('the Reuse table is a build record, not a change to the approved breakdown, but not a state change either', () => {
+  const before = tickets('READY', 'BLOCKED');
+  const after = tickets('IN-PROGRESS', 'BLOCKED', `${TASKS([K(1, 'AC-001', 'TODO')])}\n#### Reuse\n\n${REUSE(GOOD)}`);
+  const trim = (s) => s.replace(/\n{2,}/g, '\n');
+  assert.equal(trim(withoutBuildRecords(after)), trim(withoutBuildRecords(before)));
+  assert.notEqual(withoutStates(after), withoutStates(after.replace('| extend |', '| reuse |')));
+});

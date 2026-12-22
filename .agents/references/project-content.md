@@ -29,8 +29,8 @@ Load only what the task needs; expand when the last column holds.
 | Bug fix, flaky test | The failing test; the related `design.md` §4, §6; conventions; the issue | Failing code path, log or trace | Product documents, other features | The fix changes behavior, a contract or the schema (then lane B) |
 | UI change | `docs/ui/README.md`; frontend conventions; `design.md` §6, §8 | Feature folder, tests, locales | Backend conventions | New screen or flow: read `spec.md` |
 | Backend change | Backend conventions; `design.md` §4–§7; invariants | Module, contracts, migrations, tests | UI documents | Data semantics change: ADRs and target schema |
-| Design or design review | `spec.md`; invariants; ADRs; cited earlier designs | Code of the modules touched | Unrelated features | Sources conflict: stop and report |
-| Slice implementation | Approved `design.md` §1–§12; conventions | Code and tests named in §7, §8, §10 | Other features | The design has a gap or contradiction: ask the owner |
+| Design or design review | `spec.md`; invariants; ADRs; `patterns.md` when it exists; cited earlier designs | Code of the modules touched | Unrelated features | Sources conflict: stop and report |
+| Slice implementation | Approved `design.md` §1–§14; conventions | Code and tests named in §7, §8, §10, §14 | Other features | The design has a gap or contradiction: ask the owner |
 | Writing or changing tests | Test strategy; test conventions | Existing tests (grep criterion ID, error code), helpers, fixtures | Other features' designs | New file, helper or E2E step: justify it against the test budget |
 | PR preparation | `design.md` §1, §2, §12; [Lanes and Stages](lanes-and-stages.md) stages 8–10; PR template | `git diff <base>...HEAD`, verify evidence, review output | Product documents | — |
 
