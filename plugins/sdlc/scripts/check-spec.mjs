@@ -225,7 +225,7 @@ export function checkFeature(dir, { complete = false } = {}) {
     if (!covered.has(r)) errors.push(`spec.md: ${r} is not covered by any acceptance criterion`);
   }
   // What evidence records (reviews, acceptance) are checked against.
-  const model = { featId, specStatus, allAc: acSeen, activeAc: new Set(acLayers.keys()), acceptanceAc, allReq, activeReq };
+  const model = { featId, specStatus, allAc: acSeen, activeAc: new Set(acLayers.keys()), uiAc: new Set([...acLayers].filter(([, s]) => s.has('ui')).map(([ac]) => ac)), acceptanceAc, allReq, activeReq };
 
   // Specification set
   const set = parseSpecSet(spec);

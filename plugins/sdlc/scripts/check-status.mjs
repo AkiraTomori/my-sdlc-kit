@@ -9,6 +9,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { featuresRoot } from './config.mjs';
 import { checkFeature, featureDirs, parseStatus } from './check-spec.mjs';
 import { checkFeatureEvidence, table, tableRows } from './check-evidence.mjs';
 
@@ -331,7 +332,7 @@ export function main(argv, env = process.env) {
     console.error('usage: check-status.mjs <project-root> [features-root]');
     return 2;
   }
-  const [root, featuresRel = env.SDLC_FEATURES_ROOT || 'docs/features'] = argv;
+  const [root, featuresRel = featuresRoot(root, env).path] = argv;
   const featuresAbs = join(root, featuresRel);
   const environmentApproved = environmentState(root);
   let failed = false;

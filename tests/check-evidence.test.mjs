@@ -42,7 +42,7 @@ test('"ready for PR" allows no Missing or Incorrect row and no Blocker', () => {
   assert.ok(has(reviewErrors(r.replace('| AC-002 | Implemented', '| AC-002 | Missing')), /AC-002 is Missing but the verdict/));
   assert.ok(has(reviewErrors(r.replace('### S1 — Should fix', '### B1 — Blocker')), /lists a Blocker/));
   const changes = r.replace('**Verdict:** ready for PR', '**Verdict:** changes required');
-  assert.deepEqual(reviewErrors(changes.replace('| AC-002 | Implemented', '| AC-002 | Missing').replace('### S1 — Should fix', '### B1 — Blocker')), []);
+  assert.deepEqual(reviewErrors(changes.replace('| AC-002 | Implemented', '| AC-002 | Missing').replace('### S1 — Should fix', '### B1 — Blocker: AC-002,')), []);
 });
 
 test('a full feature review lists every active AC and cites only spec IDs', () => {
@@ -133,13 +133,15 @@ function repo({ code = true } = {}) {
     built = commit('build');
   }
   // Write a review record of `sha` with `verdict`, as the review step does after the owner confirms.
-  const review = (sha, verdict = 'ready for PR', kind = 'full', extra = '') => {
+  const review = (sha, verdict = 'ready for PR', kind = 'full', extra = '', from = base, previous = '| None. | | |') => {
     // Binding is the same for any item; these tests bind a record of the item named FEAT-001.
     const text = read(REVIEW)
       .replace('**Item:** FEAT-001-T01', '**Item:** FEAT-001')
       .replaceAll('1111111111111111111111111111111111111111', sha)
       .replace('1111111', sha.slice(0, 7))
+      .replace('0000000000000000000000000000000000000000', from)
       .replace('**Verdict:** ready for PR', `**Verdict:** ${verdict}`)
+      .replace('| None. | | |', previous)
       .replace('**Kind:** full', `**Kind:** ${kind}`) + extra;
     write(`${feature}/reviews/FEAT-001-${sha.slice(0, 7)}.md`, text);
   };
@@ -181,6 +183,10 @@ test('binding: code committed after the review needs a delta review', () => {
     const fixed = r.commit('more code');
     assert.ok(has(r.check().errors, /commits after the reviewed SHA .* change src\/reset\.ts/));
     r.review(fixed, 'ready for PR', 'delta');
+    assert.ok(has(r.check().errors, /which no earlier review record covers/), 'a delta starts where the last review ended');
+    r.review(fixed, 'ready for PR', 'delta', '', r.built);
+    assert.ok(has(r.check().errors, /"Previous findings" does not say what became of S1/));
+    r.review(fixed, 'ready for PR', 'delta', '', r.built, '| S1 | deferred | unchanged, still covered by CHK-004 |');
     r.commit('delta review');
     assert.deepEqual(r.check().errors, []);
   } finally {
@@ -290,4 +296,136 @@ test('manual checks need a passed result, a verifier and a confirmation date bef
   assert.ok(has(reviewErrors(manual('| email layout | open | matches | passed | Lan | |')), /no confirmation date/));
   const changes = manual('| email layout | open | matches | not run | | |').replace('**Verdict:** ready for PR', '**Verdict:** changes required');
   assert.deepEqual(reviewErrors(changes), []);
+});
+
+// ---- Format 2: claims need evidence
+
+test('Format 2: Implemented needs code and a test; other rows need a finding or a "Not verified" entry', () => {
+  const r = read(REVIEW);
+  assert.ok(has(reviewErrors(r.replace('`password-reset.spec.ts` "refuses a used link" (API)', '—')), /AC-002 is Implemented but names no test/));
+  assert.ok(has(reviewErrors(r.replace('| AC-002 | Implemented |', '| AC-002 | Partial |')), /AC-002 is Partial but no finding cites it/));
+  assert.ok(has(reviewErrors(r.replace('| AC-002 | Implemented |', '| AC-002 | Not verifiable |')), /AC-002 is Not verifiable/));
+  assert.deepEqual(reviewErrors(r.replace('| AC-002 | Implemented |', '| AC-002 | Not verifiable |').replace('## 4. Not verified\n\nNone.', '## 4. Not verified\n\n- AC-002: needs the mail provider sandbox')), []);
+});
+
+test('Format 2: "ready for PR" needs every Should fix deferred by the owner, and findings verified', () => {
+  const r = read(REVIEW);
+  const open = r.replace(/^- S1 deferred.*$/m, 'None.');
+  assert.ok(has(reviewErrors(open), /S1 \(Should fix\) is open but the verdict is "ready for PR"/));
+  assert.ok(!has(reviewErrors(open.replace('**Verdict:** ready for PR', '**Verdict:** changes required')), /S1/));
+  assert.ok(has(reviewErrors(r.replace(/^- \*\*Verified:.*\n/m, '')), /finding S1 has no "Verified:"/));
+});
+
+test('Format 2: every axis is accounted for', () => {
+  const r = read(REVIEW);
+  assert.ok(has(reviewErrors(r.replace(/^\| data \| checked.*\n/m, '')), /does not list "data"/));
+  assert.ok(has(reviewErrors(r.replace(/^\| tests \| checked/m, '| tests | not applicable')), /"tests" always applies/));
+  assert.ok(has(reviewErrors(r.replace(/^(\| performance \| not applicable \|).*$/m, '$1 — |')), /"performance" does not say why/));
+});
+
+test('Format 2: UI claims need rendered evidence', () => {
+  const r = read(REVIEW);
+  assert.ok(has(reviewErrors(r.replace(/^\| Set new password.*\n/m, '')), /AC-002 is an @ui criterion marked Implemented but no "Browser evidence"/));
+  assert.ok(has(reviewErrors(r.replace(/(\| Set new password.*)\| passed \|/, '$1| failed |')), /"Set new password: link used" is "failed"/));
+});
+
+test('records written before Format 2 keep the older rules', () => {
+  const old = read(REVIEW).replace('> **Format:** 2\n', '').split('## 6.')[0].replace(/^- \*\*Verified:.*\n/m, '');
+  assert.deepEqual(reviewErrors(old), []);
+  assert.ok(has(reviewErrors(read(REVIEW).replace('**Format:** 2', '**Format:** 3')), /Format must be 2/));
+});
+
+test('a full ticket review lists every AC of the ticket', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ticket-acs-'));
+  try {
+    cpSync(fixture, dir, { recursive: true });
+    writeFileSync(join(dir, REVIEW), read(REVIEW).replace(/^\| AC-002 .*\n/m, ''));
+    assert.ok(has(checkFeatureEvidence(dir, model).errors, /full review of FEAT-001-T01 does not list its AC-002/));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('acceptance: every @ui AC is seen in a browser; a record accepted earlier only warns', () => {
+  const a = read('acceptance.md');
+  const reviews = checkFeatureEvidence(fixture, model).reviews;
+  const run = (text) => checkAcceptance(text, model, reviews);
+  assert.ok(has(run(a.replace(/^\| Set new password.*\n/m, '')).errors, /AC-002 is tagged @ui but no row/));
+  assert.ok(has(run(a.replace(/(\| Set new password.*)\| passed \|/, '$1| not run |')).errors, /browser check of AC-002 did not pass/));
+  const legacy = run(a.split('## 4.')[0]);
+  assert.deepEqual(legacy.errors, []);
+  assert.ok(has(legacy.warnings, /AC-002 \(@ui\) has no rendered evidence/));
+});
+
+const NA = (axis) => [new RegExp(`^\\| ${axis} \\| checked \\|.*$`, 'm'), `| ${axis} | not applicable | nothing relevant |`];
+
+test('binding: a range touching security or UI files needs that axis checked', () => {
+  const r = repo();
+  const path = 'docs/features/FEAT-001-password-reset/reviews';
+  const skip = (sha, axis) => {
+    r.review(sha);
+    const f = `${path}/FEAT-001-${sha.slice(0, 7)}.md`;
+    r.write(f, readFileSync(join(r.root, f), 'utf8').replace(...NA(axis)));
+    r.commit(`record without ${axis}`);
+  };
+  try {
+    r.write('package.json', '{}\n');
+    r.write('src/Reset.tsx', 'export {};\n');
+    r.write('src/Reset.test.tsx', 'export {};\n');
+    const sha = r.commit('dependency and screen');
+    skip(sha, 'security');
+    assert.ok(has(r.check().errors, /changes package\.json, so the security axis must be "checked"/));
+    skip(sha, 'ui');
+    assert.ok(has(r.check().errors, /changes src\/Reset\.tsx, so the ui axis must be "checked"/));
+    r.review(sha);
+    r.commit('complete record');
+    assert.deepEqual(r.check().errors, []);
+  } finally {
+    r.done();
+  }
+});
+
+test('binding: paths come from the config at the merge base, so a PR cannot loosen them', () => {
+  const r = repo({ code: false });
+  try {
+    const config = (extra) => JSON.stringify({ version: 1, owner: 'o', defaultBranch: 'main', mergeMethod: 'merge', kitPath: 'k', tracker: { type: 'local' }, codeFolders: [], ...extra });
+    r.write('sdlc.config.json', config({ securityPaths: ['billing/'] }));
+    const base = r.commit('config on main');
+    r.write('sdlc.config.json', config({}));
+    r.write('billing/pay.ts', 'export {};\n');
+    const sha = r.commit('loosen');
+    r.review(sha, 'ready for PR', 'full', '', base);
+    const f = `docs/features/FEAT-001-password-reset/reviews/FEAT-001-${sha.slice(0, 7)}.md`;
+    r.write(f, readFileSync(join(r.root, f), 'utf8').replace(...NA('security')));
+    r.commit('record');
+    const { errors } = checkReviewBinding({ root: r.root, featuresRel: 'docs/features', head: 'HEAD', base, branch: 'feat/FEAT-001-reset' });
+    assert.ok(has(errors, /changes billing\/pay\.ts, so the security axis/));
+  } finally {
+    r.done();
+  }
+});
+
+test('binding: an old-format record, a full review that skips commits and a waiver after "changes required" fail', () => {
+  const r = repo();
+  try {
+    r.write('src/more.ts', 'export {};\n');
+    const later = r.commit('second commit');
+    r.review(later, 'ready for PR', 'full', '', r.built);
+    r.commit('record');
+    assert.ok(has(r.check().errors, /leaves commits unreviewed/));
+    const f = `docs/features/FEAT-001-password-reset/reviews/FEAT-001-${later.slice(0, 7)}.md`;
+    r.review(later);
+    r.write(f, readFileSync(join(r.root, f), 'utf8').replace('> **Format:** 2\n', ''));
+    r.commit('old format');
+    assert.ok(has(r.check().errors, /predates the stricter record/));
+    r.review(later, 'changes required');
+    r.commit('changes required');
+    r.write('src/more.ts', 'export const a = 1;\n');
+    const fixed = r.commit('fix');
+    r.review(fixed, 'ready for PR', 'waiver', '', later);
+    r.commit('waiver');
+    assert.ok(has(r.check().errors, /a waiver cannot follow "changes required"/));
+  } finally {
+    r.done();
+  }
 });

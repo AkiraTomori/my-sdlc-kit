@@ -10,6 +10,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { checkFeature, featureDirs } from './check-spec.mjs';
+import { configAt, DEFAULT_SECURITY_PATHS, DEFAULT_UI_PATHS, featuresRoot } from './config.mjs';
+import { globToRegExp } from './check-lane.mjs';
 
 export const SHA_RE = /^[0-9a-f]{40}$/;
 const CONFIRMED_RE = /^(\d{4}-\d{2}-\d{2}) \((.+)\)$/;
@@ -18,6 +20,15 @@ export const KINDS = ['full', 'delta', 'waiver'];
 export const VERDICTS = ['ready for PR', 'changes required'];
 export const MATRIX_STATUS = ['Implemented', 'Partial', 'Missing', 'Incorrect', 'Not verifiable'];
 export const RESULTS = ['passed', 'failed', 'not run'];
+
+/**
+ * Review axes, each listed once in "Review coverage". Records of Format 2 carry it; records without a Format line
+ * were written before it, are never edited, and keep the older rules (but cannot bind a pull request).
+ */
+export const AXES = ['spec', 'correctness', 'security', 'data', 'tests', 'maintainability', 'compatibility', 'performance', 'ui'];
+const ALWAYS = new Set(['spec', 'correctness', 'tests', 'maintainability']);
+export const OUTCOMES = ['fixed', 'deferred', 'still open'];
+const blank = (cell) => !cell || /^(?:[-—–]|n\/a|none\.?|not tested|no test|todo|tbd)$/i.test(cell) || /<[^>]*>/.test(cell.replace(/`[^`]*`/g, ''));
 
 /** "> **Field:** value" lines → { field (lower case): value }. */
 export function parseHeader(text) {
@@ -69,12 +80,110 @@ function sectionBody(text, title) {
 
 const isNone = (body) => body !== null && /^\s*None\.?\s*$/.test(body);
 
+/** Browser checks of a review or acceptance record: { found, rows: [{ screen, acs, viewport, method, result, evidence }] }. */
+function browserRows(text, title) {
+  const { header, rows } = table(text, title);
+  const at = (r, name) => r[header.findIndex((c) => c.startsWith(name))] ?? '';
+  return {
+    found: header.length > 0,
+    rows: rows
+      .filter((r) => !/^none\b/i.test(r[0] ?? ''))
+      .map((r) => ({ screen: at(r, 'screen'), acs: at(r, 'ac').match(/\bAC-\d{3,}\b/g) ?? [], viewport: at(r, 'viewport'), method: at(r, 'method'), result: at(r, 'result'), evidence: at(r, 'evidence') })),
+  };
+}
+
+function checkBrowserRows(rows, where, model) {
+  const errors = [];
+  for (const r of rows) {
+    const name = `${where}: browser check "${r.screen}"`;
+    if (!RESULTS.includes(r.result)) errors.push(`${name} result must be one of ${RESULTS.join(', ')}`);
+    for (const [k, v] of [['viewport', r.viewport], ['method', r.method], ['evidence', r.evidence]]) if (blank(v)) errors.push(`${name} names no ${k}`);
+    for (const ac of r.acs) if (model && !model.allAc.has(ac)) errors.push(`${name} cites ${ac}, which is not in spec.md`);
+  }
+  return errors;
+}
+
+/** The rules of a Format 2 record: every claim has evidence, every gap is named, every axis is accounted for. */
+function checkStrict(text, h, matrix, where, model, rec) {
+  const errors = [];
+  const ready = h.verdict === 'ready for PR';
+  const findings = sectionBody(text, 'Findings') ?? '';
+  const deferred = sectionBody(text, 'Deferred and accepted risks') ?? '';
+  const unverified = sectionBody(text, 'Not verified') ?? '';
+  const cites = (body, id) => new RegExp(`\\b${id}\\b`).test(body);
+
+  for (const [id, status, code, proof] of matrix) {
+    if (status === 'Implemented') {
+      if (blank(code)) errors.push(`${where}: ${id} is Implemented but names no code`);
+      if (blank(proof)) errors.push(`${where}: ${id} is Implemented but names no test; without one it is Partial, with a finding`);
+    } else if (status === 'Not verifiable') {
+      if (!cites(unverified, id)) errors.push(`${where}: ${id} is Not verifiable but "Not verified" does not say what would verify it`);
+    } else if (MATRIX_STATUS.includes(status) && !cites(findings, id)) errors.push(`${where}: ${id} is ${status} but no finding cites it`);
+  }
+
+  rec.findings = [];
+  for (const part of findings.split(/^### /m).slice(1)) {
+    const id = part.match(/^([BSD]\d+)\b/)?.[1];
+    if (!id) {
+      errors.push(`${where}: finding "${part.split('\n')[0]}" must start with B<n>, S<n> or D<n>`);
+      continue;
+    }
+    if (rec.findings.includes(id)) errors.push(`${where}: finding ${id} is listed twice`);
+    rec.findings.push(id);
+    for (const f of ['Source', 'Evidence', 'Verified']) {
+      const v = part.match(new RegExp(`^- \\*\\*${f}:\\*\\*\\s*(.*)$`, 'm'))?.[1];
+      if (blank(v)) errors.push(`${where}: finding ${id} has no "${f}:"${f === 'Verified' ? ' (how the second pass confirmed it)' : ''}`);
+    }
+    if (ready && id[0] === 'S' && !cites(deferred, id)) errors.push(`${where}: ${id} (Should fix) is open but the verdict is "ready for PR": fix it, or record the owner's deferral and reason in "Deferred and accepted risks"`);
+  }
+
+  rec.axes = new Map();
+  for (const [axis, result, evidence] of tableRows(text, 'Review coverage')) {
+    if (!AXES.includes(axis)) errors.push(`${where}: review coverage axis "${axis}" must be one of ${AXES.join(', ')}`);
+    else if (rec.axes.has(axis)) errors.push(`${where}: review coverage lists "${axis}" twice`);
+    else {
+      rec.axes.set(axis, result);
+      if (!['checked', 'not applicable'].includes(result)) errors.push(`${where}: review coverage "${axis}" must be "checked" or "not applicable"`);
+      else if (result !== 'checked' && ALWAYS.has(axis)) errors.push(`${where}: review coverage "${axis}" always applies`);
+      if (blank(evidence)) errors.push(`${where}: review coverage "${axis}" does not say ${result === 'checked' ? 'what was inspected' : 'why it does not apply'}`);
+    }
+  }
+  for (const a of AXES) if (!rec.axes.has(a)) errors.push(`${where}: review coverage does not list "${a}"`);
+
+  const browser = browserRows(text, 'Browser evidence').rows;
+  errors.push(...checkBrowserRows(browser, where, model));
+  if (rec.axes.get('ui') === 'checked' && ready) {
+    if (!browser.length) errors.push(`${where}: the ui axis is checked but "Browser evidence" has no row: reading the code does not show what renders`);
+    for (const r of browser) if (r.result !== 'passed') errors.push(`${where}: browser check "${r.screen}" is "${r.result}" but the verdict is "ready for PR"`);
+  }
+  if (ready) {
+    const shown = new Set(browser.flatMap((r) => r.acs));
+    for (const [id, status] of matrix) {
+      if (status === 'Implemented' && model?.uiAc?.has(id) && !shown.has(id)) errors.push(`${where}: ${id} is an @ui criterion marked Implemented but no "Browser evidence" row covers it`);
+    }
+  }
+
+  rec.previous = new Map();
+  for (const [id, outcome, evidence] of tableRows(text, 'Previous findings')) {
+    if (/^none\b/i.test(id ?? '')) continue;
+    rec.previous.set(id, outcome);
+    if (!OUTCOMES.includes(outcome)) errors.push(`${where}: previous finding ${id} outcome must be one of ${OUTCOMES.join(', ')}`);
+    if (blank(evidence)) errors.push(`${where}: previous finding ${id} has no evidence of its outcome`);
+    if (outcome === 'still open' && !cites(findings, id)) errors.push(`${where}: previous finding ${id} is still open but "Findings" does not carry it`);
+    if (outcome === 'deferred' && !cites(deferred, id)) errors.push(`${where}: previous finding ${id} is deferred without the owner's reason in "Deferred and accepted risks"`);
+    if (outcome === 'deferred' && id?.startsWith('B')) errors.push(`${where}: previous finding ${id} is a Blocker and cannot be deferred`);
+    if (outcome === 'still open' && ready) errors.push(`${where}: previous finding ${id} is still open but the verdict is "ready for PR"`);
+  }
+  return errors;
+}
+
 /** Parse and check one review record. `model` is check-spec's ID model of the feature. */
 export function checkReview(file, text, model) {
   const errors = [];
   const where = `reviews/${basename(file)}`;
   const h = parseHeader(text);
-  const rec = { file: basename(file), item: h.item, kind: h.kind, reviewed: h.reviewed, base: h.base, verdict: h.verdict };
+  const rec = { file: basename(file), item: h.item, kind: h.kind, reviewed: h.reviewed, base: h.base, verdict: h.verdict, format: h.format ?? '1' };
+  if (h.format !== undefined && h.format !== '2') errors.push(`${where}: Format must be 2`);
 
   const item = h.item?.match(ITEM_RE);
   if (!item) errors.push(`${where}: Item must be FEAT-NNN or FEAT-NNN-TNN`);
@@ -115,6 +224,7 @@ export function checkReview(file, text, model) {
   if (h.kind === 'full' && item && h.item === model?.featId) {
     for (const ac of model.activeAc) if (!listed.has(ac)) errors.push(`${where}: full review of ${h.item} does not list ${ac}`);
   }
+  if (h.format === '2') errors.push(...checkStrict(text, h, rows, where, model, rec));
   // Manual checks: a person, not the agent, confirms each one before "ready for PR".
   const manual = table(text, 'Manual checks');
   const col = (name) => manual.header.findIndex((c) => c.startsWith(name));
@@ -188,6 +298,15 @@ export function checkAcceptance(text, model, reviews = []) {
     else if (!proofOf.has(ac)) errors.push(`${where}: ${ac} is tagged @acceptance but no row of "## 2. Integration and acceptance checks" lists it under ACs`);
     else if (approved && proofOf.get(ac) !== 'passed' && !waived.includes(ac)) errors.push(`${where}: Approved but the acceptance check for ${ac} is "${proofOf.get(ac)}"`);
   }
+  // Every active @ui AC is seen rendered on the integrated main branch.
+  const browser = browserRows(text, 'Browser checks');
+  errors.push(...checkBrowserRows(browser.rows, where, model));
+  for (const ac of model?.uiAc ?? []) {
+    const own = browser.rows.filter((r) => r.acs.includes(ac));
+    if (!own.length && approved && !browser.found) warnings.push(`${where}: Approved before "Browser checks" existed; ${ac} (@ui) has no rendered evidence`);
+    else if (!own.length) errors.push(`${where}: ${ac} is tagged @ui but no row of "## 4. Browser checks" covers it`);
+    else if (approved && own.some((r) => r.result !== 'passed') && !waived.includes(ac)) errors.push(`${where}: Approved but a browser check of ${ac} did not pass`);
+  }
   if (approved) {
     for (const [ac, result] of seen) if (result !== 'passed' && !waived.includes(ac)) errors.push(`${where}: Approved but ${ac} is "${result}"`);
     if (!isNone(sectionBody(text, 'Gaps')) && !ov) errors.push(`${where}: Approved but "## 3. Gaps" is not "None"`);
@@ -203,10 +322,15 @@ export function checkFeatureEvidence(dir, model) {
   const warnings = [];
   const reviews = [];
   const reviewDir = join(dir, 'reviews');
+  const ticketsPath = join(dir, 'tickets.md');
+  const ticketAcs = new Map(!existsSync(ticketsPath) ? [] : tableRows(readFileSync(ticketsPath, 'utf8'), 'Tickets').map(([id, , acs]) => [id, acs?.match(/\bAC-\d{3,}\b/g) ?? []]));
   if (existsSync(reviewDir)) {
     for (const name of readdirSync(reviewDir).filter((n) => n.endsWith('.md')).sort()) {
       const r = checkReview(name, readFileSync(join(reviewDir, name), 'utf8'), model);
       errors.push(...r.errors);
+      if (r.record.format === '2' && r.record.kind === 'full') {
+        for (const ac of ticketAcs.get(r.record.item) ?? []) if (!r.record.listed.has(ac)) errors.push(`reviews/${name}: full review of ${r.record.item} does not list its ${ac}`);
+      }
       reviews.push(r.record);
     }
   }
@@ -282,6 +406,56 @@ export function itemsInBranch(branch) {
 }
 
 /**
+ * Walk from the latest record back to a full review. Every commit of the branch must lie in some reviewed range, every
+ * delta must answer its predecessor's findings, and a range touching security or UI files must have checked that axis.
+ */
+function checkChain({ item, latest, records, git, mergeBase, config }) {
+  const errors = [];
+  const matcher = (globs) => {
+    const res = globs.map(globToRegExp);
+    return (p) => res.some((re) => re.test(p));
+  };
+  const isSecurity = matcher([...DEFAULT_SECURITY_PATHS, ...(config?.securityPaths ?? [])]);
+  const uiGlob = matcher(config?.uiPaths ?? DEFAULT_UI_PATHS);
+  const isUi = (p) => uiGlob(p) && !p.startsWith('docs/') && !/\.(?:test|spec|stories)\.[^/]+$|(?:^|\/)(?:__tests__|tests?)\//.test(p);
+  const show = (list) => list.slice(0, 3).join(', ') + (list.length > 3 ? `, … (${list.length})` : '');
+  const seen = new Set();
+  for (let cur = latest; ; ) {
+    seen.add(cur.name);
+    const at = `${item}: ${cur.name}`;
+    if (cur.rec.kind !== 'waiver') {
+      if (cur.rec.format !== '2') {
+        errors.push(`${at} has no "Format: 2": it predates the stricter record; run /sdlc:review ${item} assess again`);
+        return errors;
+      }
+      const range = tryGit(git, 'diff', '--name-only', cur.rec.base, cur.rec.reviewed);
+      if (range === null) {
+        errors.push(`${at}: Base ${cur.rec.base?.slice(0, 7)} is not a commit in this repository`);
+        return errors;
+      }
+      const files = range.split('\n').filter(Boolean);
+      for (const [axis, hit, how] of [['security', files.filter(isSecurity), '/sdlc:security-review'], ['ui', files.filter(isUi), '/sdlc:browser-check']]) {
+        if (hit.length && cur.rec.axes?.get(axis) !== 'checked') errors.push(`${at}: the reviewed range changes ${show(hit)}, so the ${axis} axis must be "checked" (${how})`);
+      }
+    }
+    if (cur.rec.kind === 'full') {
+      if (mergeBase && tryGit(git, 'merge-base', '--is-ancestor', cur.rec.base, mergeBase) === null) errors.push(`${at}: a full review starts at the merge base ${mergeBase.slice(0, 7)} or earlier; Base ${cur.rec.base.slice(0, 7)} leaves commits unreviewed`);
+      return errors;
+    }
+    const prev = records.find((r) => r.rec.reviewed === cur.rec.base && !seen.has(r.name));
+    if (!prev) {
+      errors.push(`${at} is a ${cur.rec.kind} from ${cur.rec.base?.slice(0, 7)}, which no earlier review record covers; its Base must be the SHA the previous record reviewed`);
+      return errors;
+    }
+    if (cur.rec.kind === 'delta') {
+      const missing = (prev.rec.findings ?? []).filter((f) => !f.startsWith('D') && !cur.rec.previous?.has(f));
+      if (missing.length) errors.push(`${at}: "Previous findings" does not say what became of ${missing.join(', ')} from ${prev.name}`);
+    } else if (prev.rec.verdict !== 'ready for PR') errors.push(`${at}: a waiver cannot follow "changes required" (${prev.name}); run a delta review of the fixes`);
+    cur = prev;
+  }
+}
+
+/**
  * The latest review of every item the branch carries must say "ready for PR" and be bound to the head:
  * its Reviewed SHA is an ancestor of head and commits since then touch only evidence records.
  * Items come from the branch name and from review records the branch adds or changes.
@@ -300,8 +474,11 @@ export function checkReviewBinding({ root, featuresRel, head, base, branch, git 
   // item, so their names select no review; in exchange they may change nothing outside docs/.
   const docsBranch = /^docs\//.test(branch ?? '');
   const items = new Set(docsBranch ? [] : itemsInBranch(branch));
+  const mergeBase = base ? tryGit(git, 'merge-base', base, headSha) : null;
+  // Read at the merge base: a PR cannot loosen the rules it is checked against.
+  const config = configAt(git, mergeBase ?? headSha);
   if (base) {
-    const mb = tryGit(git, 'merge-base', base, headSha);
+    const mb = mergeBase;
     if (!mb) errors.push(`cannot find a merge base of ${base} and head; fetch full history (fetch-depth: 0)`);
     else {
       if (docsBranch) {
@@ -335,11 +512,12 @@ export function checkReviewBinding({ root, featuresRel, head, base, branch, git 
     const candidates = [];
     if (existsSync(reviewDir)) {
       for (const name of readdirSync(reviewDir).filter((n) => n.endsWith('.md'))) {
-        const h = parseHeader(readFileSync(join(reviewDir, name), 'utf8'));
+        const text = readFileSync(join(reviewDir, name), 'utf8');
+        const h = parseHeader(text);
         if (h.item !== item || !SHA_RE.test(h.reviewed ?? '')) continue;
         if (tryGit(git, 'merge-base', '--is-ancestor', h.reviewed, headSha) === null) continue;
         const distance = Number(git('rev-list', '--count', `${h.reviewed}..${headSha}`));
-        candidates.push({ name, h, distance });
+        candidates.push({ name, h, distance, rec: checkReview(name, text, null).record });
       }
     }
     if (candidates.length === 0) {
@@ -366,6 +544,11 @@ export function checkReviewBinding({ root, featuresRel, head, base, branch, git 
     if (unreviewed.length) {
       const shown = unreviewed.slice(0, 5).join(', ') + (unreviewed.length > 5 ? `, … (${unreviewed.length})` : '');
       errors.push(`${item}: commits after the reviewed SHA ${latest.h.reviewed.slice(0, 7)} change ${shown}; run a delta review or record an owner waiver`);
+      continue;
+    }
+    const chain = checkChain({ item, latest, records: candidates, git, mergeBase, config });
+    if (chain.length) {
+      errors.push(...chain);
       continue;
     }
     info.push(`${item}: ${rel} (${latest.h.kind}, ready for PR) is bound to head ${headSha.slice(0, 7)}`);
@@ -408,7 +591,7 @@ export function main(argv, env = process.env) {
     else pos.push(argv[i]);
   }
   if (pos.length < 1 || pos.length > 2) return usage();
-  const [root, featuresRel = env.SDLC_FEATURES_ROOT || 'docs/features'] = pos;
+  const [root, featuresRel = featuresRoot(root, env).path] = pos;
   let failed = false;
   const featuresAbs = join(root, featuresRel);
   for (const dir of existsSync(featuresAbs) ? featureDirs(featuresAbs) : []) {

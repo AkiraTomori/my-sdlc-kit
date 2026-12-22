@@ -18,6 +18,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { featuresRoot } from './config.mjs';
 import { featureDirs, parseStatus } from './check-spec.mjs';
 import { parseTasks, parseTickets, ticketDetails } from './check-status.mjs';
 
@@ -173,7 +174,7 @@ export function main(argv, { view, subIssues } = {}) {
     else pos.push(argv[i]);
   }
   if (pos.length < 1 || pos.length > 2) return usage();
-  const [root, featuresRel = process.env.SDLC_FEATURES_ROOT || 'docs/features'] = pos;
+  const [root, featuresRel = featuresRoot(root).path] = pos;
   try {
     const { errors, warnings } = checkTracker(join(root, featuresRel), view ?? makeGh(root, repo), subIssues ?? makeSubIssues(root, repo));
     for (const e of errors) console.log(`ERROR ${e}`);

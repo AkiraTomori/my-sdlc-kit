@@ -35,7 +35,9 @@ one "yes" makes the change lane B. CI checks these lines on lane A branches. -->
 <!-- Link the review record(s) (`reviews/<ITEM>-<sha7>.md`) and give the reviewed SHA and verdict. Blocker / Should fix / Deferred, one line each with how it was handled.
 Lane A that changes code: the findings themselves, and these two lines (CI binds them to the head):
 **Reviewed:** <full 40-character SHA>
-**Verdict:** ready for PR -->
+**Verdict:** ready for PR
+and, when the change touches a security-relevant file (dependencies, workflows, Dockerfiles, middleware…):
+**Security:** checked — <what was checked> -->
 
 ## 8. Commits after review
 <!-- `<reviewed sha>..HEAD`: only evidence records; or the delta review record; or the owner's waiver record (risk). CI's "SDLC Artifacts Gate" checks this binding. -->

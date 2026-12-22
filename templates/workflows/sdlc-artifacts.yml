@@ -10,10 +10,8 @@
 # The validators come from the sdlc-kit submodule at the commit this project pins, so CI runs the same
 # rules as the agent, and updating sdlc-kit changes CI only when the project bumps the submodule.
 #
-# Adapt before use:
-#   - SDLC_KIT_PATH if the submodule is not at tools/sdlc-kit.
-#   - SDLC_FEATURES_ROOT if AGENTS.md sets a feature root other than docs/features.
-#   - push.branches to the project's default branch.
+# /sdlc:setup configure copies it. The submodule path and the features root come from sdlc.config.json. Adapt:
+#   - push.branches to the project's default branch (GitHub cannot read it from a file; check-setup.mjs compares it).
 #   - If the sdlc-kit repository is private, give the job read access to it (see the step below).
 #
 # On pull requests it also checks the lane (check-lane.mjs): a branch without an item ID is lane A and may
@@ -44,9 +42,6 @@ jobs:
     name: SDLC Artifacts Gate
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    env:
-      SDLC_KIT_PATH: tools/sdlc-kit
-      SDLC_FEATURES_ROOT: docs/features
     steps:
       # The PR head itself, not the synthetic merge commit, with full history so reviewed SHAs resolve.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -60,8 +55,9 @@ jobs:
       # checkout above, where SDLC_KIT_TOKEN is a fine-grained token with read access to sdlc-kit.
       - name: Fetch the pinned sdlc-kit
         run: |
-          git submodule update --init -- "$SDLC_KIT_PATH"
-          echo "sdlc-kit $(git -C "$SDLC_KIT_PATH" rev-parse HEAD)"
+          kit="$(jq -er .kitPath sdlc.config.json)"
+          git submodule update --init -- "$kit"
+          echo "sdlc-kit $(git -C "$kit" rev-parse HEAD)"
           node --version
 
       # A missing validator fails the job (node exits non-zero); it is never treated as a pass.
@@ -74,4 +70,4 @@ jobs:
           SDLC_HEAD_REF: ${{ github.head_ref }}
           # Passed through the environment, never interpolated into the script.
           SDLC_PR_BODY: ${{ github.event.pull_request.body }}
-        run: node "$SDLC_KIT_PATH/plugins/sdlc/scripts/check-artifacts.mjs" .
+        run: node "$(jq -er .kitPath sdlc.config.json)/plugins/sdlc/scripts/check-artifacts.mjs" .

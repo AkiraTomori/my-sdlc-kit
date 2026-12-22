@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Validate every workflow document of a project in one run: the CI gate and the local pre-push check.
 // Usage: node check-artifacts.mjs [--features <dir>] [--base <rev>] [--head <rev>] [--branch <name>] <project-root>
+//   sdlc.config.json is validated against its schema when it exists.
 //   Foundation documents (check-foundation.mjs) are checked once docs/ exists.
-//   Every FEAT-NNN-* folder under the features root (default docs/features, or $SDLC_FEATURES_ROOT)
+//   Every FEAT-NNN-* folder under the features root (sdlc.config.json, or $SDLC_FEATURES_ROOT)
 //   is checked with check-spec.mjs, its review and acceptance records with check-evidence.mjs, and its
 //   ticket states against that evidence with check-status.mjs.
 //   Drafts are allowed; --complete gates stay with the workflow steps.
@@ -22,6 +23,7 @@ import { checkFeature, featureDirs } from './check-spec.mjs';
 import { checkCommitSubjects, checkFeatureEvidence, checkReviewBinding } from './check-evidence.mjs';
 import { checkFeatureStatus, environmentState } from './check-status.mjs';
 import { checkLane } from './check-lane.mjs';
+import { CONFIG_FILE, featuresRoot as configuredRoot, loadConfig } from './config.mjs';
 
 const isDir = (p) => existsSync(p) && statSync(p).isDirectory();
 
@@ -31,13 +33,17 @@ export function checkArtifacts(root, { features, base, head, branch, body } = {}
   const units = [];
   const notes = [];
 
+  const cfg = loadConfig(root);
+  if (cfg.found) units.push({ name: CONFIG_FILE, errors: cfg.errors, warnings: [], info: [] });
+  else notes.push(`no ${CONFIG_FILE}: settings come from AGENTS.md and defaults (/sdlc:setup configure writes it)`);
+
   if (isDir(join(root, 'docs'))) {
     units.push({ name: 'foundation', ...checkFoundation(root) });
   } else {
     notes.push('no docs/ folder yet: foundation check skipped');
   }
 
-  const rel = features ?? 'docs/features';
+  const rel = features ?? configuredRoot(root, {}).path;
   const featuresRoot = isAbsolute(rel) ? rel : join(root, rel);
   if (isDir(featuresRoot)) {
     const dirs = featureDirs(featuresRoot);

@@ -7,8 +7,8 @@
 /sdlc:<skill> <scope>              a capability skill, called on its own
 ```
 
-- `<phase>` is one of `product`, `architect`, `scaffold`, `spec`, `plan`, `build`, `review`, `ship`. `guide` takes a question.
-- `<ID>` is a feature `FEAT-NNN`, a ticket `FEAT-NNN-TNN`, or (review and ship, lane A) a branch. `product`, `architect` and `scaffold` take no ID.
+- `<phase>` is one of `setup`, `product`, `architect`, `scaffold`, `spec`, `plan`, `build`, `review`, `ship`. `guide` takes a question.
+- `<ID>` is a feature `FEAT-NNN`, a ticket `FEAT-NNN-TNN`, or (review and ship, lane A) a branch. `setup`, `product`, `architect` and `scaffold` take no ID.
 - One invocation runs one step. Every step ends with an exit report whose `Next` line names exactly one command, which is **not** run for you.
 
 ## 2. Phases
@@ -22,13 +22,14 @@ product ──► architect ──► scaffold ──► spec ──► plan ─
 
 | Phase | Invocation | Steps, in order | Main result |
 |---|---|---|---|
+| Setup | `/sdlc:setup <step>` | `configure` → `verify` (someone joining: only `verify`) | `sdlc.config.json`, instructions and the CI gate, checked against GitHub |
 | Product | `/sdlc:product <step>` | `proposal` → `prd` → `catalog` (`check`) | chosen direction, PRD, feature catalog |
 | Architect | `/sdlc:architect <step>` | `domain` → `system`* → `stack` → `data`* → `ui`* → `conventions` → `tests` | blueprint, ADRs, UI prototype, test strategy |
-| Scaffold | `/sdlc:scaffold <step>` | `runtime` → `tests` → `ci` | runnable codebase, proven harnesses, required CI with an enforcement proof; `docs/environment.md`; scaffold PR merged |
+| Scaffold | `/sdlc:scaffold <step>` | `runtime` → `tests` → `ci` | runnable codebase, proven harnesses, required CI (verify, secret and dependency scans) with an enforcement proof; `docs/environment.md`; scaffold PR merged |
 | Spec | `/sdlc:spec <FEAT> <step>` | `behavior` → `api`* → `data`* → `ui`* → `check` | spec set with traceable IDs |
 | Plan | `/sdlc:plan <FEAT> <step>` | `strategy` → `review` → `tickets` | approved strategy (`design.md`) and tickets |
 | Build | `/sdlc:build <FEAT\|TICKET> <step>` | `prepare` → `run` → `check` | reuse inventory, test plan, test-first code, verification |
-| Review | `/sdlc:review <FEAT\|TICKET\|branch> assess` | `assess` (again after every fix, as a delta) | requirement matrix, findings, verdict; review record `reviews/<ID>-<sha7>.md` bound to the reviewed SHA |
+| Review | `/sdlc:review <FEAT\|TICKET\|branch> assess` | `assess` (again after every fix, as a delta) | requirement matrix, review coverage, browser evidence, verified findings, verdict; review record `reviews/<ID>-<sha7>.md` bound to the reviewed SHA |
 | Ship | `/sdlc:ship <FEAT\|TICKET\|branch> <step>` | `pr` → `merge` (only the exact head the owner authorizes, or the owner merges); per feature `accept` → `release` | PR merged at its approved head; `acceptance.md`, merged by its own PR; exposure only to the authorized target and revision |
 
 \* applies only when recorded as Required (architect: Blueprint set; spec: Specification set).
@@ -64,12 +65,15 @@ Every workflow step follows the same contract ([Workflow Control](../../../refer
 | `verify` | run checks and report real evidence | build check, ship accept |
 | `diagnose` | hard bug, flaky test, slowness | build run, lane A |
 | `code-review` | a read-only review of a change or document against the spec set | plan review, review assess |
+| `security-review` | a change touches auth, input, secrets, dependencies or workflows | review assess, build check, lane A |
+| `browser-check` | rendered evidence for a UI change: states, viewports, keyboard, accessibility | build check, review assess, ship accept |
 | `pr` | open or update a PR without merging | ship pr, lane A |
 | `handoff` | the session is ending; carry state to a new one | any time |
 
 ## 6. Typical first run
 
 ```
+/sdlc:setup configure → verify        (owner merges the setup PR)
 /sdlc:product proposal → prd → catalog
 /sdlc:architect domain → system → stack → data → ui → conventions → tests
 /sdlc:scaffold runtime → tests → ci   (owner merges the scaffold PR)

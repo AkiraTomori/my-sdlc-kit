@@ -1,8 +1,8 @@
 # Workflow Control
 
-Shared rules for every workflow skill in this plugin: `product`, `architect`, `scaffold`, `spec`, `plan`, `build`, `review` and `ship`. The read-only `guide` explains them. Capability skills (`grill`, `design`, `implement`, `tdd`, `code-review`, `pr`…) hold the methods; workflow steps run named parts of them and add entry checks and gates. Capability skills can be called on their own, but in lane B calling one directly never skips a workflow gate. A skill's own `SKILL.md` and step files say **what** a step produces; this file says **how any step runs**. When a step file and this file disagree, stop and report it: do not pick one silently.
+Shared rules for every workflow skill in this plugin: `setup`, `product`, `architect`, `scaffold`, `spec`, `plan`, `build`, `review` and `ship`. The read-only `guide` explains them. Capability skills (`grill`, `design`, `implement`, `tdd`, `code-review`, `pr`…) hold the methods; workflow steps run named parts of them and add entry checks and gates. Capability skills can be called on their own, but in lane B calling one directly never skips a workflow gate. A skill's own `SKILL.md` and step files say **what** a step produces; this file says **how any step runs**. When a step file and this file disagree, stop and report it: do not pick one silently.
 
-The project's `AGENTS.md` names the owner and the project's values (*Project settings*); [Lanes and Stages](lanes-and-stages.md) says when each step applies. No reference grants authority the owner has not given.
+The project's values (*Project settings*) are in `sdlc.config.json`, which scripts and CI read, and in the table of that name in `AGENTS.md`; the config wins for a value both hold. A project without the file keeps every setting in `AGENTS.md`; [Lanes and Stages](lanes-and-stages.md) says when each step applies. No reference grants authority the owner has not given.
 
 ## 1. Invocation
 
@@ -12,8 +12,8 @@ A workflow step is invoked as:
 /sdlc:<skill> [<ITEM-ID>] <step>
 ```
 
-- `<ITEM-ID>` is a stable work-item ID ([IDs and Traceability](ids-and-traceability.md)). `spec` and `plan` take a feature ID such as `FEAT-003`; `build`, `review` and `ship` take a ticket ID (`FEAT-003-T02`), and `ship accept|release` a feature ID; `review` and `ship` also take a branch for lane A. `product`, `architect` and `scaffold` work on the whole project and take no item ID.
-- The phases run in this order: `product` (proposal → prd → catalog) → `architect` (domain → system → stack → data → ui → conventions → tests) → `scaffold` (runtime → tests → ci; its PR merged) → per feature: `spec` (behavior → api → data → ui → check) → `plan` (strategy → review → tickets) → `build` (prepare → run → check, per ticket and task by task) → `review` (assess) → `ship` (pr; then accept for the feature). A later phase never starts before the earlier one is approved, except that an approved later artifact may be amended after an earlier amendment (§7).
+- `<ITEM-ID>` is a stable work-item ID ([IDs and Traceability](ids-and-traceability.md)). `spec` and `plan` take a feature ID such as `FEAT-003`; `build`, `review` and `ship` take a ticket ID (`FEAT-003-T02`), and `ship accept|release` a feature ID; `review` and `ship` also take a branch for lane A. `setup`, `product`, `architect` and `scaffold` work on the whole project and take no item ID.
+- The phases run in this order: `setup` (configure → verify, once) → `product` (proposal → prd → catalog) → `architect` (domain → system → stack → data → ui → conventions → tests) → `scaffold` (runtime → tests → ci; its PR merged) → per feature: `spec` (behavior → api → data → ui → check) → `plan` (strategy → review → tickets) → `build` (prepare → run → check, per ticket and task by task) → `review` (assess) → `ship` (pr; then accept for the feature). A later phase never starts before the earlier one is approved, except that an approved later artifact may be amended after an earlier amendment (§7).
 - `<step>` is one of the steps listed in the skill's **Steps** table.
 - One invocation runs **one** step. Never run a second step, even when it looks obvious.
 - If the input does not match the accepted form, print the accepted form and the list of steps, change nothing, and stop.

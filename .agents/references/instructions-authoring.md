@@ -18,7 +18,7 @@ How to write and maintain the instruction files every agent session reads first.
 | Belongs in AGENTS.md | Does not belong |
 |---|---|
 | One or two sentences on what the project does and what it must preserve | The workflow, stages and gates (→ [Lanes and Stages](lanes-and-stages.md)) |
-| *Project settings*: owner, default branch, features root, code folders, owner-only documents, authority order, release mechanism, languages | Commands (→ `docs/environment.md`) |
+| *Project settings* a machine cannot use: owner-only documents, authority order, release mechanism | Settings scripts read: owner, branch, paths, tracker, languages (→ `sdlc.config.json`); commands (→ `docs/environment.md`) |
 | *Project records*: a link and one line per approved shared document | Product requirements (→ PRD / `spec.md`), design decisions (→ `design.md`, ADRs) |
 | Instruction scopes | Documentation rules and context loading (→ [Project Content](project-content.md)) |
 | Project invariants an agent could break without noticing | Feature status, progress, test results, review findings |

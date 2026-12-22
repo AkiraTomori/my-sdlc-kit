@@ -427,6 +427,11 @@ export function checkFoundation(root, { complete = false } = {}) {
 
     const ci = tableRows(env, 'CI');
     if (!ci.some((r) => r[1] === 'SDLC Artifacts Gate' && /^yes$/i.test(r[4] ?? ''))) gap('§5 CI has no required "SDLC Artifacts Gate" job');
+    for (const scan of ['secret scan', 'dependency scan']) {
+      if (!ci.some((r) => new RegExp(scan, 'i').test(`${r[1]} ${r[3]}`) && /^yes$/i.test(r[4] ?? ''))) {
+        (approved ? warnings : info).push(`${P.environment}: §5 CI has no required "${scan}" (templates/workflows/security.yml)`);
+      }
+    }
     const wired = new Set(idsIn([...harness.map((r) => r[5]), ...ci.map((r) => r[3])].join(' ')).filter((i) => i.startsWith('CHK-')));
     if (text.tests !== null) {
       for (const [chk, , , , , runs] of tableRows(text.tests, 'Risk and check catalogue')) {

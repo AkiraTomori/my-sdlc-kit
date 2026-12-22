@@ -8,6 +8,7 @@ An approved document counts for a later phase only once it is **merged** into th
 
 | Work | Branch | Merged before |
 |---|---|---|
+| Setup (config, instructions, CI gate; nothing else) | `chore/setup` | `docs/product` |
 | Product documents (proposal, PRD, catalog) | `docs/product` | `architect domain` |
 | Architecture documents (blueprint, ADRs, conventions, test strategy) | `docs/architecture` | `scaffold runtime` |
 | Scaffold | `chore/scaffold` | the first `spec` |

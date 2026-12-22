@@ -37,3 +37,12 @@ its check "passed". -->
 <!-- Every gap is a new ticket or slice (back to /sdlc:plan). Approved requires "None." -->
 
 None.
+
+## 4. Browser checks
+
+<!-- From /sdlc:browser-check on the SHA above. Every active AC tagged @ui has a row; Approved requires them passed.
+"None." when the feature has no @ui AC. -->
+
+| Screen and state | AC | Viewport | Method | Result | Evidence |
+|---|---|---|---|---|---|
+| <screen: state> | AC-NNN | <390x844, 1280x800> | <Playwright + axe> | passed | <test, run or artifact link> |

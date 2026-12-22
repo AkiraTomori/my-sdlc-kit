@@ -1,0 +1,80 @@
+# Security scans: no secret enters history, no dependency with a known vulnerability is merged.
+#
+# Copied by /sdlc:scaffold ci to .github/workflows/security.yml. Make "Secret scan" and "Dependency scan" required
+# checks on the default branch. Set push.branches to the default branch.
+#
+# The scanners are release binaries pinned by version and SHA-256, so they need no licence key and work on private
+# repositories. To upgrade, change the version and the checksum together (from the release page).
+#
+# Accepting a finding is the owner's decision and is written down where the scanner reads it:
+#   - secret scan: a fingerprint in .gitleaksignore, for a false positive only. A real secret is revoked and rotated
+#     first; removing it from the code does not remove it from history.
+#   - dependency scan: an [[IgnoredVulns]] entry in osv-scanner.toml with id, reason and ignoreUntil (it expires).
+
+name: Security
+
+on:
+  pull_request:
+  merge_group:
+    types: [checks_requested]
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 4 * * 1' # weekly: new advisories appear without any commit
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install gitleaks
+        run: |
+          curl -fsSL --retry 3 -o /tmp/gitleaks.tgz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  /tmp/gitleaks.tgz" | sha256sum --check --strict
+          tar -xzf /tmp/gitleaks.tgz -C /tmp gitleaks
+      # New commits on a change; the whole history on the weekly run and on the first push of a branch.
+      - name: Scan commits
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        run: |
+          if [ -n "$BASE" ] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            /tmp/gitleaks git --redact --no-banner --log-opts="$BASE..HEAD" .
+          else
+            /tmp/gitleaks git --redact --no-banner .
+          fi
+
+  dependencies:
+    name: Dependency scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      OSV_VERSION: 2.8.0
+      OSV_SHA256: 8ef2f8645e489d8801cfa658c6e7baca2a51e8972170a09e80bedd4ccb768494
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install osv-scanner
+        run: |
+          curl -fsSL --retry 3 -o /tmp/osv-scanner "https://github.com/google/osv-scanner/releases/download/v${OSV_VERSION}/osv-scanner_linux_amd64"
+          echo "${OSV_SHA256}  /tmp/osv-scanner" | sha256sum --check --strict
+          chmod +x /tmp/osv-scanner
+      # Exit 1: known vulnerabilities. Exit 128: no lockfile found, which fails too: a scan of nothing proves nothing.
+      - name: Scan lockfiles
+        run: /tmp/osv-scanner scan source --recursive .

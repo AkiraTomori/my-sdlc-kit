@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "sdlc-kit project configuration",
+  "description": "sdlc.config.json at the project root: the settings the sdlc scripts and CI read. Rules in prose stay in AGENTS.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "owner", "defaultBranch", "mergeMethod", "kitPath", "tracker", "codeFolders"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "const": 1 },
+    "owner": { "type": "string", "pattern": "^[^<>]+$", "description": "Person or role who approves gates, merges and releases." },
+    "defaultBranch": { "type": "string", "pattern": "^[^<>\\s]+$" },
+    "mergeMethod": { "enum": ["merge", "squash", "rebase"], "description": "merge keeps the reviewed SHAs on the default branch." },
+    "kitPath": { "type": "string", "pattern": "^(?!/)(?!.*\\.\\.)[^<>\\s]+$", "description": "Submodule path of sdlc-kit." },
+    "featuresRoot": { "type": "string", "pattern": "^(?!/)(?!.*\\.\\.)[^<>\\s]+$", "default": "docs/features" },
+    "tracker": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": { "enum": ["local", "github"] },
+        "repo": { "type": "string", "pattern": "^[\\w.-]+/[\\w.-]+$", "description": "owner/name; required when type is github." }
+      }
+    },
+    "codeFolders": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[^<>]+$" },
+      "description": "Folders holding code; a lane A change here needs a review. Empty: every non-Markdown file outside docs/ is code."
+    },
+    "laneBPaths": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[^<>]+$" },
+      "description": "Globs lane A may not change, added to the built-in lockfiles, migrations, contracts and auth folders."
+    },
+    "securityPaths": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[^<>]+$" },
+      "description": "Globs whose change makes the security axis of a review mandatory, added to the built-in list."
+    },
+    "uiPaths": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[^<>]+$" },
+      "description": "Globs whose change makes the ui axis and rendered evidence mandatory. Replaces the built-in list; [] for a project without a UI."
+    },
+    "languages": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "conversation": { "type": "string", "pattern": "^[^<>]+$" },
+        "documentation": { "type": "string", "pattern": "^[^<>]+$" },
+        "code": { "type": "string", "pattern": "^[^<>]+$" }
+      }
+    }
+  }
+}

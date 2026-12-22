@@ -10,6 +10,8 @@ Apply after spec compliance. For each axis, look only where the diff gives a rea
 
 ## Security and privacy
 
+The method and the full control list are in [security-review](../../security-review/SKILL.md). As a minimum:
+
 - Authorization on every entry point, including the ones that look internal; object-level checks (can this user act on **this** record?).
 - Input validated at the boundary; output encoded for its context (HTML, SQL, shell, URLs).
 - Secrets never in code, logs, errors or the client bundle.

@@ -6,13 +6,16 @@
 // A branch naming a ticket (FEAT-NNN-TNN) is lane B; one naming only a feature is an error (builds are per ticket).
 // A branch that names no item and is neither a docs/ branch nor chore/scaffold is lane A.
 //   1. Lane A may not change a lane B path: lockfiles, migrations, contract and schema files, auth code
-//      (built-in defaults) and the project's own list in AGENTS.md "Lane B paths", read at the merge base. Renames count by both
+//      (built-in defaults) and the project's own laneBPaths in sdlc.config.json (or, without that file, AGENTS.md
+//      "Lane B paths"), read at the merge base. Renames count by both
 //      names. Such a change needs a FEAT item, its spec and design, on <type>/<ITEM-ID>-<slug>, unless the
 //      PR body carries the owner's "Override: <UTC>Z lane-a (<owner>): <reason>".
 //   2. With the PR body ($SDLC_PR_BODY or --body-file): it declares "Lane: A — <reason>" and answers every
-//      lane B trigger with "no"; a lane A change to a code folder (AGENTS.md "Code folders", else any
+//      lane B trigger with "no"; a lane A change to a code folder (codeFolders, else any
 //      non-Markdown file outside docs/) names "Reviewed: <full SHA>", an ancestor of head with no code
-//      change after it, and "Verdict: ready for PR".
+//      change after it, and "Verdict: ready for PR"; one that touches a security path also names
+//      "Security: checked — <what was checked>".
+// chore/setup may change only the files /sdlc:setup owns.
 // chore/scaffold may change anything while docs/environment.md is not Approved on the base, and later only
 // together with docs/environment.md (a scaffold amendment).
 // Exit code 1 when any error is found, 2 on bad usage. No dependencies; Node >= 18 and git.
@@ -20,6 +23,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { configAt, DEFAULT_SECURITY_PATHS } from './config.mjs';
 
 export const DEFAULT_LANE_B_PATHS = [
   // dependencies
@@ -44,6 +48,12 @@ export const TRIGGERS = [
   ['Concurrency, locking or versioning', /Concurrency, locking/i],
   ['Architecture (new module, dependency or infrastructure)', /Architecture \(new module/i],
   ['New or changed product behavior', /New or changed product behavior/i],
+];
+
+/** Files /sdlc:setup owns; chore/setup may change nothing else. */
+const SETUP_FILES = [
+  /^sdlc\.config\.json$/, /^(?:.+\/)?(?:AGENTS|CLAUDE)\.md$/, /^\.claude\/settings\.json$/, /^\.gitignore$/, /^\.gitmodules$/,
+  /^\.github\/pull_request_template\.md$/, /^\.github\/workflows\/sdlc-artifacts\.yml$/, /^docs\/conventions\/test-strategy\.md$/,
 ];
 
 /** Glob → RegExp. "**" crosses folders, "*" and "?" do not; a pattern without "/" matches a file name anywhere; a trailing "/" means everything below. */
@@ -121,10 +131,19 @@ export function checkLane({ root, base, head, branch, body, git = makeGit(root) 
     return { errors, info };
   }
 
+  if (name === 'chore/setup') {
+    const kit = configAt(git, headSha)?.kitPath;
+    const other = changed.filter((p) => !SETUP_FILES.some((re) => re.test(p)) && p !== kit);
+    if (other.length) errors.push(`chore/setup changes files setup does not own: ${show(other)}; put them on another branch`);
+    else info.push('chore/setup: only setup files changed');
+    return { errors, info };
+  }
+
   // Settings come from the merge base: a PR cannot loosen the rules it is checked against.
   const agents = tryGit(git, 'show', `${mb}:AGENTS.md`) ?? '';
-  const own = settingPaths(agents, 'Lane B paths') ?? [];
-  if (own.length === 0) info.push('AGENTS.md sets no "Lane B paths": only the built-in defaults apply');
+  const config = configAt(git, mb);
+  const own = config ? config.laneBPaths ?? [] : settingPaths(agents, 'Lane B paths') ?? [];
+  if (own.length === 0) info.push('the project sets no lane B paths (sdlc.config.json laneBPaths): only the built-in defaults apply');
   const patterns = [...DEFAULT_LANE_B_PATHS, ...own].map(globToRegExp);
   const laneB = changed.filter((p) => patterns.some((re) => re.test(p)));
   const text = (body ?? '').replace(/<!--[\s\S]*?-->/g, '');
@@ -150,7 +169,7 @@ export function checkLane({ root, base, head, branch, body, git = makeGit(root) 
     else if (!/^no\b/.test(answer ?? '')) errors.push(`PR body answers "${label}" with "${answer}": any trigger other than "no" makes the change lane B`);
   }
 
-  const folders = settingPaths(agents, 'Code folders');
+  const folders = config ? (config.codeFolders.length ? config.codeFolders : null) : settingPaths(agents, 'Code folders');
   const isCode = folders ? (p) => folders.some((f) => globToRegExp(f.endsWith('/') || f.includes('*') ? f : `${f}/`).test(p)) : (p) => !p.startsWith('docs/') && !/\.md$/i.test(p);
   const code = changed.filter(isCode);
   if (code.length) {
@@ -161,6 +180,11 @@ export function checkLane({ root, base, head, branch, body, git = makeGit(root) 
     else {
       const after = changedPaths(git, reviewed, headSha).filter(isCode);
       if (after.length) errors.push(`code changed after the lane A review at ${reviewed.slice(0, 7)}: ${show(after)}; review again`);
+    }
+    const securityRe = [...DEFAULT_SECURITY_PATHS, ...(config?.securityPaths ?? [])].map(globToRegExp);
+    const sensitive = code.filter((p) => securityRe.some((re) => re.test(p)));
+    if (sensitive.length && !/^checked\s*[—–:-]+\s*[^\s<]/i.test(field(text, 'Security') ?? '')) {
+      errors.push(`lane A changes security-relevant files (${show(sensitive)}): the PR body needs "Security: checked — <what was checked>" from /sdlc:security-review`);
     }
     if (!/^ready for PR\b/i.test(verdict)) errors.push('lane A changes code: the PR body needs "Verdict: ready for PR" from the review');
   }
