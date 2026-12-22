@@ -3,6 +3,7 @@
 Default locations of the documents the workflow reads and writes in a project. The project's `AGENTS.md` (*Project settings*, *Project records*) may move any of them; when it does, its paths win. Each document has **one owner**: the step that writes it. Every other step links to it and never restates it.
 
 ```
+sdlc.config.json                  settings that scripts and CI read               (owner: setup; schema in the plugin)
 AGENTS.md                         project, settings, records map, scopes          (owner: human; template from sdlc-kit)
 CLAUDE.md                         one line: @AGENTS.md                            (adapter)
 docs/

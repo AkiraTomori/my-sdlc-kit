@@ -20,7 +20,7 @@ List every AC, FR and BR inside the slice's scope (`design.md` §2; for a whole 
 - **Incorrect**: implemented differently from the requirement; quote both.
 - **Not verifiable**: cannot be established by reading (a measured quality target, an external system); say what would verify it.
 
-An *Implemented* row without a test is a test finding. A test that does not cite or clearly prove its AC is weak evidence; say so.
+A row without a test is not *Implemented*: it is *Partial*, with a test finding (the validator rejects it otherwise). A test that does not cite or clearly prove its AC is weak evidence; say so.
 
 Trace each scenario through the code: its `Given` state, its `When` entry point, every `Then` including "is unchanged" lines. Refusals and "unchanged" assertions are where most defects hide.
 

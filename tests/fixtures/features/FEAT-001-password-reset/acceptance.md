@@ -19,3 +19,10 @@
 ## 3. Gaps
 
 None.
+
+## 4. Browser checks
+
+| Screen and state | AC | Viewport | Method | Result | Evidence |
+|---|---|---|---|---|---|
+| Forgot password: success | AC-001 | 390x844, 1280x800 | Playwright + axe | passed | `npm run test:e2e -- reset` |
+| Set new password: link used | AC-002 | 390x844, 1280x800 | Playwright + axe | passed | `npm run test:e2e -- reset` |

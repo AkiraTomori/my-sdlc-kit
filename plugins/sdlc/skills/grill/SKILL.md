@@ -27,7 +27,7 @@ Interview the owner until you both share one understanding of the plan. Map it a
 
 ## Facts versus decisions
 
-Finding **facts** is your job, never the owner's. When a question needs a fact from the repository or tools, look it up (delegate to `repo_explorer` when the search is broad) instead of asking. Only the questions downstream of a running lookup wait for it; ask the rest of the frontier now.
+Finding **facts** is your job, never the owner's. When a question needs a fact from the repository or tools, look it up instead of asking. Only the questions downstream of a running lookup wait for it; ask the rest of the frontier now.
 
 **Decisions** belong to the owner. Put each one to them; never mark a decision as settled on their behalf.
 

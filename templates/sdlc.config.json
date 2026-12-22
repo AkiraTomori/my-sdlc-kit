@@ -1,0 +1,14 @@
+{
+  "$schema": "./tools/sdlc-kit/plugins/sdlc/schemas/sdlc.config.schema.json",
+  "version": 1,
+  "owner": "<person or role who approves gates, merges and releases>",
+  "defaultBranch": "<default-branch>",
+  "mergeMethod": "merge",
+  "kitPath": "tools/sdlc-kit",
+  "featuresRoot": "docs/features",
+  "tracker": { "type": "local" },
+  "codeFolders": [],
+  "laneBPaths": [],
+  "securityPaths": [],
+  "languages": { "conversation": "<language>", "documentation": "<language>", "code": "English" }
+}

@@ -20,6 +20,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { featuresRoot } from './config.mjs';
 import { checkFoundation } from './check-foundation.mjs';
 import { checkFeature, featureDirs, parseStatus } from './check-spec.mjs';
 import { checkFeatureEvidence, withoutBuildRecords } from './check-evidence.mjs';
@@ -186,7 +187,7 @@ export function main(argv, env = process.env) {
   }
   if (pos.length !== 1 || ['--product', '--blueprint', '--item'].filter((f) => argv.includes(f)).length > 1) return usage();
   const [root] = pos;
-  const featuresRel = env.SDLC_FEATURES_ROOT || 'docs/features';
+  const featuresRel = featuresRoot(root, env).path;
   const git = makeGit(root);
   let base;
   try {

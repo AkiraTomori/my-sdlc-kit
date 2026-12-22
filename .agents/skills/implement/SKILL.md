@@ -24,7 +24,7 @@ Deliver the approved behavior through the layers it needs, with the smallest rea
 
 - `design.md` §1–§12, and the spec set it links: `spec.md` (the ACs in scope), `api.md` + contract, `data-impact.md`, `ui.md`.
 - `docs/conventions/*.md` rules for the touched paths, `test-strategy.md`, the scoped `AGENTS.md` of every folder you will touch.
-- The code and tests named in `design.md` §7, §8, §10. Use the `repo_explorer` agent for broad searches.
+- The code and tests named in `design.md` §7, §8, §10.
 
 ## 3. Reuse inventory
 

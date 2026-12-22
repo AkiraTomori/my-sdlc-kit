@@ -26,9 +26,13 @@ An evidence record holds the confirmed outcome of a gate, not progress notes. Ea
 
 | Record | Written by | Holds |
 |---|---|---|
-| `reviews/<ITEM>-<sha7>.md` ([template](../skills/review/assets/review-record-template.md)) | `/sdlc:review <ITEM> assess`, after the owner confirms the verdict | reviewed and base SHAs, verdict, requirement matrix, findings, deferrals, what was not verified; or a waiver of commits after the last review |
-| `acceptance.md` ([template](../skills/ship/assets/acceptance-template.md)) | `/sdlc:ship <FEAT> accept`, from the integrated default branch | every active AC → merged change → code → passing test, at a recorded SHA; integration checks; gaps |
+| `reviews/<ITEM>-<sha7>.md` ([template](../skills/review/assets/review-record-template.md)) | `/sdlc:review <ITEM> assess`, after the owner confirms the verdict | reviewed and base SHAs, verdict, requirement matrix, findings, deferrals, what was not verified, coverage of every review axis, browser evidence, the outcome of previous findings; or a waiver of commits after the last review |
+| `acceptance.md` ([template](../skills/ship/assets/acceptance-template.md)) | `/sdlc:ship <FEAT> accept`, from the integrated default branch | every active AC → merged change → code → passing test, at a recorded SHA; integration checks; gaps; browser checks of every `@ui` AC |
 | `docs/environment.md` §6 ([template](../skills/scaffold/assets/environment-template.md)) | `/sdlc:scaffold ci` | the run that failed on a deliberate assertion and the run that passed after restoring it |
+
+Review records carry `Format: 2`. A record without it was written before the stricter rules: it stays valid as history and is never edited, but it cannot bind a pull request, so an item still open after an upgrade is reviewed again.
+
+On a pull request, records form a chain from the latest back to a full review that starts at the merge base: each delta or waiver starts at the SHA the previous record reviewed, a delta answers every Blocker and Should fix before it, and a waiver cannot follow *changes required*. When a reviewed range touches a security path or a UI file, that axis must be *checked*. Paths come from `sdlc.config.json` at the merge base, so a PR cannot loosen its own rules.
 
 On a pull request, the latest review record of the branch's item must be bound to the head: its reviewed SHA is an ancestor of the head, and later commits only add evidence records or change ticket States ([Git Publication](git-publication.md)).
 

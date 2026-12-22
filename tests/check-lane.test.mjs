@@ -182,3 +182,38 @@ test('docs branches are left to the review binding check', () => {
     assert.deepEqual(run(commit('docs'), '', 'docs/FEAT-001-x').errors, []);
   });
 });
+
+test('settings come from sdlc.config.json when the base has one', () => {
+  withRepo(({ git, root, write, commit }) => {
+    git('checkout', '-q', 'main');
+    write('sdlc.config.json', JSON.stringify({ version: 1, owner: 'o', defaultBranch: 'main', mergeMethod: 'merge', kitPath: 'k', tracker: { type: 'local' }, codeFolders: ['lib/'], laneBPaths: ['money/'] }));
+    const base = commit('config');
+    git('checkout', '-q', '-b', 'fix/x');
+    write('money/a.ts', '1\n');
+    write('src/app.js', 'export const a = 5;\n');
+    const head = commit('x');
+    const r = checkLane({ root, base, head, branch: 'fix/x', body: BODY() });
+    assert.ok(has(r, /changes lane B paths: money\/a\.ts/));
+    assert.ok(!has(r, /lane A changes code/), 'src/ is code only in the old AGENTS.md table');
+  });
+});
+
+test('lane A code in a security-relevant file needs a security line', () => {
+  withRepo(({ write, commit, run }) => {
+    write('src/middleware/log.js', '1\n');
+    const head = commit('log');
+    const extra = `**Reviewed:** ${head}\n**Verdict:** ready for PR`;
+    assert.ok(has(run(head, BODY({ extra })), /security-relevant files \(src\/middleware\/log\.js\)/));
+    assert.deepEqual(run(head, BODY({ extra: `${extra}\n**Security:** checked — logs no header or body` })).errors, []);
+  });
+});
+
+test('chore/setup may change only setup files', () => {
+  withRepo(({ write, commit, run }) => {
+    write('sdlc.config.json', '{}\n');
+    write('.github/workflows/sdlc-artifacts.yml', 'name: x\n');
+    assert.deepEqual(run(commit('setup'), undefined, 'chore/setup').errors, []);
+    write('src/app.js', 'export const a = 7;\n');
+    assert.ok(has(run(commit('ride along'), undefined, 'chore/setup'), /setup does not own: src\/app\.js/));
+  });
+});

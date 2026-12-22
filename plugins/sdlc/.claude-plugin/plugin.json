@@ -1,6 +1,6 @@
 {
   "name": "sdlc",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "Gated, traceable SDLC workflow for Claude Code: /sdlc:<phase> [<ID>] <step> across product, architect, spec, plan, build and ship, routing to reusable capability skills (grill, api-contract-design, tdd, clean-code, review, pr and more) that can also be called on their own; validators, four agents and a shell guard.",
   "author": {
     "name": "AkiraTomori"

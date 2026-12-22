@@ -30,22 +30,15 @@ Approval of an artifact authorizes only the writes stated at its gate. A push, a
 
 ## Project settings
 
+[`sdlc.config.json`](sdlc.config.json) holds the settings scripts and CI read: owner, default branch, merge method, tracker, features root, code folders, lane B, security and UI paths, languages. Read it with this table; never restate its values here.
+
 | Setting | Value |
 |---|---|
-| Owner (approves gates, merges, releases) | <person or role> |
-| Default branch | `main` |
-| Merge method | merge commit (`gh pr merge --merge --match-head-commit <SHA>`) |
-| Features root | `docs/features` |
-| Tracker | <local / github (`<owner/name>`)> |
-| Code folders (lane B default deny) | `<apps/>`, `<packages/>` |
-| Lane B paths | `<db/schema/>`, `<contracts/>` (added to the built-in lockfiles, migrations, contracts and `auth/` folders; a lane A branch may not change them) |
 | Spike scripts | `<scripts/spikes/>` |
 | Owner-only documents | <documents agents read and cite but never edit, or "none"> |
 | Authority when sources disagree | <owner-signed spec> > <rest of the spec> > <ADR> > <conventions> > <target schema> > <prototype>. When sources conflict, stop and report both; never rewrite a requirement to match code. |
 | Release (exposure) | <how unfinished behavior stays away from users: feature flags / unreleased builds / none>; conditions: <deployment conditions> |
-| Conversation language | <language> |
-| Documentation language | <language> |
-| Code, comments and commits | <language>; commits `type(scope): summary [ITEM-ID]` on item branches |
+| Commits | `type(scope): summary [ITEM-ID]` on item branches |
 
 ## Project records
 
