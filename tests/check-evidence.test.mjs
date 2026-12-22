@@ -205,6 +205,45 @@ test('binding: the latest review must say "ready for PR"', () => {
   }
 });
 
+test('binding: letter case is forgiven; a record that contradicts its own verdict is not', () => {
+  const r = repo();
+  const f = `docs/features/FEAT-001-password-reset/reviews/FEAT-001-${r.built.slice(0, 7)}.md`;
+  const edit = (...a) => {
+    r.review(r.built);
+    const before = readFileSync(join(r.root, f), 'utf8');
+    const after = before.replace(...a);
+    assert.notEqual(after, before);
+    r.write(f, after);
+    r.commit('record');
+    return r.check().errors;
+  };
+  try {
+    assert.deepEqual(edit('**Verdict:** ready for PR', '**Verdict:** Ready for pr.'), []);
+    assert.deepEqual(edit(/^\| security \| checked/m, '| Security | Checked'), []);
+    assert.ok(has(edit('### S1 — Should fix', '### B1 — Blocker'), /lists a Blocker but the verdict/));
+    assert.ok(has(edit('| AC-002 | Implemented', '| AC-002 | Missing'), /AC-002 is Missing but the verdict/));
+  } finally {
+    r.done();
+  }
+});
+
+test('binding: a branch that names only the feature is bound through its ticket record', () => {
+  const r = repo();
+  try {
+    r.review(r.built);
+    const f = `docs/features/FEAT-001-password-reset/reviews/FEAT-001-${r.built.slice(0, 7)}.md`;
+    r.write(f.replace('/FEAT-001-' + r.built.slice(0, 7), '/FEAT-001-T01-' + r.built.slice(0, 7)), readFileSync(join(r.root, f), 'utf8').replace('**Item:** FEAT-001', '**Item:** FEAT-001-T01'));
+    rmSync(join(r.root, f));
+    r.commit('ticket record');
+    assert.deepEqual(r.check().errors, []);
+    r.write('src/reset.ts', 'export const reset = 4;\n');
+    r.commit('unreviewed');
+    assert.ok(has(r.check().errors, /FEAT-001-T01: commits after the reviewed SHA/));
+  } finally {
+    r.done();
+  }
+});
+
 test('binding: a review record added on a branch without the item name is still bound', () => {
   const r = repo();
   try {
@@ -241,7 +280,12 @@ test('binding: a commit after the review that changes only ticket states is allo
     assert.deepEqual(r.check().errors, []);
     r.write('docs/features/FEAT-001-password-reset/tickets.md', tickets('DONE').replace('| Reset |', '| Reset and more |'));
     r.commit('edit the ticket definition');
-    assert.ok(has(r.check().errors, /change docs\/features\/FEAT-001-password-reset\/tickets\.md/));
+    const { errors, warnings } = r.check();
+    assert.deepEqual(errors, [], 'a document change after the review does not block');
+    assert.ok(has(warnings, /Markdown changed after the reviewed SHA .*tickets\.md/));
+    r.write('src/reset.ts', 'export const reset = 9;\n');
+    r.commit('code with it');
+    assert.ok(has(r.check().errors, /change src\/reset\.ts/), 'code still does');
   } finally {
     r.done();
   }
@@ -268,11 +312,11 @@ test('binding: docs branches (spec/plan, acceptance) need no review record but m
   }
 });
 
-test('commit subjects on an item branch end with the item ID', () => {
+test('commit subjects on an item branch that miss the item ID only warn', () => {
   const r = repo();
   try {
-    assert.ok(has(r.subjects().errors, /must end with \[FEAT-001\].*build/));
-    assert.deepEqual(r.subjects('fix/typo').errors, [], 'a branch without an item has no convention to check');
+    assert.ok(has(r.subjects().warnings, /should end with \[FEAT-001\].*build/));
+    assert.deepEqual(r.subjects('fix/typo').warnings, [], 'a branch without an item has no convention to check');
   } finally {
     r.done();
   }
@@ -280,8 +324,8 @@ test('commit subjects on an item branch end with the item ID', () => {
   try {
     ok.write('src/reset.ts', 'export const reset = 1;\n');
     ok.commit('feat(reset): send one link [FEAT-001]');
-    assert.deepEqual(ok.subjects().errors, []);
-    assert.ok(has(ok.subjects('feat/FEAT-001-T01-reset').errors, /must end with \[FEAT-001-T01\]/));
+    assert.deepEqual(ok.subjects().warnings, []);
+    assert.ok(has(ok.subjects('feat/FEAT-001-T01-reset').warnings, /should end with \[FEAT-001-T01\]/));
   } finally {
     ok.done();
   }

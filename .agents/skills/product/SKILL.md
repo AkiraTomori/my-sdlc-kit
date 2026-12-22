@@ -27,7 +27,7 @@ Read these shared rules first. They are part of every step:
 | `/sdlc:product catalog` | `docs/features/catalog.md` | `PRD.md` | [catalog.md](references/catalog.md) |
 | `/sdlc:product check` | no artifact; consistency report | all three | run `check-foundation.mjs` and review its findings |
 
-Order is fixed: **proposal → prd → catalog**. An amendment returns to the owning step ([Workflow Control §7](../../references/workflow-control.md#7-amending-an-approved-artifact)): a changed `REQ-` or `UJ-` sends the catalog, and every feature `spec.md` that claims it, back to Draft.
+Order is fixed: **proposal → prd → catalog**. An amendment returns to the owning step ([Workflow Control §7](../../references/workflow-control.md#7-amending-an-approved-artifact)): for a changed `REQ-` or `UJ-`, list the catalog entries and feature specs that cite it; they keep their status and the owner decides which to amend.
 
 ## Capability skills used by the steps
 

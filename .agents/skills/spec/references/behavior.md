@@ -7,7 +7,7 @@
 ## 1. Entry check
 
 - [ ] The invocation names a feature in the approved catalog (`docs/features/catalog.md`), or an existing `FEAT-NNN` folder. `new: <title>` is allowed only when the project has no catalog; with a catalog, a new feature is added through `/sdlc:product catalog` first.
-- [ ] When the project has architecture documents, the blueprint and `docs/environment.md` are **Approved and merged**: `check-baseline.mjs <project-root>` exits 0 ([Git Publication §1](../../../references/git-publication.md#1-branches-and-the-merged-baseline)); exit 3 makes this step *blocked*. Work on the branch `docs/FEAT-NNN-<slug>`. For `new:`, allocate the next ID ([IDs §2](../../../references/ids-and-traceability.md#2-feature-folders)) and choose a short kebab-case slug.
+- [ ] When the project has architecture documents, the blueprint is **Approved and merged** and the scaffold PR (`docs/environment.md`) is **merged**: `check-baseline.mjs <project-root>` exits 0 ([Git Publication §1](../../../references/git-publication.md#1-branches-and-the-merged-baseline)); exit 3 makes this step *blocked*. Work on the branch `docs/FEAT-NNN-<slug>`. For `new:`, allocate the next ID ([IDs §2](../../../references/ids-and-traceability.md#2-feature-folders)) and choose a short kebab-case slug.
 - [ ] Every feature this one depends on (`Depends on:` in the catalog) has an **Approved** `spec.md`. If a dependency is not approved, stop: the step is blocked by it.
 - [ ] If `spec.md` already exists and is **Approved**, this run is an amendment. Follow [Workflow Control §7](../../../references/workflow-control.md#7-amending-an-approved-artifact) and keep every existing ID.
 
@@ -68,6 +68,6 @@ Always applies.
 
 ## 6. Gate
 
-Use the [gate format](../../../references/workflow-control.md#4-gate-format). Under **Coverage**, show a compact matrix: each FR/BR → its ACs, and each AC → its layer tags. Ask the owner to approve `spec.md` and the Specification Set together. On approval, set `Status: Approved YYYY-MM-DD (<owner>)` and `Basis:` to the value `check-foundation.mjs` reports for this spec (a fingerprint of the catalog entry and the PRD entries it claims). When that upstream changes later, the validator reports the spec as stale and it is amended here.
+Use the [gate format](../../../references/workflow-control.md#4-gate-format). Under **Coverage**, show a compact matrix: each FR/BR → its ACs, and each AC → its layer tags. Ask the owner to approve `spec.md` and the Specification Set together. On approval, set `Status: Approved YYYY-MM-DD (<owner>)` and `Basis:` to the value `check-foundation.mjs` reports for this spec (a fingerprint of the catalog entry and the PRD entries it claims). When that upstream changes later, the validator warns; the owner decides whether the spec is amended here or only its `Basis:` is updated.
 
 **Next:** the first step marked *Required* in §11 (`api`, then `data`, then `ui`), or `check` if none is required.

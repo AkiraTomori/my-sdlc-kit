@@ -59,7 +59,7 @@ function feature({ design = DESIGN, ticketsMd = tickets(), reviews = { 'FEAT-001
   try {
     const { model } = checkFeature(dir);
     const evidence = checkFeatureEvidence(dir, model);
-    return { ...checkFeatureStatus(dir, model, evidence, { environmentApproved: env }), evidenceErrors: evidence.errors };
+    return { ...checkFeatureStatus(dir, model, evidence, { environmentPresent: env }), evidenceErrors: evidence.errors };
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -86,7 +86,11 @@ test('a started ticket needs DONE dependencies, an approved design, breakdown an
   assert.ok(has(feature({ ticketsMd: tickets('IN-PROGRESS', 'IN-PROGRESS') }), /FEAT-001-T02 is IN-PROGRESS but depends on FEAT-001-T01 \(IN-PROGRESS\)/));
   assert.ok(has(feature({ design: DESIGN.replace('**APPROVED 2026-12-04**', '**Proposed**') }), /T02 is IN-PROGRESS but design.md is not APPROVED/));
   assert.ok(has(feature({ ticketsMd: tickets().replace('Approved 2026-12-05 (owner)', 'Draft') }), /breakdown is not Approved/));
-  assert.ok(has(feature({ env: false }), /docs\/environment.md is not Approved/));
+  assert.ok(has(feature({ env: false }), /there is no docs\/environment.md/));
+});
+
+test('states are read without regard to letter case, spaces or underscores', () => {
+  assert.deepEqual(parseTickets(tickets('Done', 'in progress')).map((t) => t.state), ['DONE', 'IN-PROGRESS']);
 });
 
 test('READY and BLOCKED must match the dependencies', () => {
@@ -251,11 +255,12 @@ test('a repair after acceptance (e.g. a failed release) does not fail the accept
   assert.ok(has(feature({ acceptance: true, ticketsMd: withRepair('IN-REVIEW', 'DONE'), reviews: bothDone }), /FEAT-001-T01 \(IN-REVIEW\) not DONE/), 'once the repair is DONE its target must be DONE again');
 });
 
-test('freshness: the design is approved after the spec set, the breakdown after the design', () => {
+test('freshness: a design or breakdown approved before what it builds on only warns', () => {
   const stale = feature({ design: DESIGN.replace('2026-12-04', '2026-12-01') });
-  assert.ok(has(stale, /design\.md: APPROVED 2026-12-01, before ui\.md was approved \(2026-12-04\)/));
+  assert.ok(stale.warnings.some((w) => /design\.md: APPROVED 2026-12-01, before ui\.md was approved \(2026-12-04\)/.test(w)));
   const early = feature({ ticketsMd: tickets().replace('Approved 2026-12-05', 'Approved 2026-12-03') });
-  assert.ok(has(early, /tickets\.md: approved 2026-12-03, before design\.md was APPROVED \(2026-12-04\)/));
+  assert.ok(early.warnings.some((w) => /tickets\.md: approved 2026-12-03, before design\.md was APPROVED \(2026-12-04\)/.test(w)));
+  assert.deepEqual([...stale.errors, ...early.errors], []);
 });
 
 // ---- tasks inside a ticket

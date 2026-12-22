@@ -7,7 +7,7 @@
 ## 1. Entry check
 
 - [ ] `docs/product/proposal.md` is **Approved** and names a chosen option.
-- [ ] If `PRD.md` is **Approved**, this run is an amendment. Keep every ID; changed `REQ-`/`UJ-` send the catalog and the claiming feature specs back to Draft.
+- [ ] If `PRD.md` is **Approved**, this run is an amendment. Keep every ID; for changed `REQ-`/`UJ-`, list the catalog entries and feature specs that cite them; the owner decides which to amend.
 
 ## 2. Read set
 

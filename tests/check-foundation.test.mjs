@@ -28,6 +28,10 @@ function variant(edits, opts) {
   }
 }
 const hasError = (r, re) => r.errors.some((e) => re.test(e));
+const onlyWarns = (r, re) => {
+  assert.deepEqual(r.errors, []);
+  assert.ok(r.warnings.some((w) => re.test(w)), r.warnings.join('\n'));
+};
 
 test('the example project passes, including --complete', () => {
   assert.deepEqual(checkFoundation(fixture).errors, []);
@@ -93,22 +97,22 @@ test('spec claims must equal the catalog covers, both ways', () => {
   assert.ok(!hasError(d, /does not claim/) && d.warnings.some((w) => /does not claim UJ-01/.test(w)), 'a Draft spec only warns');
 });
 
-test('freshness: an approved spec records the upstream basis it was approved against', () => {
+test('freshness: an approved spec whose upstream basis changed or is missing only warns', () => {
   const ok = SPEC('Approved 2026-12-01 (owner)', 'REQ-002, UJ-01', NFR);
   assert.deepEqual(variant(specAt(ok)).errors, []);
-  assert.ok(hasError(variant(specAt(ok.replace(/^> \*\*Basis:.*\n/m, ''))), /Approved without "> \*\*Basis:\*\* ff31c1e88918"/));
+  onlyWarns(variant(specAt(ok.replace(/^> \*\*Basis:.*\n/m, ''))), /Approved without "> \*\*Basis:\*\* ff31c1e88918"/);
   const prd = 'docs/product/PRD.md';
   const changed = variant({ ...specAt(ok), [prd]: (t) => t.replace(/(#### REQ-002: [^\n]*\n\n)([^\n]+)/, '$1$2 Also by tag.') });
-  assert.ok(hasError(changed, /FEAT-002 or the PRD entries it claims \(REQ-002, UJ-01\) changed since the spec was approved/));
+  onlyWarns(changed, /FEAT-002 or the PRD entries it claims \(REQ-002, UJ-01\) changed since the spec was approved/);
   const c = 'docs/features/catalog.md';
-  assert.ok(hasError(variant({ ...specAt(ok), [c]: (t) => t.replace("searching other students' notes", 'searching shared notes') }), /changed since the spec was approved/));
+  onlyWarns(variant({ ...specAt(ok), [c]: (t) => t.replace("searching other students' notes", 'searching shared notes') }), /changed since the spec was approved/);
   const reprioritized = (t) => {
     const out = t.replace(/(Quality:\*\* QR-01[^\n]*\n(?:.*\n)*?- \*\*Priority:\*\*) P1: G-01/, '$1 P2: later');
     assert.notEqual(out, t);
     return out;
   };
-  assert.deepEqual(variant({ ...specAt(ok), [c]: reprioritized }).errors, [], 'priority is not part of the basis');
-  assert.deepEqual(variant({ ...specAt(ok), [c]: (t) => t + '\n### FEAT-003: Export\n\n- **Outcome:** x\n' }).errors.filter((e) => /changed since/.test(e)), [], 'another feature added to the catalog does not stale this spec');
+  assert.deepEqual(variant({ ...specAt(ok), [c]: reprioritized }).warnings.filter((w) => /changed since/.test(w)), [], 'priority is not part of the basis');
+  assert.deepEqual(variant({ ...specAt(ok), [c]: (t) => t + '\n### FEAT-003: Export\n\n- **Outcome:** x\n' }).warnings.filter((e) => /changed since/.test(e)), [], 'another feature added to the catalog does not stale this spec');
   const d = variant(specAt(SPEC('Draft', 'REQ-002, UJ-01', NFR, 'none')));
   assert.ok(d.info.some((i) => /on approval record "> \*\*Basis:\*\* ff31c1e88918"/.test(i)));
 });
@@ -183,9 +187,10 @@ test('UI foundations need their tokens and prototype', () => {
   assert.ok(hasError(r, /prototype\/index\.html does not exist/));
 });
 
-test('approval order is enforced along the whole chain', () => {
+test('approval order: upstream must be Approved; an upstream approved again later only warns', () => {
   assert.ok(hasError(variant({ 'docs/product/PRD.md': (t) => t.replace('Approved 2026-11-21 (owner)', 'Draft') }), /catalog\.md is Approved but docs\/product\/PRD\.md is not/));
-  assert.ok(hasError(variant({ 'docs/architecture/tech-stack.md': (t) => t.replace('Approved 2026-11-25', 'Approved 2026-11-23') }), /tech-stack\.md was approved \(2026-11-23\) before docs\/architecture\/system-design\.md/));
+  onlyWarns(variant({ 'docs/architecture/tech-stack.md': (t) => t.replace('Approved 2026-11-25', 'Approved 2026-11-23') }), /tech-stack\.md was approved \(2026-11-23\) before docs\/architecture\/system-design\.md/);
+  onlyWarns(variant({ 'docs/product/PRD.md': (t) => t.replace('Approved 2026-11-21', 'Approved 2026-12-23') }, { complete: true }), /catalog\.md was approved .* before docs\/product\/PRD\.md \(2026-12-23\)/);
 });
 
 // ---- environment.md (scaffold)
@@ -209,11 +214,6 @@ test('a CHK that runs on PR must be wired into a harness or CI job', () => {
   assert.ok(hasError(r, /CHK-002 runs on PR but no §4 harness or §5 CI job runs it/));
 });
 
-test('the SDLC Artifacts Gate must be a required check', () => {
-  const r = variant({ [ENV]: (t) => t.replace('| `check-artifacts.mjs` | yes |', '| `check-artifacts.mjs` | no |') });
-  assert.ok(hasError(r, /no required "SDLC Artifacts Gate"/));
-});
-
 test('the enforcement proof needs a failed and a passed run', () => {
   const r = variant({ [ENV]: (t) => t.replace(/^\| deliberate failure .*\n/m, '') });
   assert.ok(hasError(r, /Enforcement proof needs/));
@@ -227,9 +227,9 @@ test('commands must have passed, a verify command must exist, and no placeholder
   assert.ok(hasError(variant({ [ENV]: (t) => t.replace('| web |', '| <unit> |') }), /still has <placeholders>/));
 });
 
-test('environment.md is approved after the test strategy', () => {
+test('environment.md approved before the test strategy warns; its sections are required', () => {
   const r = variant({ [ENV]: (t) => t.replace('Approved 2026-11-30', 'Approved 2026-11-01') });
-  assert.ok(hasError(r, /environment.md was approved .* before docs\/conventions\/test-strategy.md/));
+  onlyWarns(r, /environment.md was approved .* before docs\/conventions\/test-strategy.md/);
   assert.ok(hasError(variant({ [ENV]: (t) => t.replace('## 5. CI', '## 5. Pipelines') }), /section "## N. CI" is missing/));
 });
 
@@ -244,7 +244,7 @@ test('patterns.md may be approved long after the blueprint without reopening it'
   assert.deepEqual(r.errors, []);
   assert.ok(!r.warnings.some((w) => /patterns\.md/.test(w)));
   const other = variant({ 'docs/conventions/late.md': patterns() });
-  assert.ok(hasError(other, /test-strategy\.md was approved .* before/), 'any other convention file stays in the approval order');
+  onlyWarns(other, /test-strategy\.md was approved .* before/); // any other convention file stays in the approval order
   assert.ok(hasError(variant({ ...CODE, [PAT]: patterns(), 'docs/conventions/backend.md': null }, { complete: true }), /docs\/conventions\/\*\.md is missing/), 'patterns alone are not the conventions');
 });
 

@@ -20,9 +20,9 @@ A project without an approved PRD, catalog, blueprint and environment starts wit
 
 Any *yes*, or any doubt, makes it **lane B**. All *no* allows lane A. A lane A change that touches the project's code folders is confirmed by the owner before the first edit. Mid-way, a change that hits a trigger stops and is reclassified; it is never finished as lane A.
 
-**Enforcement.** CI's *SDLC Artifacts Gate* runs `check-lane.mjs` on every PR. A branch without an item ID (other than `docs/…` and `chore/scaffold`) is lane A, and it fails when it:
+**Check.** `/sdlc:ship <branch> pr` runs `check-lane.mjs` before the PR is opened; CI only reports the result. A branch without an item ID (other than `docs/…` and `chore/scaffold`) is lane A, and it fails when it:
 - changes a lane B path: the built-in list (lockfiles, migrations, contract and schema files, `auth/` folders) plus the project's `laneBPaths` in `sdlc.config.json` (renames count by both names), unless the PR body carries the owner's `Override: <UTC>Z lane-a (<owner>): <reason>` (for example a security bump of a dependency);
-- has a PR body without `Lane: A — <reason>` or without a *no* for every trigger above;
+- has a PR body that declares lane B or answers a trigger above with *yes* (a missing or unfilled line only warns; fix it in the PR body);
 - changes a code folder without `Reviewed: <full SHA>` (an ancestor of head with no code change after it) and `Verdict: ready for PR` in the PR body.
 
 - **Lane A, small change:** docs-only fixes (typos, links, stale text, clarifications that change no rule); test-only corrections that change no application behavior; small process-doc adjustments; small maintenance inside an approved and merged scope that the owner asked for. No design document: the PR body is the record and names the lane and why. Verification is proportionate: docs only, link check; test or code maintenance, focused tests then the verify command once before the PR. A change under the project's code folders needs one `/sdlc:review`.
@@ -41,7 +41,7 @@ Lane A calls capability skills directly (`/sdlc:implement`, `/sdlc:verify`, `/sd
 
 | # | Stage | Exit criteria | Human gate | Skill |
 |---|---|---|---|---|
-| 0 | Classify | Lane chosen before the first edit, with every trigger of §1 answered; lane A only when all are *no*. The PR body repeats the answers; CI (`check-lane.mjs`) rejects a lane A branch that changes a lane B path or lacks the declaration | **owner** confirms lane A that changes code folders | `/sdlc:guide` |
+| 0 | Classify | Lane chosen before the first edit, with every trigger of §1 answered; lane A only when all are *no*. The PR body repeats the answers; `check-lane.mjs`, run by `ship pr`, rejects a lane A branch that changes a lane B path or lacks the declaration | **owner** confirms lane A that changes code folders | `/sdlc:guide` |
 | 1a | Behavior | Only if behavior is new or changes. `spec.md` written or amended (keep IDs, never a second spec file); `Claims:` equals the catalog's `Covers:`; every catalog `Quality:` share is an `NFR-`; at least one `@acceptance` scenario; the Specification Set decides which of 1b–1d apply | **owner** approves `spec.md` | `/sdlc:spec <FEAT> behavior` (`/sdlc:grill` if vague) |
 | 1b | API | Only if Required in `spec.md` §11. Contract changed at its source; `api.md` covers every `@api` AC; breaking changes approved or removed; contract validation ran | **owner** approves `api.md` + contract diff | `/sdlc:spec <FEAT> api` |
 | 1c | Data | Only if Required. `data-impact.md` covers every `@data` AC; every stored-state rule and concurrent event has a mechanism; rollout and irreversible points stated | **owner** approves `data-impact.md` | `/sdlc:spec <FEAT> data` |
@@ -62,7 +62,7 @@ Lane A calls capability skills directly (`/sdlc:implement`, `/sdlc:verify`, `/sd
 
 | # | Stage | Exit criteria | Human gate | Skill |
 |---|---|---|---|---|
-| F0 | Setup | `sdlc.config.json` valid; instructions, CI gate and ignore rules in place; *SDLC Artifacts Gate* required on the default branch (read back); `check-setup.mjs --remote` passes | **owner** approves; **owner merges** `chore/setup` | `/sdlc:setup configure` → `verify` |
+| F0 | Setup | `sdlc.config.json` valid; instructions and ignore rules in place; `check-setup.mjs --remote` passes | **owner** approves; **owner merges** `chore/setup` | `/sdlc:setup configure` → `verify` |
 | F1 | Proposal | Problem with evidence; at least two options screened against hard constraints and compared; one chosen | **owner** chooses and approves | `/sdlc:product proposal` |
 | F2 | PRD | Every goal has a metric with an owner-set target; every journey has requirements; every requirement has support; no open decision | **owner** | `/sdlc:product prd` |
 | F3 | Catalog | Every REQ/UJ covered by an outcome-shaped feature with beneficiary, exclusions, demonstration and quality share; dependencies justified, acyclic; order set; the product PR (`docs/product`) merged before F4 | **owner** | `/sdlc:product catalog` |
@@ -75,9 +75,9 @@ Lane A calls capability skills directly (`/sdlc:implement`, `/sdlc:verify`, `/sd
 | F10 | Tests | Risk → check catalogue with source, runs, tool and location per check; every QS/FF has a check; every PR or post-merge layer has a scaffold obligation with its test data and isolation; final blueprint check with no Blocker; the architecture PR (`docs/architecture`) merged before F11 | **owner** | `/sdlc:architect tests` |
 | F11 | Runtime | Layout per building block; toolchain at the stack's versions; services start; setup/run/inner-loop/verify commands ran on a clean checkout | **owner** confirms | `/sdlc:scaffold runtime` |
 | F12 | Test harness | Every scaffold obligation of the test strategy has a harness whose smoke test is discovered, fails on a deliberate assertion and passes when restored | **owner** confirms | `/sdlc:scaffold tests` |
-| F13 | CI | Verify job and every PR-time `CHK-` run in CI; *SDLC Artifacts Gate* and the verify job are **required** on the default branch (read back); a deliberate failure turned the required check red and its restoration green on the draft PR; `environment.md` Approved | **owner** approves; **owner merges** the scaffold PR | `/sdlc:scaffold ci` |
+| F13 | CI | Verify job and every PR-time `CHK-` run in CI; the verify job is **required** on the default branch (read back); a deliberate failure turned the required check red and its restoration green on the draft PR; `environment.md` complete | **owner** approves by **merging** the scaffold PR | `/sdlc:scaffold ci` |
 
-Each phase is one branch and one PR: setup (F0) on `chore/setup`, which may change only setup files; product (F1–F3) on `docs/product`, merged before F4 (`check-baseline.mjs --product`); architecture (F4–F10) on `docs/architecture`, merged before F11 (`--blueprint`); scaffold (F11–F13) on `chore/scaffold`, merged before the first spec. F5, F7 and F8 run only when the Blueprint set marks them Required. Validator: `check-foundation.mjs .` before every foundation gate; `--complete` at F10. Changing an approved foundation document is an amendment at its owning stage; every document that cites a changed ID returns to Draft.
+Each phase is one branch and one PR: setup (F0) on `chore/setup`, which may change only setup files; product (F1–F3) on `docs/product`, merged before F4 (`check-baseline.mjs --product`); architecture (F4–F10) on `docs/architecture`, merged before F11 (`--blueprint`); scaffold (F11–F13) on `chore/scaffold`, merged before the first spec. F5, F7 and F8 run only when the Blueprint set marks them Required. Validator: `check-foundation.mjs .` before every foundation gate; `--complete` at F10. Changing an approved foundation document is an amendment at its owning stage; documents that cite a changed ID keep their status, and the owner decides which to amend ([Workflow Control §7](workflow-control.md#7-amending-an-approved-artifact)).
 
 ## 5. Finding classes
 

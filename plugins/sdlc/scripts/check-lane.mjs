@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// Stage 0 (Classify) enforced on the pull request: a lane A change is what it says it is.
+// Stage 0 (Classify) checked before a pull request is opened: a lane A change is what it says it is.
 // Usage: node check-lane.mjs --base <rev> --head <rev> --branch <name> [--body-file <path>] <project-root>
 //   (check-artifacts.mjs runs the same check as its "lane" unit when it is given a head SHA.)
 //
-// A branch naming a ticket (FEAT-NNN-TNN) is lane B; one naming only a feature is an error (builds are per ticket).
+// A branch naming a ticket (FEAT-NNN-TNN) is lane B; one naming only a feature warns (builds are per ticket) and is
+// bound to its review like a ticket branch.
 // A branch that names no item and is neither a docs/ branch nor chore/scaffold is lane A.
 //   1. Lane A may not change a lane B path: lockfiles, migrations, contract and schema files, auth code
 //      (built-in defaults) and the project's own laneBPaths in sdlc.config.json (or, without that file, AGENTS.md
@@ -11,7 +12,7 @@
 //      names. Such a change needs a FEAT item, its spec and design, on <type>/<ITEM-ID>-<slug>, unless the
 //      PR body carries the owner's "Override: <UTC>Z lane-a (<owner>): <reason>".
 //   2. With the PR body ($SDLC_PR_BODY or --body-file): it declares "Lane: A — <reason>" and answers every
-//      lane B trigger with "no"; a lane A change to a code folder (codeFolders, else any
+//      lane B trigger with "no" (a missing or unfilled line only warns; a "yes" fails); a lane A change to a code folder (codeFolders, else any
 //      non-Markdown file outside docs/) names "Reviewed: <full SHA>", an ancestor of head with no code
 //      change after it, and "Verdict: ready for PR"; one that touches a security path also names
 //      "Security: checked — <what was checked>".
@@ -112,15 +113,16 @@ const field = (body, name) => body.match(new RegExp(`^\\s*(?:[-*]\\s+)?(?:\\*\\*
 
 export function checkLane({ root, base, head, branch, body, git = makeGit(root) }) {
   const errors = [];
+  const warnings = [];
   const info = [];
   const name = branch ?? '';
-  if (/^docs\//.test(name)) return { errors, info: [`docs branch ${name}: may change only docs/ (checked by review binding)`] };
-  if (/FEAT-\d{3,}-T\d{2,}/.test(name)) return { errors, info: [`ticket branch ${name}: lane B`] };
-  if (/FEAT-\d{3,}/.test(name)) return { errors: [`branch ${name} names a feature but no ticket: every feature is built as tickets, on <type>/FEAT-NNN-TNN-<slug>`], info };
-  if (!base) return { errors, info: ['no base SHA: lane not checked'] };
+  if (/^docs\//.test(name)) return { errors, warnings, info: [`docs branch ${name}: may change only docs/ (checked by review binding)`] };
+  if (/FEAT-\d{3,}-T\d{2,}/.test(name)) return { errors, warnings, info: [`ticket branch ${name}: lane B`] };
+  if (/FEAT-\d{3,}/.test(name)) return { errors, warnings: [`branch ${name} names a feature but no ticket: every feature is built as tickets, on <type>/FEAT-NNN-TNN-<slug>`], info };
+  if (!base) return { errors, warnings, info: ['no base SHA: lane not checked'] };
   const headSha = tryGit(git, 'rev-parse', '--verify', `${head}^{commit}`);
   const mb = headSha && tryGit(git, 'merge-base', base, headSha);
-  if (!mb) return { errors: [`cannot find a merge base of ${base} and ${head}; fetch full history (fetch-depth: 0)`], info };
+  if (!mb) return { errors: [`cannot find a merge base of ${base} and ${head}; fetch full history (fetch-depth: 0)`], warnings, info };
   const changed = changedPaths(git, mb, headSha);
 
   if (name === 'chore/scaffold') {
@@ -128,7 +130,7 @@ export function checkLane({ root, base, head, branch, body, git = makeGit(root) 
     const approved = env !== null && /^>\s*\*\*Status:\*\*\s*Approved /m.test(env);
     if (approved && !changed.includes('docs/environment.md')) errors.push('chore/scaffold after the scaffold was approved is an amendment: it must update docs/environment.md');
     else info.push('chore/scaffold: the scaffold phase may change any path');
-    return { errors, info };
+    return { errors, warnings, info };
   }
 
   if (name === 'chore/setup') {
@@ -136,7 +138,7 @@ export function checkLane({ root, base, head, branch, body, git = makeGit(root) 
     const other = changed.filter((p) => !SETUP_FILES.some((re) => re.test(p)) && p !== kit);
     if (other.length) errors.push(`chore/setup changes files setup does not own: ${show(other)}; put them on another branch`);
     else info.push('chore/setup: only setup files changed');
-    return { errors, info };
+    return { errors, warnings, info };
   }
 
   // Settings come from the merge base: a PR cannot loosen the rules it is checked against.
@@ -155,17 +157,17 @@ export function checkLane({ root, base, head, branch, body, git = makeGit(root) 
   }
 
   if (body === undefined) {
-    info.push('no PR body given: the lane declaration was not checked (CI passes $SDLC_PR_BODY)');
-    return { errors, info };
+    info.push('no PR body given: the lane declaration was not checked (pass it with --body-file or $SDLC_PR_BODY)');
+    return { errors, warnings, info };
   }
   const lane = field(text, 'Lane');
-  if (!lane) errors.push('PR body has no "Lane: A — <reason>" line (stage 0: the lane is declared before any edit)');
+  if (!lane) warnings.push('PR body has no "Lane: A — <reason>" line (stage 0: the lane is declared before any edit)');
   else if (/^B\b/i.test(lane)) errors.push(`PR body declares lane B but branch ${name} names no item; lane B work lives on <type>/<ITEM-ID>-<slug>`);
-  else if (!/^A\s*[—–:-]+\s*\S/.test(lane) || lane.includes('<')) errors.push('PR body "Lane:" must read "A — <why it is lane A>"');
+  else if (!/^A\s*[—–:-]+\s*\S/.test(lane) || lane.includes('<')) warnings.push('PR body "Lane:" must read "A — <why it is lane A>"');
   for (const [label, re] of TRIGGERS) {
     const line = text.split('\n').find((l) => /^\s*[-*]\s+/.test(l) && re.test(l.replace(/^\s*[-*]\s+/, '').split(':')[0]));
     const answer = line?.split(':').slice(1).join(':').trim().toLowerCase();
-    if (!line) errors.push(`PR body does not answer the lane B trigger "${label}" (lane A needs "no" for every trigger)`);
+    if (!line || !answer || answer.includes('<')) warnings.push(`PR body does not answer the lane B trigger "${label}" (lane A needs "no" for every trigger)`);
     else if (!/^no\b/.test(answer ?? '')) errors.push(`PR body answers "${label}" with "${answer}": any trigger other than "no" makes the change lane B`);
   }
 
@@ -188,7 +190,7 @@ export function checkLane({ root, base, head, branch, body, git = makeGit(root) 
     }
     if (!/^ready for PR\b/i.test(verdict)) errors.push('lane A changes code: the PR body needs "Verdict: ready for PR" from the review');
   }
-  return { errors, info };
+  return { errors, warnings, info };
 }
 
 function main(argv, env = process.env) {
@@ -205,8 +207,9 @@ function main(argv, env = process.env) {
     else root = argv[i];
   }
   if (!root || !opts.head) return usage();
-  const { errors, info } = checkLane({ root, ...opts });
+  const { errors, warnings, info } = checkLane({ root, ...opts });
   for (const e of errors) console.log(`ERROR ${e}`);
+  for (const w of warnings) console.log(`WARN  ${w}`);
   for (const i of info) console.log(`INFO  ${i}`);
   if (!errors.length) console.log('OK    lane');
   return errors.length ? 1 : 0;

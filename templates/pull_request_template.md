@@ -2,7 +2,7 @@
 
 ## Lane
 <!-- Lane B (an item branch): write "**Lane:** B — <ITEM-ID>" and delete the list. Lane A: every trigger must be "no";
-one "yes" makes the change lane B. CI checks these lines on lane A branches. -->
+one "yes" makes the change lane B. `/sdlc:ship pr` checks these lines on lane A branches: a "yes" fails, a missing line warns. -->
 **Lane:** <A — why it is lane A | B — ITEM-ID>
 
 - API or contract change: <no | yes>
@@ -33,14 +33,14 @@ one "yes" makes the change lane B. CI checks these lines on lane A branches. -->
 
 ## 7. Review findings
 <!-- Link the review record(s) (`reviews/<ITEM>-<sha7>.md`) and give the reviewed SHA and verdict. Blocker / Should fix / Deferred, one line each with how it was handled.
-Lane A that changes code: the findings themselves, and these two lines (CI binds them to the head):
+Lane A that changes code: the findings themselves, and these two lines (`/sdlc:ship pr` binds them to the head):
 **Reviewed:** <full 40-character SHA>
 **Verdict:** ready for PR
 and, when the change touches a security-relevant file (dependencies, workflows, Dockerfiles, middleware…):
 **Security:** checked — <what was checked> -->
 
 ## 8. Commits after review
-<!-- `<reviewed sha>..HEAD`: only evidence records; or the delta review record; or the owner's waiver record (risk). CI's "SDLC Artifacts Gate" checks this binding. -->
+<!-- `<reviewed sha>..HEAD`: only evidence records; or the delta review record; or the owner's waiver record (risk). `/sdlc:ship pr` checks this binding. -->
 
 ## 9. Deferred findings
 <!-- Each item: why it is deferred; issue number when the owner allows opening one. Not written into documents. -->

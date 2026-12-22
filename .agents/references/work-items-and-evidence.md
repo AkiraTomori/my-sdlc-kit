@@ -4,12 +4,12 @@ What a work item's state means, what evidence a gate leaves behind, and how exce
 
 ## 1. Work-item state
 
-The tracker is set in *Project settings*: [local](trackers/local.md) (`tickets.md` is the tracker) or [github](trackers/github.md) (each ticket mirrored by an issue). In both, `tickets.md` is the source of truth. A ticket's State lives in the State column of `tickets.md`; it is a claim that `check-status.mjs` checks against evidence on disk, and CI runs it on every PR.
+The tracker is set in *Project settings*: [local](trackers/local.md) (`tickets.md` is the tracker) or [github](trackers/github.md) (each ticket mirrored by an issue). In both, `tickets.md` is the source of truth. A ticket's State lives in the State column of `tickets.md`; it is a claim that `check-status.mjs` checks against evidence on disk.
 
 | State | Set by | Requires |
 |---|---|---|
 | `READY` / `BLOCKED` | `plan tickets` at approval | `READY` only when every dependency is `DONE` |
-| `IN-PROGRESS` | `build prepare`, on the ticket's branch | design APPROVED, breakdown Approved, `docs/environment.md` Approved, every dependency `DONE` |
+| `IN-PROGRESS` | `build prepare`, on the ticket's branch | design APPROVED, breakdown Approved, `docs/environment.md` merged, every dependency `DONE` |
 | `IN-REVIEW` | `review assess`, with the review record | a `#### Tasks` table with no `TODO` task when the review starts (stays during fixes; a fix may be a new `TODO` task) |
 | `DONE` | `ship pr`, in the ticket's PR | a *ready for PR* review record of the ticket and every task `DONE` or `CANCELLED`; true on the default branch only once merged |
 | `CANCELLED` | the owner | a `Cancelled: <date> (<owner>): <reason>` line; a cancelled dependency stays unsatisfied |
@@ -34,7 +34,7 @@ Review records carry `Format: 2`. A record without it was written before the str
 
 On a pull request, records form a chain from the latest back to a full review that starts at the merge base: each delta or waiver starts at the SHA the previous record reviewed, a delta answers every Blocker and Should fix before it, and a waiver cannot follow *changes required*. When a reviewed range touches a security path or a UI file, that axis must be *checked*. Paths come from `sdlc.config.json` at the merge base, so a PR cannot loosen its own rules.
 
-On a pull request, the latest review record of the branch's item must be bound to the head: its reviewed SHA is an ancestor of the head, and later commits only add evidence records or change ticket States ([Git Publication](git-publication.md)).
+On a pull request, the latest review record of the branch's item must be bound to the head: its reviewed SHA is an ancestor of the head, and later commits only add evidence records, change ticket States or (with a warning) change Markdown ([Git Publication](git-publication.md)).
 
 ## 3. Overrides, waivers and cancellation
 

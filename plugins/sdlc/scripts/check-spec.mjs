@@ -9,14 +9,15 @@ import { pathToFileURL } from 'node:url';
 
 const LAYERS = ['api', 'data', 'ui'];
 const ARTIFACT = { api: 'api.md', data: 'data-impact.md', ui: 'ui.md' };
-const STATUS_RE = /^>\s*\*\*Status:\*\*\s*(.+?)\s*$/m;
-const APPROVED_RE = /^Approved (\d{4}-\d{2}-\d{2}) \((.+)\)$/;
+// Read leniently: letter case, bold and the owner's name may be missing; the date may not.
+const STATUS_RE = /^>\s*(?:\*\*)?Status:(?:\*\*)?\s*(.+?)\s*$/im;
+const APPROVED_RE = /^Approved\s+(\d{4}-\d{2}-\d{2})(?:\s*\((.+)\))?\.?$/i;
 
 export function parseStatus(text) {
   const m = text.match(STATUS_RE);
   if (!m) return { kind: 'missing' };
   const value = m[1];
-  if (value === 'Draft') return { kind: 'draft' };
+  if (/^draft\.?$/i.test(value)) return { kind: 'draft' };
   const a = value.match(APPROVED_RE);
   if (a) return { kind: 'approved', date: a[1], owner: a[2] };
   return { kind: 'invalid', value };
@@ -284,7 +285,7 @@ export function checkFeature(dir, { complete = false } = {}) {
     if (layer === 'ui') errors.push(...checkPrototype(dir, text, complete || st.kind === 'approved', info));
   }
 
-  // Approval order: spec -> api -> data -> ui
+  // Approval order: spec -> api -> data -> ui. An upstream artifact approved again later only warns.
   const order = ['spec', ...LAYERS.filter((l) => set[l] === 'required')];
   for (let i = 1; i < order.length; i++) {
     const cur = statusOf[order[i]];
@@ -294,7 +295,7 @@ export function checkFeature(dir, { complete = false } = {}) {
       const upName = order[j] === 'spec' ? 'spec.md' : ARTIFACT[order[j]];
       const curName = ARTIFACT[order[i]];
       if (!up || up.kind !== 'approved') errors.push(`${curName} is Approved but ${upName} is not`);
-      else if (cur.date < up.date) errors.push(`${curName} was approved (${cur.date}) before ${upName} (${up.date})`);
+      else if (cur.date < up.date) warnings.push(`${curName} was approved (${cur.date}) before ${upName} (${up.date}); check that it still holds`);
     }
   }
 

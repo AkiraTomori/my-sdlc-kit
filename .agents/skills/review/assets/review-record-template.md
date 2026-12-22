@@ -61,7 +61,7 @@ and the date they confirmed. "ready for PR" needs every row confirmed; the agent
 ## 6. Review coverage
 
 <!-- Every axis once. Result: checked | not applicable. Evidence: what was inspected, or why the axis does not apply.
-spec, correctness, tests and maintainability always apply. CI requires security and ui to be "checked" when the reviewed
+spec, correctness, tests and maintainability always apply. The ship check requires security and ui to be "checked" when the reviewed
 range touches their files (security paths, UI paths). -->
 
 | Axis | Result | Evidence |

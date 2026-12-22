@@ -33,7 +33,7 @@ None.
 
 | Workflow | Job (check name) | Trigger | Runs | Required |
 |---|---|---|---|---|
-| `.github/workflows/sdlc-artifacts.yml` | SDLC Artifacts Gate | pull_request, merge_group, push | `check-artifacts.mjs` | yes |
+| `.github/workflows/sdlc-artifacts.yml` | SDLC Artifacts Gate | pull_request, merge_group, push | `check-artifacts.mjs` (report only) | no |
 | `.github/workflows/ci.yml` | Verify | pull_request, merge_group, push | `npm run verify`; CHK-002 | yes |
 | `.github/workflows/security.yml` | Secret scan | pull_request, merge_group, push, schedule | gitleaks | yes |
 | `.github/workflows/security.yml` | Dependency scan | pull_request, merge_group, push, schedule | osv-scanner | yes |

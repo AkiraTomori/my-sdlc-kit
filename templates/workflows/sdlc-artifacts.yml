@@ -1,24 +1,14 @@
-# SDLC artifacts gate: validates the product, architecture and feature documents and their evidence
-# records on every PR. On a pull request it also requires, for a branch named after an item
-# (feat/FEAT-003-T02-...), that the item's latest review record says "ready for PR" and is bound to the
-# PR head: commits after the reviewed SHA may only add evidence records.
+# SDLC artifacts report: reads the product, architecture and feature documents and their evidence records on every
+# PR and lists what it finds as warnings and in the job summary.
 #
-# Copy to .github/workflows/sdlc-artifacts.yml, then make the check "SDLC Artifacts Gate" required
-# in the default branch's ruleset (Settings → Rules → Rulesets → Require status checks to pass).
-# Until it is required, the gate is advice that a red run cannot enforce.
+# It reports; it never fails. A typo, a wrong ID or a missing record does not turn a PR red and needs no extra commit:
+# fix it with the next change to that document. It need not be a required check; the project's build and tests are.
+# /sdlc:ship pr runs the same checks locally before the PR is opened.
 #
-# The validators come from the sdlc-kit submodule at the commit this project pins, so CI runs the same
-# rules as the agent, and updating sdlc-kit changes CI only when the project bumps the submodule.
-#
-# /sdlc:setup configure copies it. The submodule path and the features root come from sdlc.config.json. Adapt:
-#   - push.branches to the project's default branch (GitHub cannot read it from a file; check-setup.mjs compares it).
+# The validators come from the sdlc-kit submodule at the commit this project pins.
+# /sdlc:setup configure copies this file. The submodule path and the features root come from sdlc.config.json. Adapt:
+#   - push.branches to the project's default branch (GitHub cannot read it from a file).
 #   - If the sdlc-kit repository is private, give the job read access to it (see the step below).
-#
-# On pull requests it also checks the lane (check-lane.mjs): a branch without an item ID is lane A and may
-# not change lane B paths; its PR body must declare the lane. "edited" re-runs the check when the body changes.
-#
-# The workflow has no path filters on purpose: a required check that does not run leaves the PR blocked
-# or, with some settings, passes without evidence. The run takes seconds.
 
 name: SDLC Artifacts
 
@@ -54,16 +44,17 @@ jobs:
       # replace this step with `submodules: true` and `token: ${{ secrets.SDLC_KIT_TOKEN }}` on the
       # checkout above, where SDLC_KIT_TOKEN is a fine-grained token with read access to sdlc-kit.
       - name: Fetch the pinned sdlc-kit
+        continue-on-error: true
         run: |
           kit="$(jq -er .kitPath sdlc.config.json)"
           git submodule update --init -- "$kit"
           echo "sdlc-kit $(git -C "$kit" rev-parse HEAD)"
           node --version
 
-      # A missing validator fails the job (node exits non-zero); it is never treated as a pass.
       # The SHAs and branch name are empty outside pull requests: after a squash merge the reviewed SHAs
       # are no longer on main, so push and merge-queue runs check the records' format only.
-      - name: Validate workflow documents
+      - name: Report on workflow documents
+        continue-on-error: true
         env:
           SDLC_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           SDLC_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
