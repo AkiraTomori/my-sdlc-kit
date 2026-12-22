@@ -14,7 +14,7 @@ Answers one question: **what can someone do with this change that the spec does 
 
 ## 1. When it is mandatory
 
-The *security* axis must be `checked` when the reviewed range touches a security path: auth, permission, crypto, middleware, webhook and upload folders, contracts, dependency manifests and lockfiles, workflows, container and infrastructure files, and the project's `securityPaths` in `sdlc.config.json`. CI compares the diff with the record. The list is a floor: also check when the change reads input, builds a query, command, path, URL or markup, logs personal data, or decides who may do what, wherever the file lives.
+The *security* axis must be `checked` when the reviewed range touches a security path: auth, permission, crypto, middleware, webhook and upload folders, contracts, dependency manifests and lockfiles, workflows, container and infrastructure files, and the project's `securityPaths` in `sdlc.config.json`. `check-artifacts.mjs` compares the diff with the record. The list is a floor: also check when the change reads input, builds a query, command, path, URL or markup, logs personal data, or decides who may do what, wherever the file lives.
 
 ## 2. Method
 

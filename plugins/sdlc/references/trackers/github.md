@@ -1,6 +1,6 @@
 # GitHub Issues Tracker
 
-Use when *Project settings* say `Tracker: github`. Each ticket is mirrored by one GitHub issue, and each of its tasks by a sub-issue of that issue, so the team sees the work on GitHub. `tickets.md` in Git **stays the source of truth**: the validators and CI read it, and the issue follows it, never the other way round. Features stay in Git (no feature issues).
+Use when *Project settings* say `Tracker: github`. Each ticket is mirrored by one GitHub issue, and each of its tasks by a sub-issue of that issue, so the team sees the work on GitHub. `tickets.md` in Git **stays the source of truth**: the validators read it, and the issue follows it, never the other way round. Features stay in Git (no feature issues).
 
 ## Setup (once, with the owner's approval)
 

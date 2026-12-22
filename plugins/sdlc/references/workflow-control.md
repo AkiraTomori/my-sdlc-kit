@@ -28,7 +28,7 @@ Every step runs these six phases in order. Skipping a phase is a defect in the s
 | 2 | **Read set** | Every file in the step's *Must read* list has been read. Files in *Read when* were read if their condition holds. State in the report which conditional files were read and why. |
 | 3 | **Applicability** | The step decides whether it applies, using the record the earlier step made (for `spec`, the Specification Set table in `spec.md`). Not applicable → report the recorded basis, create no artifact, end the step. An unknown answer is **not** "not applicable": it is an open decision. |
 | 4 | **Work** | The artifact is drafted from its template. Capability skills named by the step are loaded and followed for their part. Facts are looked up in the repository; only decisions go to the owner. |
-| 5 | **Self-check** | Every item in the step's checklist is checked and marked pass or fail, and the validator is run when the step names it. A failing item is fixed or turned into an open decision before the gate. |
+| 5 | **Self-check** | Every item in the step's checklist is checked and marked pass or fail, and the validator is run on the working tree when the step names it, **before anything is committed**. Everything it reports about this step's document is fixed in one pass, or turned into an open decision, before the gate. |
 | 6 | **Gate** | The candidate is presented to the owner in the gate format below. Nothing is recorded as approved until the owner says so in words. |
 
 ## 3. Facts, decisions and open questions
@@ -80,11 +80,11 @@ When later work shows that an approved artifact is wrong or incomplete:
 1. Stop the dependent work. Name the approved artifact, the exact section, and why it must change.
 2. List every downstream artifact that depends on the changed IDs (use the coverage tables).
 3. Return to the step that owns the artifact (`/sdlc:spec <FEAT> <owning step>`). Keep existing IDs; add new IDs for new obligations; mark withdrawn items `Withdrawn YYYY-MM-DD: <reason>` instead of deleting them.
-4. The amended artifact goes through its gate again. Every downstream artifact whose coverage cites a changed ID returns to *Draft* and passes its own gate again.
+4. The amended artifact goes through its gate again. Downstream artifacts keep their status. At that gate, list the ones that cite a changed ID and say for each whether it still holds; the **owner** decides which to amend, and only those go through their own gate again. A wording change that alters no obligation reopens nothing.
 
-Staleness is detected, not remembered:
-- an Approved `spec.md` records `Basis:`, a fingerprint of its catalog entry and the PRD entries it claims; `check-foundation.mjs` reports it stale when they change;
-- `design.md` is APPROVED on or after every artifact of the spec set, and `tickets.md` on or after the design (`check-status.mjs`).
+Possible staleness is detected, not remembered. These are **warnings**: they block no step and no PR.
+- an Approved `spec.md` records `Basis:`, a fingerprint of its catalog entry and the PRD entries it claims; `check-foundation.mjs` warns when they change. If the spec still holds, set `Basis:` to the new value; its approval stands;
+- a document approved before one it builds on was last approved: foundation documents (`check-foundation.mjs`), the spec set (`check-spec.mjs`), `design.md` and `tickets.md` (`check-status.mjs`).
 
 Never edit an approved upstream artifact from inside a downstream step to make the downstream step fit.
 

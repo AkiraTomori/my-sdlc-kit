@@ -100,7 +100,8 @@ const BASIS_FIELDS = ['outcome', 'beneficiary', 'excludes', 'demonstration', 'co
 /**
  * The upstream content one feature's spec was approved against: its catalog entry (without priority and folder)
  * and the PRD entries it claims or shares quality of. A spec records this as "Basis:" when approved; a different
- * value later means the PRD or catalog changed underneath it.
+ * value later means the PRD or catalog changed underneath it. That only warns: a wording edit changes it too, so the
+ * owner decides whether the spec needs another look.
  */
 export function specBasis(featEntry, prdEntries) {
   const norm = (s) => (s ?? '').replace(/\s+/g, ' ').trim();
@@ -288,8 +289,8 @@ export function checkFoundation(root, { complete = false } = {}) {
       const basis = specBasis(feat, prd);
       const recorded = spec.match(/^>\s*\*\*Basis:\*\*\s*(\S+)/m)?.[1];
       if (parseStatus(spec).kind === 'approved') {
-        if (!recorded) errors.push(`${where}: Approved without "> **Basis:** ${basis}" (the PRD and catalog entries it was approved against)`);
-        else if (recorded !== basis) errors.push(`${where}: the catalog entry of ${m[1]} or the PRD entries it claims (${[...covers].join(', ')}) changed since the spec was approved (Basis ${recorded}, now ${basis}); amend the spec through /sdlc:spec ${m[1]} behavior`);
+        if (!recorded) warnings.push(`${where}: Approved without "> **Basis:** ${basis}" (the PRD and catalog entries it was approved against)`);
+        else if (recorded !== basis) warnings.push(`${where}: the catalog entry of ${m[1]} or the PRD entries it claims (${[...covers].join(', ')}) changed since the spec was approved (Basis ${recorded}, now ${basis}); if the spec still holds, set Basis to ${basis}, else amend it through /sdlc:spec ${m[1]} behavior`);
       } else if (recorded !== basis) info.push(`${where}: on approval record "> **Basis:** ${basis}"`);
       const nfrs = parseEntries(spec).filter((e) => e.id.startsWith('NFR-') && !withdrawn(e));
       for (const qr of idsIn(feat.fields.quality).filter((id) => id.startsWith('QR-'))) {
@@ -461,7 +462,6 @@ export function checkFoundation(root, { complete = false } = {}) {
     }
 
     const ci = tableRows(env, 'CI');
-    if (!ci.some((r) => r[1] === 'SDLC Artifacts Gate' && /^yes$/i.test(r[4] ?? ''))) gap('§5 CI has no required "SDLC Artifacts Gate" job');
     for (const scan of ['secret scan', 'dependency scan']) {
       if (!ci.some((r) => new RegExp(scan, 'i').test(`${r[1]} ${r[3]}`) && /^yes$/i.test(r[4] ?? ''))) {
         (approved ? warnings : info).push(`${P.environment}: §5 CI has no required "${scan}" (templates/workflows/security.yml)`);
@@ -498,7 +498,7 @@ export function checkFoundation(root, { complete = false } = {}) {
     }
   }
 
-  // --- Approval order
+  // --- Approval order: what is upstream must be Approved; an upstream approved again later only warns.
   const required = (k) => (['system', 'data', 'ui'].includes(k) ? blueprint[k] !== 'na' : true);
   const chain = ['proposal', 'prd', 'catalog', 'archReadme', 'domain', 'system', 'stack', 'data', 'ui', 'conventions', 'tests', 'environment'];
   const st = (k) => (k === 'conventions' ? null : status[k]);
@@ -519,7 +519,7 @@ export function checkFoundation(root, { complete = false } = {}) {
       const up = approvedIn(k);
       if (up === undefined && k === 'proposal') continue; // projects may begin with an existing PRD
       if (!up || up.kind !== 'approved') errors.push(`${name(chain[i])} is Approved but ${name(k)} is not`);
-      else if (minUp < up.date) errors.push(`${name(chain[i])} was approved (${minUp}) before ${name(k)} (${up.date})`);
+      else if (minUp < up.date) warnings.push(`${name(chain[i])} was approved (${minUp}) before ${name(k)} (${up.date}); check that it still holds`);
     }
   }
 

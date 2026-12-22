@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { featuresRoot, loadConfig, parseConfig } from '../plugins/sdlc/scripts/config.mjs';
 import { initProject } from '../plugins/sdlc/scripts/init-project.mjs';
-import { Blocked, checkLocal, checkRemote, GATE, main } from '../plugins/sdlc/scripts/check-setup.mjs';
+import { Blocked, checkLocal, checkRemote, main } from '../plugins/sdlc/scripts/check-setup.mjs';
 
 const templates = fileURLToPath(new URL('../templates', import.meta.url));
 const VALID = {
@@ -93,9 +93,12 @@ test('check-setup: placeholders fail, a filled-in project passes, drift is found
     assert.ok(has(checkLocal(p.root).errors, /AGENTS\.md still has placeholders/));
     fillIn(p);
     assert.deepEqual(checkLocal(p.root).errors, []);
+    rmSync(join(p.root, '.github/workflows/sdlc-artifacts.yml'));
+    assert.deepEqual(checkLocal(p.root).errors, [], 'the report is optional');
+    assert.ok(has(checkLocal(p.root).warnings, /sdlc-artifacts\.yml is missing/));
     p.edit('sdlc.config.json', () => JSON.stringify({ ...VALID, defaultBranch: 'main', kitPath: 'tools/kit' }));
     const { errors } = checkLocal(p.root);
-    for (const re of [/tools\/kit is not a submodule/, /does not run on pushes to main/, /must point at \.\/tools\/kit/]) assert.ok(has(errors, re), String(re));
+    for (const re of [/tools\/kit is not a submodule/, /must point at \.\/tools\/kit/]) assert.ok(has(errors, re), String(re));
   });
 });
 
@@ -118,16 +121,14 @@ const REPO = {
   nameWithOwner: 'o/r', defaultBranchRef: { name: 'trunk' }, viewerPermission: 'WRITE', hasIssuesEnabled: true,
   mergeCommitAllowed: true, squashMergeAllowed: false, rebaseMergeAllowed: false,
 };
-const fakeGh = ({ repo = REPO, rules = [{ type: 'required_status_checks', parameters: { required_status_checks: [{ context: GATE }] } }], labels = [] } = {}) => (...a) => {
+const fakeGh = ({ repo = REPO, labels = [] } = {}) => (...a) => {
   if (a[0] === 'repo') return repo;
   if (a[0] === 'label') return labels.map((name) => ({ name }));
-  if (a[1].includes('/rules/')) return rules;
   throw new Blocked('404');
 };
 
 test('check-setup --remote compares GitHub with the config', () => {
   assert.deepEqual(checkRemote(VALID, fakeGh()).errors, []);
-  assert.ok(has(checkRemote(VALID, fakeGh({ rules: [] })).errors, /is not a required check/));
   assert.ok(has(checkRemote({ ...VALID, mergeMethod: 'squash' }, fakeGh()).errors, /does not allow the merge method "squash"/));
   assert.ok(has(checkRemote(VALID, fakeGh({ repo: { ...REPO, viewerPermission: 'READ' } })).errors, /needs WRITE/));
   assert.ok(has(checkRemote({ ...VALID, tracker: { type: 'github', repo: 'o/r' } }, fakeGh({ labels: ['status:ready'] })).errors, /labels missing.*status:blocked/));

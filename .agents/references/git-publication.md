@@ -8,7 +8,7 @@ An approved document counts for a later phase only once it is **merged** into th
 
 | Work | Branch | Merged before |
 |---|---|---|
-| Setup (config, instructions, CI gate; nothing else) | `chore/setup` | `docs/product` |
+| Setup (config, instructions; nothing else) | `chore/setup` | `docs/product` |
 | Product documents (proposal, PRD, catalog) | `docs/product` | `architect domain` |
 | Architecture documents (blueprint, ADRs, conventions, test strategy) | `docs/architecture` | `scaffold runtime` |
 | Code patterns (`docs/conventions/patterns.md`, optional) | `docs/patterns` | nothing waits for it |
@@ -17,11 +17,13 @@ An approved document counts for a later phase only once it is **merged** into th
 | A ticket: build, review, fixes, its State changes | `<type>/<TICKET-ID>-<slug>` | dependents of the ticket (`DONE` reaches main with it) |
 | Feature acceptance | `docs/accept-FEAT-NNN` | the feature counts as accepted |
 
-CI ties branches to evidence: an item branch must carry the item's bound *ready for PR* review record; a `docs/…` branch needs none but may change nothing outside `docs/` (and the features root), so code cannot ride on it; any other branch is lane A and may not change a lane B path, and its PR body declares the lane ([Lanes and Stages §1](lanes-and-stages.md#1-classify-pick-a-lane)).
+CI builds, tests and scans the software. About this process it only reports (*SDLC Artifacts Gate*, warnings that never fail): `/sdlc:ship <ID> pr` checks it, locally, before the PR is opened (`check-artifacts.mjs`). There, an item branch must carry the item's bound *ready for PR* review record; a `docs/…` branch needs none but may change nothing outside `docs/` (and the features root), so code cannot ride on it; any other branch is lane A and may not change a lane B path, and its PR body declares the lane ([Lanes and Stages §1](lanes-and-stages.md#1-classify-pick-a-lane)).
 
 Entry checks that depend on merged work run `node <sdlc-kit>/plugins/sdlc/scripts/check-baseline.mjs` with the stage's flag: `--product` for `architect domain`, `--blueprint` for `scaffold runtime`, no flag for `spec behavior`, `--item <ID>` for `build prepare`. It refreshes the default branch from the remote and runs the validators on that commit's documents.
 
-- Exit 0: the step may start; report the baseline SHA in the gate as the base.
+- Exit 0: the step may start; report the baseline SHA in the gate as the base, and any warning.
+- A mistake inside a merged document is a warning: go on, and fix it in the next PR that may touch it. Do not open a PR only for it.
+- Merging the scaffold PR is the approval of `docs/environment.md`: the checks need the file on the baseline, not its status line.
 - Exit 1: an entry condition is unmet on the baseline; the step stops and `Next` names what must merge first.
 - Exit 3 (**blocked**): no remote, the fetch failed or the ref is unknown. The step reports *blocked*; it never falls back to local files. The owner may name another ref (`--ref`) or resolve the remote.
 - A warning that a local copy differs from the merged one means the build follows the merged version; a needed change is an amendment at its owning step ([Workflow Control §7](workflow-control.md#7-amending-an-approved-artifact)).
@@ -37,7 +39,8 @@ Entry checks that depend on merged work run `node <sdlc-kit>/plugins/sdlc/script
 | PR title | `<ITEM-ID>: <title>` | `FEAT-003-T02: Refuse a used reset link` |
 
 - The type follows the change (`feat`, `fix`, `test`, `refactor`, `docs`, `chore`); the scope is a module or area from the project's conventions. Use the body for the why when the summary cannot carry it.
-- On any branch whose name contains an item ID (item branches, `docs/FEAT-NNN-<slug>`, `docs/accept-FEAT-NNN`), CI fails a PR whose commits (merge commits excepted) do not end with `[<that ID>]`. Check before the **first** push of every such branch (`check-artifacts.mjs --base origin/<default> --head HEAD --branch <branch> .`): a wrong subject found after pushing cannot be fixed by rewriting published history.
+- On any branch whose name contains an item ID (item branches, `docs/FEAT-NNN-<slug>`, `docs/accept-FEAT-NNN`), commits (merge commits excepted) end with `[<that ID>]`. Check before the **first** push of every such branch (`check-artifacts.mjs --base origin/<default> --head HEAD --branch <branch> .`). A wrong subject is only a warning: leave it, never rewrite published history or open another PR for it.
+- **Validate, then commit once.** Run the validators on the working tree, fix everything they report together, and commit the result: one commit per approved step, not a commit followed by fix-up commits. When something is found after the commit: not pushed and not reviewed, amend that commit; otherwise report it and fold the fix into the next change to that document. A warning alone is never a reason for another commit, push or PR.
 - The PR body follows the project's PR template, links the review record and the requirements it delivers, and lists what ran (with SHA), what did not, and deferred findings. Ticket references stay non-closing until the ticket is DONE on the default branch.
 
 ## 3. Publish the approved candidate
@@ -50,7 +53,7 @@ What the owner approved at a gate is a **candidate**: an exact commit (or tree) 
 
 ## 4. Bind review and CI to the head
 
-- A review counts only for the head it is bound to ([Work Items and Evidence §2](work-items-and-evidence.md#2-evidence-records)); CI enforces it on pull requests.
+- A review counts only for the head it is bound to ([Work Items and Evidence §2](work-items-and-evidence.md#2-evidence-records)); `ship pr` and `ship merge` check it. Markdown changed after the review only warns; when it changes what was agreed, run a delta review.
 - A check that passed on an earlier head proves nothing about the current one. Read the checks of the PR's current head: `gh pr view <PR> --json headRefOid,statusCheckRollup` and compare `headRefOid` with the approved SHA. A skipped, missing, cancelled, pending or stale required check is not green.
 - When the repository uses a merge queue, the checks that count are the ones on the queue's merge group (the workflow listens to `merge_group`).
 

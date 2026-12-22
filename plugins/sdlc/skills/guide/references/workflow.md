@@ -22,7 +22,7 @@ product ──► architect ──► scaffold ──► spec ──► plan ─
 
 | Phase | Invocation | Steps, in order | Main result |
 |---|---|---|---|
-| Setup | `/sdlc:setup <step>` | `configure` → `verify` (someone joining: only `verify`) | `sdlc.config.json`, instructions and the CI gate, checked against GitHub |
+| Setup | `/sdlc:setup <step>` | `configure` → `verify` (someone joining: only `verify`) | `sdlc.config.json`, instructions, checked against GitHub |
 | Product | `/sdlc:product <step>` | `proposal` → `prd` → `catalog` (`check`) | chosen direction, PRD, feature catalog |
 | Architect | `/sdlc:architect <step>` | `domain` → `system`* → `stack` → `data`* → `ui`* → `conventions` → `tests` | blueprint, ADRs, UI prototype, test strategy |
 | Scaffold | `/sdlc:scaffold <step>` | `runtime` → `tests` → `ci` | runnable codebase, proven harnesses, required CI (verify, secret and dependency scans) with an enforcement proof; `docs/environment.md`; scaffold PR merged |

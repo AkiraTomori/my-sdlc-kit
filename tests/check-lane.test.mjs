@@ -49,6 +49,7 @@ function withRepo(fn, { agents = AGENTS(), env = 'Draft' } = {}) {
 const BODY = ({ lane = 'A — fixes a typo in the README', answers = 'no', extra = '' } = {}) =>
   [`**Lane:** ${lane}`, ...TRIGGERS.map(([label]) => `- ${label}: ${answers}`), extra].join('\n');
 const has = (r, re) => r.errors.some((e) => re.test(e));
+const onlyWarns = (r, re) => r.errors.length === 0 && r.warnings.some((w) => re.test(w));
 
 test('globs: ** crosses folders, a bare name matches anywhere, a trailing slash means below', () => {
   assert.ok(globToRegExp('**/migrations/**').test('apps/api/migrations/001.sql'));
@@ -87,7 +88,7 @@ test('lane A may not change a lane B path, built in or from AGENTS.md', () => {
     const ok = run(head, BODY({ extra: '**Override:** 2026-12-08T09:00Z lane-a (owner): security bump of a transitive dependency' }));
     assert.ok(!has(ok, /lane B paths/), "the owner's lane-a override allows it");
     assert.ok(!has(run(head, BODY(), 'feat/FEAT-001-T01-x'), /./), 'an item branch is lane B');
-    assert.ok(has(run(head, BODY(), 'feat/FEAT-001-x'), /names a feature but no ticket/), 'code is built per ticket');
+    assert.ok(onlyWarns(run(head, BODY(), 'feat/FEAT-001-x'), /names a feature but no ticket/), 'code is built per ticket');
   });
 });
 
@@ -115,17 +116,18 @@ test('a rename out of a lane B path counts by its old name', () => {
   });
 });
 
-test('the PR body declares lane A and answers every trigger with no', () => {
+test('the PR body: lane B or a "yes" fails, a missing or unfilled line only warns', () => {
   withRepo(({ write, commit, run }) => {
     write('README.md', '# fixed\n');
     const head = commit('docs');
-    assert.ok(has(run(head, ''), /no "Lane: A — <reason>" line/));
+    assert.ok(onlyWarns(run(head, ''), /no "Lane: A — <reason>" line/));
     assert.ok(has(run(head, BODY({ lane: 'B — feature' })), /declares lane B but branch fix\/typo names no item/));
-    assert.ok(has(run(head, BODY({ lane: 'A' })), /must read "A — <why it is lane A>"/));
-    assert.ok(has(run(head, BODY({ answers: '<no | yes>' })), /answers "API or contract" with "<no \| yes>"/));
-    assert.ok(has(run(head, BODY().replace(/- Concurrency.*\n/, '')), /does not answer the lane B trigger "Concurrency, locking or versioning"/));
-    assert.ok(has(run(head, BODY().replace(/- Concurrency.*\n/, 'There is no concurrency, locking or versioning change: no\n')), /does not answer the lane B trigger "Concurrency/), 'prose is not an answer');
-    assert.ok(has(run(head, `<!-- **Lane:** A — x -->\n${BODY().split('\n').slice(1).join('\n')}`), /no "Lane: A/), 'comments do not count');
+    assert.ok(onlyWarns(run(head, BODY({ lane: 'A' })), /must read "A — <why it is lane A>"/));
+    assert.ok(onlyWarns(run(head, BODY({ answers: '<no | yes>' })), /does not answer the lane B trigger "API or contract"/));
+    assert.ok(has(run(head, BODY({ answers: 'yes' })), /answers "API or contract" with "yes"/));
+    assert.ok(onlyWarns(run(head, BODY().replace(/- Concurrency.*\n/, '')), /does not answer the lane B trigger "Concurrency, locking or versioning"/));
+    assert.ok(onlyWarns(run(head, BODY().replace(/- Concurrency.*\n/, 'There is no concurrency, locking or versioning change: no\n')), /does not answer the lane B trigger "Concurrency/), 'prose is not an answer');
+    assert.ok(onlyWarns(run(head, `<!-- **Lane:** A — x -->\n${BODY().split('\n').slice(1).join('\n')}`), /no "Lane: A/), 'comments do not count');
   });
 });
 

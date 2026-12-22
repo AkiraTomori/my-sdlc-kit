@@ -59,30 +59,39 @@ test('a new project without docs/ passes and says what was skipped', () => {
   }, { foundation: false, features: false });
 });
 
-test('an error in a feature fails the gate', () => {
+test('a mistake in a feature document warns and does not fail the gate', () => {
   withProject((root) => {
     const spec = join(root, 'docs/features/FEAT-001-password-reset/spec.md');
     writeFileSync(spec, readFileSync(spec, 'utf8').replace('@AC-002 @BR-001 @FR-003', '@AC-002 @BR-001'));
     const r = run([root]);
-    assert.equal(r.code, 1);
-    assert.match(r.out, /ERROR docs.features.FEAT-001-password-reset: .*FR-003 is not covered/);
+    assert.equal(r.code, 0);
+    assert.match(r.out, /WARN  docs.features.FEAT-001-password-reset: .*FR-003 is not covered/);
   });
 });
 
-test('an error in the foundation fails the gate', () => {
+test('a mistake in a foundation document warns and does not fail the gate', () => {
   withProject((root) => {
     const prd = join(root, 'docs/product/PRD.md');
     writeFileSync(prd, readFileSync(prd, 'utf8').replace(/^>\s*\*\*Status:\*\*.*$/m, '> **Status:** approved'));
+    const r = run([root]);
+    assert.equal(r.code, 0);
+    assert.match(r.out, /WARN  foundation: docs\/product\/PRD\.md: Status line/);
+  });
+});
+
+test('a broken configuration still fails the gate', () => {
+  withProject((root) => {
+    writeFileSync(join(root, 'sdlc.config.json'), '{');
     assert.equal(run([root]).code, 1);
   });
 });
 
-test('a feature folder without spec.md fails instead of being skipped', () => {
+test('a feature folder without spec.md is reported instead of being skipped', () => {
   withProject((root) => {
     mkdirSync(join(root, 'docs/features/FEAT-002-empty'));
     const r = run([root]);
-    assert.equal(r.code, 1);
-    assert.match(r.out, /FEAT-002-empty: spec.md is missing/);
+    assert.equal(r.code, 0);
+    assert.match(r.out, /WARN .*FEAT-002-empty: spec.md is missing/);
   });
 });
 
@@ -101,16 +110,16 @@ test('bad usage and a missing root are reported', () => {
   assert.equal(run([join(tmpdir(), 'sdlc-no-such-project')]).code, 1);
 });
 
-test('in GitHub Actions, errors become annotations and a job summary is written', () => {
+test('in GitHub Actions, findings become annotations and a job summary is written', () => {
   withProject((root) => {
     const spec = join(root, 'docs/features/FEAT-001-password-reset/spec.md');
     writeFileSync(spec, readFileSync(spec, 'utf8').replace('@AC-002 @BR-001 @FR-003', '@AC-002 @BR-001'));
     const summary = join(root, 'summary.md');
     const r = run([root], { GITHUB_ACTIONS: 'true', GITHUB_STEP_SUMMARY: summary });
-    assert.equal(r.code, 1);
-    assert.match(r.out, /^::error title=SDLC artifacts::.*FR-003/m);
+    assert.equal(r.code, 0);
+    assert.match(r.out, /^::warning title=SDLC artifacts::.*FR-003/m);
     const text = readFileSync(summary, 'utf8');
-    assert.match(text, /SDLC artifacts: failed/);
+    assert.match(text, /SDLC artifacts: passed/);
     assert.match(text, /\| `foundation` \| passed \|/);
   });
 });
@@ -120,12 +129,15 @@ test('evidence records are checked, and --head turns on review binding', () => {
     const acc = join(root, 'docs/features/FEAT-001-password-reset/acceptance.md');
     writeFileSync(acc, readFileSync(acc, 'utf8').replace(/^\| AC-002 .*\n/m, ''));
     const r = run([root]);
-    assert.equal(r.code, 1);
-    assert.match(r.out, /AC-002 is missing from the acceptance matrix/);
+    assert.equal(r.code, 0);
+    assert.match(r.out, /WARN .*AC-002 is missing from the acceptance matrix/);
     assert.match(r.out, /review binding not checked/);
     // Not a git repository: binding cannot be established, which fails rather than passes.
     const b = run(['--head', 'HEAD', root]);
     assert.equal(b.code, 1);
     assert.match(b.out, /ERROR review binding: head HEAD is not a commit/);
+    const ci = run(['--head', 'HEAD', root], { GITHUB_ACTIONS: 'true' });
+    assert.equal(ci.code, 0, 'in CI it reports and never fails');
+    assert.match(ci.out, /^::warning .*head HEAD is not a commit/m);
   });
 });

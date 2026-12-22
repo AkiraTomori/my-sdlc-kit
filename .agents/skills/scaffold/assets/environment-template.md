@@ -55,7 +55,7 @@ ruleset requires it. Every CHK- that the test strategy runs on PR appears here o
 
 | Workflow | Job (check name) | Trigger | Runs | Required |
 |---|---|---|---|---|
-| `.github/workflows/sdlc-artifacts.yml` | SDLC Artifacts Gate | pull_request, merge_group, push | `check-artifacts.mjs` | yes |
+| `.github/workflows/sdlc-artifacts.yml` | SDLC Artifacts Gate | pull_request, merge_group, push | `check-artifacts.mjs` (report only) | no |
 | `.github/workflows/security.yml` | Secret scan | pull_request, merge_group, push, schedule | gitleaks | yes |
 | `.github/workflows/security.yml` | Dependency scan | pull_request, merge_group, push, schedule | osv-scanner | yes |
 | `<.github/workflows/ci.yml>` | <Verify> | <pull_request, merge_group, push> | `<verify command>`; <CHK-…> | yes |

@@ -35,7 +35,10 @@ test('the valid fixture passes, including --complete', () => {
 test('status lines are parsed', () => {
   assert.equal(parseStatus('> **Status:** Draft').kind, 'draft');
   assert.deepEqual(parseStatus('> **Status:** Approved 2026-12-01 (Akira)'), { kind: 'approved', date: '2026-12-01', owner: 'Akira' });
-  assert.equal(parseStatus('> **Status:** approved').kind, 'invalid');
+  assert.equal(parseStatus('> **Status:** approved').kind, 'invalid', 'an approval needs its date');
+  assert.equal(parseStatus('> **Status:** draft').kind, 'draft');
+  assert.equal(parseStatus('> Status: approved 2026-12-01').date, '2026-12-01');
+  assert.equal(parseStatus('> **Status:** Approved 2026-12-01 (Akira) except §3').kind, 'invalid');
 });
 
 test('an FR without an acceptance criterion is an error', () => {
@@ -76,9 +79,10 @@ test('coverage citing an unknown AC is an error', () => {
   assert.ok(hasError(r, /Coverage cites AC-009/));
 });
 
-test('downstream approval before upstream approval is an error', () => {
+test('downstream approval before upstream approval only warns', () => {
   const r = variant({ 'api.md': (t) => t.replace('Approved 2026-12-02', 'Approved 2026-11-30') });
-  assert.ok(hasError(r, /api\.md was approved \(2026-11-30\) before spec\.md/));
+  assert.deepEqual(r.errors, []);
+  assert.ok(r.warnings.some((w) => /api\.md was approved \(2026-11-30\) before spec\.md/.test(w)));
   const r2 = variant({ 'spec.md': (t) => t.replace('Approved 2026-12-01 (owner)', 'Draft') });
   assert.ok(hasError(r2, /api\.md is Approved but spec\.md is not/));
 });

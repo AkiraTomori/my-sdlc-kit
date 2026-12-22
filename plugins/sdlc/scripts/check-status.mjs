@@ -85,7 +85,7 @@ export function parseTasks(ticketsText, id) {
     tasks: rows.map((row) => {
       const covers = at(row, 'covers', 1);
       const issue = header.some((h) => h.startsWith('issue')) ? at(row, 'issue', -1) : undefined;
-      return { id: at(row, 'task', 0), acs: ids(covers, /\bAC-\d{3,}\b/g), covers, test: at(row, 'test', 2), state: at(row, 'state', 3), issue: issue === undefined ? null : issue };
+      return { id: at(row, 'task', 0), acs: ids(covers, /\bAC-\d{3,}\b/g), covers, test: at(row, 'test', 2), state: canonicalState(at(row, 'state', 3)), issue: issue === undefined ? null : issue };
     }),
   };
 }
@@ -125,6 +125,8 @@ function checkTasks(ticketsText, t, reopened, reviewedReady) {
 }
 const STARTED = new Set(['IN-PROGRESS', 'IN-REVIEW', 'DONE']);
 const TICKET_RE = /^(FEAT-\d{3,})-T\d{2,}$/;
+/** A State as people type it ("Done", "in progress") in its canonical form. */
+const canonicalState = (s) => s?.replace(/[`*]/g, '').trim().toUpperCase().replace(/[\s_]+/g, '-');
 const ids = (cell, re) => [...(cell ?? '').matchAll(re)].map((m) => m[0]);
 
 /** Rows of the tickets table: { id, title, acs, deps, state }. */
@@ -134,7 +136,7 @@ export function parseTickets(text) {
     title,
     acs: ids(acs, /\bAC-\d{3,}\b/g),
     deps: ids(deps, /\bFEAT-\d{3,}-T\d{2,}\b/g),
-    state,
+    state: canonicalState(state),
   }));
 }
 
@@ -145,7 +147,7 @@ export function designApproved(text) {
 
 export function designApprovalDate(text) {
   const header = text.split(/^## /m)[0];
-  return header.match(/\bAPPROVED (\d{4}-\d{2}-\d{2})\b/)?.[1] ?? null;
+  return header.match(/\bAPPROVED\s+(\d{4}-\d{2}-\d{2})\b/i)?.[1] ?? null;
 }
 
 function cycles(tickets) {
@@ -170,7 +172,7 @@ function cycles(tickets) {
  * Check one feature's tickets against its evidence. `model` is check-spec's ID model; `evidence` is
  * check-evidence's result for the folder. Also returns the feature's derived stage.
  */
-export function checkFeatureStatus(dir, model, evidence, { environmentApproved } = {}) {
+export function checkFeatureStatus(dir, model, evidence, { environmentPresent } = {}) {
   const errors = [];
   const warnings = [];
   const info = [];
@@ -187,17 +189,18 @@ export function checkFeatureStatus(dir, model, evidence, { environmentApproved }
   }
   const ticketsText = read('tickets.md');
   const reviews = evidence?.reviews ?? [];
-  // Freshness inside the feature: each layer is approved after what it builds on was last approved.
+  // Freshness inside the feature: a layer approved before what it builds on was last approved only warns; the owner
+  // decides whether it needs another look.
   const designDate = design !== null ? designApprovalDate(design) : null;
   if (designDate) {
     for (const f of ['spec.md', 'api.md', 'data-impact.md', 'ui.md']) {
       const t = read(f);
       const st = t !== null ? parseStatus(t) : null;
-      if (st?.kind === 'approved' && st.date > designDate) errors.push(`design.md: APPROVED ${designDate}, before ${f} was approved (${st.date}); the design must be reviewed and approved again against it`);
+      if (st?.kind === 'approved' && st.date > designDate) warnings.push(`design.md: APPROVED ${designDate}, before ${f} was approved (${st.date}); check that the design still holds`);
     }
   }
   const ticketsStatus = ticketsText !== null ? parseStatus(ticketsText) : null;
-  if (designDate && ticketsStatus?.kind === 'approved' && ticketsStatus.date < designDate) errors.push(`tickets.md: approved ${ticketsStatus.date}, before design.md was APPROVED (${designDate}); approve the breakdown again`);
+  if (designDate && ticketsStatus?.kind === 'approved' && ticketsStatus.date < designDate) warnings.push(`tickets.md: approved ${ticketsStatus.date}, before design.md was APPROVED (${designDate}); check that the breakdown still holds`);
   const readyReview = (item) => reviews.some((r) => r.item === item && r.verdict === 'ready for PR');
 
   let tickets = [];
@@ -272,7 +275,7 @@ export function checkFeatureStatus(dir, model, evidence, { environmentApproved }
         if (missing.length) errors.push(`tickets.md: ${t.id} is ${t.state} but depends on ${missing.join(', ')}`);
         if (!approvedTickets) errors.push(`tickets.md: ${t.id} is ${t.state} but the ticket breakdown is not Approved`);
         if (!approvedDesign) errors.push(`tickets.md: ${t.id} is ${t.state} but design.md is not APPROVED`);
-        if (environmentApproved === false) errors.push(`tickets.md: ${t.id} is ${t.state} but docs/environment.md is not Approved (scaffold)`);
+        if (environmentPresent === false) errors.push(`tickets.md: ${t.id} is ${t.state} but there is no docs/environment.md (scaffold)`);
       }
       if (t.state === 'DONE' && !readyReview(t.id)) errors.push(`tickets.md: ${t.id} is DONE but has no review record with "ready for PR"`);
       if (t.state === 'CANCELLED' && !t.cancelled) {
@@ -355,11 +358,14 @@ export function ticketDetails(text, id) {
   return part ?? '';
 }
 
-/** Whether docs/environment.md exists and is Approved (undefined when there is no docs/ at all). */
+/**
+ * Whether docs/environment.md exists (undefined when there is no docs/ at all). Its Status line does not matter here:
+ * merging the scaffold PR is the owner's approval.
+ */
 export function environmentState(root) {
   const p = join(root, 'docs/environment.md');
   if (!existsSync(join(root, 'docs'))) return undefined;
-  return existsSync(p) && parseStatus(readFileSync(p, 'utf8')).kind === 'approved';
+  return existsSync(p);
 }
 
 export function main(argv, env = process.env) {
@@ -369,12 +375,12 @@ export function main(argv, env = process.env) {
   }
   const [root, featuresRel = featuresRoot(root, env).path] = argv;
   const featuresAbs = join(root, featuresRel);
-  const environmentApproved = environmentState(root);
+  const environmentPresent = environmentState(root);
   let failed = false;
   for (const dir of existsSync(featuresAbs) ? featureDirs(featuresAbs) : []) {
     const { model } = checkFeature(dir);
     const evidence = model ? checkFeatureEvidence(dir, model) : undefined;
-    const r = checkFeatureStatus(dir, model, evidence, { environmentApproved });
+    const r = checkFeatureStatus(dir, model, evidence, { environmentPresent });
     const name = basename(dir);
     for (const e of r.errors) console.log(`ERROR ${name}: ${e}`);
     for (const w of r.warnings) console.log(`WARN  ${name}: ${w}`);

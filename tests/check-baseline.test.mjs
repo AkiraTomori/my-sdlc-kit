@@ -98,9 +98,41 @@ test('an approved document counts only once it is merged', () => {
     s.commit('environment approved, on a branch only');
     const r = s.out([]);
     assert.equal(r.code, 1);
-    assert.match(r.out, /environment.md is not Approved on the baseline: merge the scaffold PR first/);
+    assert.match(r.out, /environment.md is not on the baseline: merge the scaffold PR first/);
     s.merge('scaffold PR merged');
     assert.equal(s.out([]).code, 0);
+  } finally {
+    s.done();
+  }
+});
+
+test('a merged environment.md counts although its Status line is still Draft; its gaps are shown', () => {
+  const s = setup();
+  try {
+    const draft = s.envText.replace(/^> \*\*Status:.*$/m, '> **Status:** Draft');
+    s.write('docs/environment.md', draft.replace(/^\| deliberate failure .*\n/m, ''));
+    s.addFeature();
+    s.write(`${FEAT}/tickets.md`, tickets('READY', 'BLOCKED'));
+    s.merge('scaffold PR merged with a Draft status line');
+    const r = s.out([]);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /^WARN {2}docs\/environment\.md: .*Enforcement proof needs/m);
+    assert.equal(s.out(['--item', 'FEAT-001-T01']).code, 0);
+  } finally {
+    s.done();
+  }
+});
+
+test('a PRD approved again after everything else does not block the next phase', () => {
+  const s = setup();
+  try {
+    const prd = readFileSync(join(s.root, 'docs/product/PRD.md'), 'utf8');
+    s.write('docs/environment.md', s.envText);
+    s.write('docs/product/PRD.md', prd.replace('Approved 2026-11-21', 'Approved 2026-12-23'));
+    s.merge('PRD amended');
+    const r = s.out([]);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /^WARN .*catalog\.md was approved .* before docs\/product\/PRD\.md/m);
   } finally {
     s.done();
   }
@@ -182,11 +214,48 @@ test('a local spec that differs from the merged one is reported; ticket states a
     s.write(`${FEAT}/tickets.md`, tickets('READY', 'BLOCKED'));
     s.merge('merged');
     s.write(`${FEAT}/tickets.md`, tickets('IN-PROGRESS', 'BLOCKED'));
-    assert.doesNotMatch(s.out(['--item', 'FEAT-001-T01']).out, /WARN/);
+    assert.doesNotMatch(s.out(['--item', 'FEAT-001-T01']).out, /differs from the baseline/);
     s.write(`${FEAT}/spec.md`, readFileSync(join(s.root, FEAT, 'spec.md'), 'utf8') + '\nLocal edit.\n');
     const r = s.out(['--item', 'FEAT-001-T01']);
     assert.equal(r.code, 0);
     assert.match(r.out, /WARN  spec.md in the working tree differs from the baseline/);
+  } finally {
+    s.done();
+  }
+});
+
+test('a mistake in a merged document warns; a missing or unapproved one blocks', () => {
+  const s = setup();
+  const edit = (path, ...a) => {
+    const before = readFileSync(join(s.root, path), 'utf8');
+    const after = before.replace(...a);
+    assert.notEqual(after, before);
+    s.write(path, after);
+    return () => s.write(path, before);
+  };
+  try {
+    s.write('docs/environment.md', s.envText);
+    s.addFeature();
+    s.write(`${FEAT}/tickets.md`, tickets('Ready', 'BLOCKED'));
+    edit('docs/product/PRD.md', '- **Authority:** owner\n', '');
+    edit(`${FEAT}/spec.md`, '@AC-002 @BR-001 @FR-003', '@AC-002 @BR-001');
+    s.merge('merged with mistakes');
+    let r = s.out(['--item', 'FEAT-001-T01']);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /^WARN .*CON-01 has no "Authority:"/m);
+    assert.match(r.out, /^WARN .*FR-003 is not covered/m);
+    for (const [path, re] of [[`${FEAT}/spec.md`, /spec\.md is not Approved/], [`${FEAT}/api.md`, /api\.md is not Approved/], ['docs/architecture/tech-stack.md', /tech-stack\.md is not Approved/]]) {
+      const undo = edit(path, /^> \*\*Status:.*$/m, '> **Status:** Draft');
+      s.merge('back to draft');
+      r = s.out(['--item', 'FEAT-001-T01']);
+      assert.equal(r.code, 1, path);
+      assert.match(r.out, re);
+      undo();
+    }
+    edit(`${FEAT}/spec.md`, /^## 11\..*$/m, 'Specification set');
+    edit(`${FEAT}/spec.md`, /^> \*\*Status:.*$/m, '> **Status:** Draft');
+    s.merge('no specification set and a draft');
+    assert.match(s.out(['--item', 'FEAT-001-T01']).out, /^ERROR .*spec\.md is not Approved/m);
   } finally {
     s.done();
   }

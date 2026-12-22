@@ -1,6 +1,6 @@
 # Step: configure
 
-**Produces:** `sdlc.config.json`, `AGENTS.md`, `CLAUDE.md`, `.claude/settings.json`, the PR template, the *SDLC Artifacts Gate* workflow, `docs/conventions/test-strategy.md`, ignore rules; on the branch `chore/setup`.
+**Produces:** `sdlc.config.json`, `AGENTS.md`, `CLAUDE.md`, `.claude/settings.json`, the PR template, the *SDLC Artifacts Gate* workflow (a report that never fails), `docs/conventions/test-strategy.md`, ignore rules; on the branch `chore/setup`.
 
 ## 1. Entry check
 
@@ -33,6 +33,6 @@
 
 ## 4. Gate
 
-Present the files (created, merged, kept), each decision with its reason, the script's output, and the writes that follow: commit, push `chore/setup`, open the PR. After approval do exactly those, and report the first run of the *SDLC Artifacts Gate*. The owner merges.
+Present the files (created, merged, kept), each decision with its reason, the script's output, and the writes that follow: commit, push `chore/setup`, open the PR. After approval do exactly those. The owner merges.
 
 **Next:** `/sdlc:setup verify`.

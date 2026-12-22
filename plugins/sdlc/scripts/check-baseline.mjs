@@ -7,12 +7,15 @@
 // Usage: node check-baseline.mjs [--product | --blueprint | --item <FEAT-NNN|FEAT-NNN-TNN>] [--ref <remote>/<branch>] [--no-fetch] <project-root>
 //   --product     architect entry: the PRD and the feature catalog are Approved and valid on the baseline.
 //   --blueprint   scaffold entry: the blueprint is complete (check-foundation --complete) on the baseline.
-//   (default)     spec entry: the blueprint is complete and docs/environment.md is Approved on the baseline.
+//   (default)     spec entry: the blueprint is complete and docs/environment.md is on the baseline (merging the scaffold
+//                 PR is its approval; the Status line is not checked).
 //   --item <ID>   build entry, for a ticket FEAT-NNN-TNN (every feature is built as tickets): the above, plus the
 //                 feature's spec set is complete, design.md APPROVED, tickets.md Approved, the ticket READY (or
 //                 already started) and its dependencies DONE.
 // The ref defaults to the remote's default branch (origin/HEAD, else origin/main); $SDLC_BASE_REF overrides it.
 // Exit codes: 0 satisfied, 1 not satisfied, 2 bad usage, 3 blocked (no remote, fetch failed, ref unknown).
+// Only what the next phase needs blocks: the documents exist and are Approved, the ticket may start. Mistakes inside a
+// merged document are warnings, so fixing one never needs its own pull request before work goes on.
 // A blocked check never falls back to local files. No dependencies; Node >= 18 and git.
 
 import { execFileSync } from 'node:child_process';
@@ -77,6 +80,12 @@ export function materialize(git, sha, paths) {
   return dir;
 }
 
+/** Only docs/ is materialized, so patterns.md would warn about every code path it names. */
+const foundationWarnings = (r) => [...r.errors, ...r.warnings].filter((w) => !w.startsWith('docs/conventions/patterns.md:'));
+
+/** What only --complete reports: a document that is missing or not Approved. The rest is about content. */
+const incomplete = (full, plain) => full.errors.filter((e) => !plain.errors.includes(e));
+
 /**
  * Run the entry checks of a stage on a materialized baseline `base` (a directory shaped like the project).
  * stage: 'product' | 'blueprint' | 'spec' | 'build'. Returns { errors, warnings, info }.
@@ -91,7 +100,7 @@ export function checkBaselineTree(base, { stage = 'spec', item, featuresRel = 'd
   }
   if (stage === 'product') {
     // The product phase (docs/product, merged) is what the architecture phase starts from.
-    for (const e of checkFoundation(base).errors) errors.push(`product: ${e}`);
+    warnings.push(...foundationWarnings(checkFoundation(base)));
     for (const [path, what] of [['docs/product/PRD.md', 'PRD'], ['docs/features/catalog.md', 'feature catalog']]) {
       const p = join(base, path);
       if (!existsSync(p)) errors.push(`${path} is not on the baseline: merge the product PR (docs/product) first`);
@@ -99,13 +108,16 @@ export function checkBaselineTree(base, { stage = 'spec', item, featuresRel = 'd
     }
     return { errors, warnings, info };
   }
-  const foundation = checkFoundation(base, { complete: true });
-  for (const e of foundation.errors) errors.push(`blueprint: ${e}`);
+  const foundation = checkFoundation(base);
+  for (const e of incomplete(checkFoundation(base, { complete: true }), foundation)) errors.push(`blueprint: ${e}`);
+  warnings.push(...foundationWarnings(foundation));
   if (stage === 'blueprint') return { errors, warnings, info };
 
-  const envPath = join(base, 'docs/environment.md');
-  const envApproved = existsSync(envPath) && parseStatus(readFileSync(envPath, 'utf8')).kind === 'approved';
-  if (!envApproved) errors.push('docs/environment.md is not Approved on the baseline: merge the scaffold PR first');
+  // Merging the scaffold PR is the owner's approval, so a Status line left at Draft does not block. What a Draft
+  // still lacks is INFO in check-foundation; here it is a warning, because the scaffold counts as finished.
+  const envPresent = existsSync(join(base, 'docs/environment.md'));
+  if (!envPresent) errors.push('docs/environment.md is not on the baseline: merge the scaffold PR first');
+  warnings.push(...foundation.info.filter((i) => i.startsWith('docs/environment.md:')));
   if (stage === 'spec') return { errors, warnings, info };
 
   const m = item?.match(ITEM_RE);
@@ -120,8 +132,12 @@ export function checkBaselineTree(base, { stage = 'spec', item, featuresRel = 'd
     errors.push(`${feat}: no feature folder on the baseline: merge its spec and plan PR first`);
     return { errors, warnings, info };
   }
-  const spec = checkFeature(dir, { complete: true });
-  for (const e of spec.errors) errors.push(`${feat} spec set: ${e}`);
+  const spec = checkFeature(dir);
+  const full = checkFeature(dir, { complete: true });
+  // Without a readable spec.md or Specification set, --complete stops before it looks at approvals.
+  if (spec.model?.specStatus.kind !== 'approved') errors.push(`${feat} spec set: spec.md is not Approved on the baseline`);
+  for (const e of incomplete(full, spec)) errors.push(`${feat} spec set: ${e}`);
+  for (const w of new Set([...spec.errors, ...full.warnings])) warnings.push(`${feat} spec set: ${w}`);
   const design = existsSync(join(dir, 'design.md')) ? readFileSync(join(dir, 'design.md'), 'utf8') : null;
   if (design === null || !designApproved(design)) errors.push(`${feat}: design.md is not APPROVED on the baseline`);
 
@@ -149,8 +165,8 @@ export function checkBaselineTree(base, { stage = 'spec', item, featuresRel = 'd
     errors.push(`${feat}: build takes a ticket (FEAT-NNN-TNN), never the whole feature; ${existsSync(ticketsPath) ? 'pick one from tickets.md' : 'plan them with /sdlc:plan ' + feat + ' tickets'}`);
   }
   if (spec.model) {
-    const status = checkFeatureStatus(dir, spec.model, checkFeatureEvidence(dir, spec.model), { environmentApproved: envApproved });
-    for (const e of status.errors) errors.push(`${feat} state: ${e}`);
+    const status = checkFeatureStatus(dir, spec.model, checkFeatureEvidence(dir, spec.model), { environmentPresent: envPresent });
+    for (const w of [...status.errors, ...status.warnings]) warnings.push(`${feat} state: ${w}`);
   }
 
   // Local copies that differ from the merged ones: the build must follow the merged version.
