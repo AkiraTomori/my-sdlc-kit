@@ -207,7 +207,7 @@ The validators above only run when a step calls them. The CI gate runs them on e
 
 ## Guard (`guard-actions.mjs`)
 
-The hook ships with the plugin, so a project needs no extra configuration. It splits a command into the commands that actually run (it understands quotes, `&&`, `|`, heredocs, `npx`, `pnpm exec`, `VAR=x`, `bash -c`), so a commit message or a `grep` that merely *mentions* `git push --force` is not blocked by mistake.
+The hook ships with the plugin, so a project needs no extra configuration. It splits a command into the commands that actually run (it understands quotes, `&&`, `|`, heredocs, `npx`, `pnpm exec`, `VAR=x`, `bash -c`, `"$(…)"`, and wrappers such as `sudo -u me`, `timeout 60`, `rtk`), so a commit message or a `grep` that merely *mentions* `git push --force` is not blocked by mistake.
 
 | Action | Result |
 |---|---|
@@ -216,13 +216,18 @@ The hook ships with the plugin, so a project needs no extra configuration. It sp
 | Push to an ordinary branch (`git push -u origin feat/x`, `git push` while on `feat/x`) | Allow |
 | `gh pr merge` without `--match-head-commit <40-hex SHA>`, or with `--auto` / `--admin` | **Deny** |
 | `gh pr merge … --match-head-commit <SHA>` | Ask |
+| Merging a PR through `gh api` (REST or GraphQL) | **Deny** |
+| `gh release create/edit/delete/upload`, `gh workflow run/enable/disable`, `gh repo delete/archive/rename/edit`; `gh api` deletes and writes to refs, merges, releases, dispatches or rulesets | Ask |
+| `git reset --hard`, `git clean -f` (not with `-n`) | Ask |
+| `terraform`/`tofu` `apply/destroy`, `pulumi up/destroy`, `helm install/upgrade/uninstall`, `kubectl apply/delete/scale…` (not with `--dry-run`) | Ask |
+| `supabase db reset`, `supabase db push` (not with `--local`), hosted functions/projects/secrets changes | Ask |
 | `prisma migrate reset/deploy/resolve`, `db push --accept-data-loss`, `db execute`; ORM commands with `drop/reset/rollback/undo/flush…` | Ask |
 | `prisma migrate dev/status/diff`, `generate`, `db push`, `npm run seed`, `db:migrate`, `db:seed` | Allow |
 | Any DB/seed/migrate command mentioning `prod`/`production`/`staging` or pointing at a non-local host | Ask |
-| `DROP DATABASE/TABLE`, `TRUNCATE`, `DELETE FROM` without `WHERE` (through `psql`, `mysql`, `sqlite3`…) | Ask |
+| `DROP DATABASE/TABLE`, `TRUNCATE`, `DELETE FROM` without `WHERE` (through `psql`, `mysql`, `sqlite3`…, as an argument, heredoc or `echo … \|`) | Ask |
 | Deploy/publish: `vercel`, `wrangler`, `netlify`, `firebase`, `fly`, `railway`, `render`, `heroku` (release commands), `npm run deploy/release/publish`, `npm publish` | Ask |
-| `docker volume prune`, `docker system prune --volumes` | Ask |
-| `docker system prune` (without `--volumes`), `docker compose …` | Allow |
+| `docker volume prune/rm`, `docker system prune --volumes`, `docker compose down -v` | Ask |
+| `docker system prune` (without `--volumes`), other `docker compose …` | Allow |
 
 Change the protected branch list with an environment variable (comma-separated, a trailing `*` is supported): `SDLC_PROTECTED_BRANCHES="main,release/*"`.
 
@@ -270,6 +275,8 @@ Rules:
 - When a rule in `guard-actions.mjs` changes, add cases to `tests/guard-actions.test.mjs` in both directions (allow and ask/deny).
 
 ## Imported skills and licences
+
+sdlc-kit itself is under the [MIT License](LICENSE); imported and adapted skills keep their own licences.
 
 | Skill | Upstream | Revision | Licence | Used for |
 |---|---|---|---|---|

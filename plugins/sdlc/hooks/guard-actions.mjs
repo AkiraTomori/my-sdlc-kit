@@ -7,17 +7,20 @@
 // flow) for everything else.
 //
 // How it decides: the command is split into real commands (quote-, heredoc-
-// and operator-aware), wrappers like `npx` / `env X=1` / `pnpm exec` are
-// skipped, and rules look at the program and its arguments, so a commit
+// and operator-aware, including "$(...)"), wrappers like `npx` / `env X=1` /
+// `sudo -u me` / `timeout 60` / `rtk` are skipped, and rules look at the program and its arguments, so a commit
 // message or grep pattern that merely *mentions* `git push --force` is fine.
 //
 // Policy (see README for the table):
 //   deny  force-push (--force, -f, +refspec); `gh pr merge` without
-//         --match-head-commit <40-hex SHA>, or with --auto / --admin
+//         --match-head-commit <40-hex SHA>, or with --auto / --admin; merging
+//         a PR through `gh api`
 //   ask   push to a protected/unknown branch, --force-with-lease, deleting or
 //         mass-pushing refs, PR merge of an exact head, deploy/publish, destructive SQL,
 //         risky ORM/migration actions, anything aimed at prod/staging or a
-//         non-local database, `docker volume prune`.
+//         non-local database, deleting docker volumes, terraform/kubectl/helm
+//         changes, GitHub releases, workflow runs and repository settings,
+//         `git reset --hard`, `git clean -f`.
 //   allow everyday local work: feature-branch pushes, `prisma migrate dev`,
 //         `npm run seed`, `docker system prune` (without volumes), ...
 //
@@ -35,8 +38,25 @@ const DEFAULT_PROTECTED = [
   'production', 'prod', 'staging', 'release', 'release/*', 'releases/*',
 ];
 
-const WRAPPERS = new Set(['env', 'sudo', 'command', 'time', 'nohup', 'exec', 'nice', 'builtin']);
-const RUNNERS = new Set(['npx', 'bunx']);
+// Programs that run the command that follows them -> their options that take a separate value.
+const WRAPPERS = new Map(Object.entries({
+  env: ['-u', '--unset', '-C', '--chdir'],
+  sudo: ['-u', '--user', '-g', '--group', '-h', '--host', '-p', '--prompt', '-C', '-D', '--chdir', '-R', '-T', '-U', '-r', '-t'],
+  doas: ['-u', '-C'],
+  timeout: ['-s', '--signal', '-k', '--kill-after'],
+  gtimeout: ['-s', '--signal', '-k', '--kill-after'],
+  nice: ['-n', '--adjustment'],
+  ionice: ['-c', '-n', '--class', '--classdata'],
+  stdbuf: ['-i', '-o', '-e'],
+  xargs: ['-n', '-I', '-P', '-L', '-s', '-d', '-E', '-a'],
+  exec: ['-a'],
+  time: ['-o', '-f'],
+  caffeinate: ['-t', '-w'],
+  npx: ['-p', '--package'],
+  command: [], nohup: [], builtin: [], setsid: [], bunx: [], rtk: [],
+}));
+// Shell keywords that can stand in front of a command in the same segment.
+const KEYWORDS = new Set(['if', 'then', 'else', 'elif', 'do', 'while', 'until', '!', '{']);
 const PKG_MANAGERS = new Set(['npm', 'pnpm', 'yarn', 'bun']);
 const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash']);
 
@@ -59,13 +79,25 @@ const DB_URL = /\b(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|redis|sqlse
 
 // ---------------------------------------------------------------- parsing
 
-/** Split a shell command into simple commands, each an array of unquoted words. */
+/**
+ * Split a shell command into simple commands, each an array of unquoted words.
+ * A command may also carry `stdin` (its heredoc body) and `producer` (the
+ * command piped into it).
+ */
 export function parse(command) {
   const segments = [];
+  scan(command, 0, null, segments);
+  return segments;
+}
+
+/** Scan from `start` until the unquoted `stop` character (or the end); returns the index where it stopped. */
+function scan(command, start, stop, segments) {
   let words = [];
   let cur = '';
   let started = false;
   let quote = null;
+  let producer = null;
+  let depth = 0;
   const heredocs = [];
   const len = command.length;
 
@@ -76,11 +108,15 @@ export function parse(command) {
   };
   const endSegment = () => {
     endWord();
-    if (words.length) segments.push(words);
+    if (!words.length) return;
+    if (producer) words.producer = producer;
+    producer = null;
+    segments.push(words);
     words = [];
   };
 
-  for (let i = 0; i < len; i++) {
+  let i = start;
+  for (; i < len; i++) {
     const c = command[i];
 
     if (quote === "'") {
@@ -89,12 +125,22 @@ export function parse(command) {
       continue;
     }
     if (quote === '"') {
-      if (c === '\\' && i + 1 < len) cur += command[++i];
-      else if (c === '"') quote = null;
-      else cur += c;
+      if (c === '\\' && i + 1 < len) { cur += command[++i]; continue; }
+      if (c === '"') { quote = null; continue; }
+      // "$(...)" and "`...`" run their content even inside double quotes; "$((...))" is arithmetic.
+      const dollar = c === '$' && command[i + 1] === '(' && command[i + 2] !== '(';
+      if (dollar || (c === '`' && stop !== '`')) {
+        const from = i + (dollar ? 2 : 1);
+        const end = scan(command, from, dollar ? ')' : '`', segments);
+        cur += command.slice(i, end + 1);
+        i = end;
+        continue;
+      }
+      cur += c;
       continue;
     }
 
+    if (c === stop && depth === 0) break;
     if (c === '\\') {
       if (command[i + 1] === '\n') { i++; continue; } // line continuation
       if (i + 1 < len) { cur += command[++i]; started = true; }
@@ -108,21 +154,25 @@ export function parse(command) {
     if (c === ' ' || c === '\t' || c === '\r') { endWord(); continue; }
     if (c === '\n') {
       endSegment();
-      for (const term of heredocs.splice(0)) {
-        // Skip the heredoc body: it is data, not commands.
+      for (const { term, owner } of heredocs.splice(0)) {
+        // The heredoc body is data for its command, not commands of this shell.
+        const body = [];
         let j = i + 1;
         while (j < len) {
           let eol = command.indexOf('\n', j);
           if (eol === -1) eol = len;
-          const line = command.slice(j, eol).trim();
+          const line = command.slice(j, eol);
           j = eol + 1;
-          if (line === term) break;
+          if (line.trim() === term) break;
+          body.push(line);
         }
+        owner.stdin = body.join('\n');
         i = j - 1;
       }
       continue;
     }
-    if (c === '<' && command[i + 1] === '<' && command[i + 2] !== '<') {
+    if (command.startsWith('<<<', i)) { endWord(); words.push('<<<'); i += 2; continue; }
+    if (c === '<' && command[i + 1] === '<') {
       let j = i + 2;
       if (command[j] === '-') j++;
       while (command[j] === ' ' || command[j] === '\t') j++;
@@ -135,12 +185,21 @@ export function parse(command) {
         if (/[\s;&|()<>]/.test(d)) break;
         term += d;
       }
-      if (term) heredocs.push(term);
-      i = j - 1;
       endWord();
+      if (term) heredocs.push({ term, owner: words });
+      i = j - 1;
       continue;
     }
-    if (c === ';' || c === '|' || c === '(' || c === ')' || c === '`') { endSegment(); continue; }
+    if (c === '|') {
+      const before = segments.length;
+      endSegment();
+      if (command[i + 1] === '|') i++;
+      else if (segments.length > before) producer = segments[segments.length - 1];
+      continue;
+    }
+    if (c === '(') { depth++; endSegment(); continue; }
+    if (c === ')') { if (depth) depth--; endSegment(); continue; }
+    if (c === ';' || c === '`') { endSegment(); continue; }
     if (c === '&') {
       // `2>&1` and `&>file` are redirections, not separators.
       if (command[i - 1] === '>' || command[i + 1] === '>') { cur += c; started = true; continue; }
@@ -151,7 +210,16 @@ export function parse(command) {
     started = true;
   }
   endSegment();
-  return segments;
+  return i;
+}
+
+/** Text a command reads on stdin, when the command line itself shows it. */
+function stdinText(words) {
+  if (words.stdin !== undefined) return words.stdin;
+  const from = words.producer;
+  if (!from) return '';
+  if (['echo', 'printf'].includes(base(from[0]))) return from.slice(1).filter((a) => !/^-[neE]+$/.test(a)).join(' ');
+  return base(from[0]) === 'cat' ? from.stdin ?? '' : '';
 }
 
 // ---------------------------------------------------------------- helpers
@@ -160,6 +228,16 @@ const base = (word) => word.replace(/^.*[\\/]/, '').replace(/\.(?:cmd|exe|ps1)$/
 const ask = (reason) => ({ decision: 'ask', reason });
 const deny = (reason) => ({ decision: 'deny', reason });
 const firstPositional = (args) => args.find((a) => !a.startsWith('-'));
+
+/** Positional arguments, skipping the listed options together with their separate value. */
+function positionals(args, valued = []) {
+  const out = [];
+  for (let i = 0; i < args.length; i++) {
+    if (valued.includes(args[i])) i++;
+    else if (!args[i].startsWith('-')) out.push(args[i]);
+  }
+  return out;
+}
 
 function protectedPatterns(env) {
   const raw = env.SDLC_PROTECTED_BRANCHES;
@@ -202,6 +280,14 @@ function gitRule(args, ctx) {
     if (a === '-C') { dir = resolve(ctx.cwd || process.cwd(), args[i + 1] || '.'); i += 2; continue; }
     if (a === '-c' || a === '--git-dir' || a === '--work-tree' || a === '--namespace') { i += 2; continue; }
     i++;
+  }
+  const rest = args.slice(i + 1);
+  if (args[i] === 'reset' && rest.includes('--hard')) {
+    return ask('git reset --hard discards uncommitted work; confirm the target with the owner.');
+  }
+  if (args[i] === 'clean') {
+    const has = (short, long) => rest.some((a) => a === long || new RegExp(`^-[A-Za-z]*${short}`).test(a));
+    if (has('f', '--force') && !has('n', '--dry-run')) return ask('git clean deletes untracked files for good; confirm with the owner (preview with -n).');
   }
   if (args[i] !== 'push') return null;
 
@@ -282,6 +368,35 @@ function deployRule(prog, args) {
   }
 }
 
+const INFRA = {
+  terraform: ['apply', 'destroy', 'import', 'taint'],
+  tofu: ['apply', 'destroy', 'import', 'taint'],
+  pulumi: ['up', 'update', 'destroy', 'import'],
+  helm: ['install', 'upgrade', 'uninstall', 'delete', 'rollback'],
+  kubectl: ['apply', 'create', 'replace', 'patch', 'edit', 'set', 'scale', 'delete', 'drain', 'cordon', 'taint'],
+};
+const INFRA_VALUED = ['-n', '--namespace', '--context', '--kube-context', '--kubeconfig', '--cluster', '--user', '-s', '--server', '-C', '--cwd', '--stack'];
+
+function infraRule(prog, args) {
+  if (args.some((a) => /^--dry-run(?:=(?!none)|$)/.test(a))) return null;
+  const [verb, sub] = positionals(args, INFRA_VALUED);
+  if (INFRA[prog].includes(verb)
+    || (prog === 'kubectl' && verb === 'rollout' && ['undo', 'restart'].includes(sub))
+    || (['terraform', 'tofu'].includes(prog) && verb === 'state' && ['rm', 'mv', 'push'].includes(sub))) {
+    return ask(`${prog} ${verb} changes infrastructure; confirm the exact target with the owner.`);
+  }
+  return null;
+}
+
+function supabaseRule(args, hint) {
+  const [a, b] = positionals(args, ['--workdir', '--project-ref', '--db-url', '--profile']);
+  if (a === 'db' && b === 'reset') return ask('supabase db reset drops and rebuilds the database; confirm the target.');
+  if (a === 'db' && b === 'push' && !args.includes('--local') && !args.includes('--dry-run')) return ask('supabase db push changes the linked remote database; confirm the target.');
+  if (a === 'migration' && ['up', 'down', 'repair'].includes(b) && (args.includes('--linked') || hint)) return ask(`supabase migration ${b} targets a remote database; confirm it.`);
+  if (['functions', 'projects', 'branches', 'secrets'].includes(a) && ['deploy', 'delete', 'unset'].includes(b)) return ask(`supabase ${a} ${b} changes the hosted project; confirm with the owner.`);
+  return null;
+}
+
 function prismaRule(args, hint) {
   const [a, b] = args.filter((x) => !x.startsWith('-'));
   const flags = args.join(' ');
@@ -303,15 +418,20 @@ function ormRule(args, hint) {
   return null;
 }
 
-function sqlRule(args) {
-  const text = args.join(' ');
+function sqlRule(args, stdin) {
+  const text = `${args.join(' ')} ${stdin}`;
   if (/\bdrop\s+(?:database|table|schema)\b|\btruncate\b/i.test(text)) return ask('Destructive SQL needs explicit approval and a target check.');
   if (/\bdelete\s+from\b/i.test(text) && !/\bwhere\b/i.test(text)) return ask('DELETE without WHERE removes every row; confirm the target.');
   return null;
 }
 
-function dockerRule(args) {
+function dockerRule(prog, args) {
   const sub = args.filter((a) => !a.startsWith('-'));
+  if ((prog === 'docker-compose' || sub[0] === 'compose') && sub.includes('down')
+    && args.slice(args.indexOf('down')).some((a) => a === '-v' || a === '--volumes')) {
+    return ask('`compose down -v` permanently deletes the project volumes (including local databases).');
+  }
+  if (sub[0] === 'volume' && ['rm', 'remove'].includes(sub[1])) return ask('`docker volume rm` permanently deletes volumes (including local databases).');
   if (sub[0] === 'volume' && sub[1] === 'prune') return ask('`docker volume prune` permanently deletes volumes (including local databases).');
   if (sub[0] === 'system' && sub[1] === 'prune' && args.includes('--volumes')) return ask('`system prune --volumes` permanently deletes volumes (including local databases).');
   return null;
@@ -337,14 +457,19 @@ function pkgRule(prog, args, ctx, assigns, hint) {
 function evalWords(input, ctx, assigns = []) {
   const w = [...input];
   const env = [...assigns];
+  const stdin = stdinText(input);
 
   for (;;) {
     if (!w.length) return null;
     const name = base(w[0]);
     if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(w[0])) { env.push(w.shift()); continue; }
-    if (WRAPPERS.has(name) || RUNNERS.has(name)) {
+    if (KEYWORDS.has(w[0])) { w.shift(); continue; }
+    if (WRAPPERS.has(name)) {
+      const valued = WRAPPERS.get(name);
       w.shift();
-      while (w.length && w[0].startsWith('-')) w.shift();
+      while (w.length && w[0].startsWith('-')) w.splice(0, valued.includes(w[0]) ? 2 : 1);
+      if (name === 'timeout' || name === 'gtimeout') w.shift(); // the duration
+      if (name === 'rtk' && w[0] === 'proxy') w.shift();
       continue;
     }
     if ((PKG_MANAGERS.has(name) && ['exec', 'dlx'].includes(w[1]))
@@ -362,16 +487,17 @@ function evalWords(input, ctx, assigns = []) {
 
   if (SHELLS.has(prog)) {
     const k = args.findIndex((a) => /^-[a-z]*c$/.test(a));
-    if (k !== -1 && args[k + 1] !== undefined && ctx.depth < 2) {
-      return evaluateWith(args[k + 1], { ...ctx, depth: ctx.depth + 1 });
-    }
-    return null;
+    const script = k !== -1 ? args[k + 1] : (firstPositional(args) === undefined ? stdin : undefined);
+    return script ? nested(script, ctx) : null;
   }
+  if (prog === 'eval') return nested(args.join(' '), ctx);
 
   const hint = remoteTargetHint([...w, ...env].join(' '));
 
   if (prog === 'git') return gitRule(args, ctx);
-  if (prog === 'gh') return args[0] === 'pr' && args[1] === 'merge' ? ghMergeRule(args.slice(2)) : null;
+  if (prog === 'gh') return ghRule(args);
+  if (Object.hasOwn(INFRA, prog)) return infraRule(prog, args);
+  if (prog === 'supabase') return supabaseRule(args, hint);
   if (DEPLOY_CLIS.has(prog)) return deployRule(prog, args);
   if (PKG_MANAGERS.has(prog)) return pkgRule(prog, args, ctx, env, hint);
   if (PRISMA_LIKE.has(prog)) return prismaRule(args, hint);
@@ -380,9 +506,55 @@ function evalWords(input, ctx, assigns = []) {
   if (prog === 'php' && args[0] === 'artisan') return ormRule(args.slice(1), hint);
   if (/^python3?$/.test(prog) && base(args[0] || '') === 'manage.py') return ormRule(args.slice(1), hint);
   if ((prog === 'rails' || prog === 'rake') && args.some((a) => /^db:/.test(a))) return ormRule(args, hint);
-  if (SQL_CLIENTS.has(prog)) return sqlRule(args);
+  if (SQL_CLIENTS.has(prog)) return sqlRule(args, stdin);
   if (prog === 'dropdb' || prog === 'dropuser') return ask('Dropping a database/role is destructive; confirm the target.');
-  if (prog === 'docker' || prog === 'docker-compose') return dockerRule(args);
+  if (prog === 'docker' || prog === 'docker-compose') return dockerRule(prog, args);
+  return null;
+}
+
+const nested = (script, ctx) => (ctx.depth < 3 ? evaluateWith(script, { ...ctx, depth: ctx.depth + 1 }) : null);
+
+const GH_ASK = {
+  release: ['create', 'delete', 'edit', 'upload', 'delete-asset'],
+  workflow: ['run', 'enable', 'disable'],
+  repo: ['delete', 'archive', 'unarchive', 'rename', 'edit'],
+};
+
+function ghRule(input) {
+  // -R/--repo may stand anywhere, also between `pr` and `merge`.
+  const args = [];
+  for (let i = 0; i < input.length; i++) {
+    if (input[i] === '-R' || input[i] === '--repo') i++;
+    else if (!/^(?:-R.|--repo=)/.test(input[i])) args.push(input[i]);
+  }
+  const [group, verb] = args;
+  if (group === 'pr' && verb === 'merge') return ghMergeRule(args.slice(2));
+  if (group === 'api') return ghApiRule(args.slice(1));
+  if (Object.hasOwn(GH_ASK, group ?? '') && GH_ASK[group].includes(verb)) {
+    return ask(`gh ${group} ${verb} is outward-facing or hard to undo; confirm with the owner.`);
+  }
+  return null;
+}
+
+// `gh api` reaches the same actions as the commands above; judge it by endpoint and method.
+function ghApiRule(args) {
+  const text = args.join(' ');
+  const path = positionals(args, ['-X', '--method', '-f', '--raw-field', '-F', '--field', '-H', '--header', '-q', '--jq', '-t', '--template', '--input', '--hostname', '--cache', '-p', '--preview'])[0] ?? '';
+  if (path === 'graphql') {
+    if (/\b(?:mergePullRequest|enablePullRequestAutoMerge)\b/.test(text)) return deny('Merging through the GraphQL API skips the exact-head check; use gh pr merge --match-head-commit <SHA>.');
+    if (/\b(?:enqueuePullRequest|mergeBranch|deleteRef|updateRefs?|deleteRepository)\b/.test(text)) return ask('This GraphQL mutation changes branches or merges; confirm with the owner.');
+    return null;
+  }
+  const flag = args.findIndex((a) => a === '-X' || a === '--method');
+  const inline = args.map((a) => a.match(/^(?:-X=?|--method=)([A-Za-z]+)$/)).find(Boolean);
+  const sendsBody = args.some((a) => /^(?:-[fF]|--(?:raw-)?field\b|--input\b)/.test(a));
+  const method = (flag !== -1 ? args[flag + 1] ?? '' : inline ? inline[1] : sendsBody ? 'POST' : 'GET').toUpperCase();
+  if (method === 'GET') return null;
+  if (/\/pulls\/[^/]+\/merge\b/.test(path)) return deny('Merging through gh api skips the exact-head check; use gh pr merge --match-head-commit <SHA>.');
+  if (method === 'DELETE') return ask('gh api DELETE removes something on GitHub; confirm with the owner.');
+  if (/\/(?:merges|git\/refs|releases|dispatches|rulesets|protection)(?:\/|$|\?)/.test(path) || /^\/?repos\/[^/]+\/[^/]+\/?$/.test(path)) {
+    return ask(`gh api ${method} ${path} changes branches, releases, runs or repository settings; confirm with the owner.`);
+  }
   return null;
 }
 
