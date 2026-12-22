@@ -1,7 +1,7 @@
 <!--
 Template for docs/features/FEAT-NNN-<slug>/design.md. Written by /sdlc:plan <FEAT> strategy, reviewed and approved by
 /sdlc:plan <FEAT> review. Keep every section number: write "None" in a section that does not apply, so other documents
-can cite §2, §10, §11, §12. Link the spec set; never restate it. Remove these comments.
+can cite §2, §10, §11, §12, §14. Link the spec set; never restate it. Remove these comments.
 After approval the design is frozen: only link/typo fixes, or what the owner explicitly asks for (marked
 "Changed after approval <date> (owner)"). Choices the design did not cover and deviations go in the PR.
 -->
@@ -66,3 +66,15 @@ the mechanism (feature flag <name>, default off; build not released; infrastruct
 it on. Or "None needed:" with the reason the slice is safe to expose the moment it merges. -->
 
 <mechanism, default state, how it is turned on for which target>
+
+## 14. Existing code
+
+<!-- Decided before approval, because the design is frozen afterwards. One row per capability the slice needs that the
+codebase might already have. Decision: reuse (as is), extend, or new. reuse/extend name the code in backticks; new says
+what was searched and why the closest existing code does not fit. A row that follows an existing example without using it
+names the example under Existing code. "None: <reason>" when there is nothing to build on, e.g. the first slice.
+The validator (check-status.mjs) checks the table. -->
+
+| Need | Decision | Existing code | Why |
+|---|---|---|---|
+| <capability in domain words> | <reuse / extend / new> | `<path>` `<symbol>` | <how it fits, or what was searched and why it does not> |

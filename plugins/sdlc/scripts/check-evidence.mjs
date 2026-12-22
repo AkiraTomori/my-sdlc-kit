@@ -388,12 +388,12 @@ export function withoutStates(text) {
     .join('\n');
 }
 
-/** tickets.md without the build-time records: ticket States and the "#### Tasks" sections build writes. */
+/** tickets.md without the build-time records: ticket States and the "#### Tasks" and "#### Reuse" sections build writes. */
 export function withoutBuildRecords(text) {
   const out = [];
   let skipping = false;
   for (const line of withoutStates(text.replace(/<!--[\s\S]*?-->/g, '')).split('\n')) {
-    if (/^#### Tasks\s*$/.test(line)) skipping = true;
+    if (/^#### (?:Tasks|Reuse)\s*$/.test(line)) skipping = true;
     else if (skipping && /^#{1,4} /.test(line)) skipping = false;
     if (!skipping) out.push(line);
   }

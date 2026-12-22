@@ -37,6 +37,33 @@ export function checkTestMethods(design, approved) {
   return out;
 }
 
+export const REUSE_DECISIONS = ['reuse', 'extend', 'new'];
+
+/**
+ * A reuse table: design.md §14 (decided before approval) or a ticket's "#### Reuse" (build prepare). Every need says
+ * whether existing code is reused, extended or not enough. `where` prefixes the messages. "None: <reason>" replaces
+ * the table when the change needs no code to build on. Paths are not resolved: later work may move them.
+ */
+export function checkReuse(text, title, where) {
+  const { header, rows } = table(text, title);
+  if (!rows.length) {
+    const body = text.split(new RegExp(`^#{2,4} (?:\\d+\\. )?${title}\\s*$`, 'm'))[1]?.split(/^#{1,4} /m)[0] ?? '';
+    return /^None: *[^\s<]/m.test(body) ? [] : [`${where} has no rows; list each need, or write "None: <reason>"`];
+  }
+  const col = (name) => header.findIndex((c) => c.startsWith(name));
+  const [d, e, w] = [col('decision'), col('existing'), col('why')];
+  if (d === -1 || e === -1 || w === -1) return [`${where} needs the columns Need, Decision, Existing code, Why`];
+  const out = [];
+  const empty = (c) => !c || c === '—' || c === '-' || c.includes('<');
+  for (const row of rows) {
+    const need = row[0] || '(row)';
+    if (!REUSE_DECISIONS.includes(row[d])) out.push(`${where} "${need}" decision "${row[d] ?? ''}" must be one of ${REUSE_DECISIONS.join(', ')}`);
+    else if (row[d] === 'new' && empty(row[w])) out.push(`${where} "${need}" is new without a reason (what was searched, and why the closest existing code does not fit)`);
+    else if (row[d] !== 'new' && !/`[^`<]+`/.test(row[e] ?? '')) out.push(`${where} "${need}" is ${row[d]} but names no existing code in backticks`);
+  }
+  return out;
+}
+
 export const STATES = ['READY', 'BLOCKED', 'IN-PROGRESS', 'IN-REVIEW', 'DONE', 'CANCELLED'];
 export const TASK_STATES = ['TODO', 'IN-REVIEW', 'DONE', 'CANCELLED'];
 
@@ -90,6 +117,9 @@ function checkTasks(ticketsText, t, reopened, reviewedReady) {
     if (open.length) errors.push(`${where} is ${t.state} but task${open.length > 1 ? 's' : ''} ${open.map((k) => `${k.id} (${k.state})`).join(', ')} not DONE`);
     if (!tasks.length && !t.repairs && !reopened) (t.state === 'DONE' ? warnings : errors).push(`${where} is ${t.state} without a "#### Tasks" table (build prepare writes the ticket's tasks)`);
   }
+  const details = ticketDetails(ticketsText, t.id).replace(/<!--[\s\S]*?-->/g, '');
+  if (/^#### Reuse\s*$/m.test(details)) errors.push(...checkReuse(details, 'Reuse', `${where} Reuse`));
+  else if (tasks.length && (t.state === 'IN-PROGRESS' || t.state === 'IN-REVIEW')) warnings.push(`${where} is ${t.state} without a "#### Reuse" table (build prepare writes it; the review checks the diff against it)`);
   if (tasks.length && (t.state === 'READY' || t.state === 'BLOCKED')) warnings.push(`${where} has tasks but is ${t.state}; build prepare sets it IN-PROGRESS with them`);
   return { errors, warnings };
 }
@@ -150,6 +180,11 @@ export function checkFeatureStatus(dir, model, evidence, { environmentApproved }
   if (design !== null) (approvedDesign ? errors : warnings).push(...checkTestMethods(design, approvedDesign));
   // §13 Exposure boundary (added after earlier designs were frozen, so a missing section only warns).
   if (design !== null && !/^## 13\. Exposure boundary/m.test(design)) warnings.push('design.md: no "## 13. Exposure boundary": say how merged work stays away from users until release, or why it needs nothing');
+  // §14 Existing code (also added later: a missing section only warns, a written one must be complete once approved).
+  if (design !== null) {
+    if (!/^## 14\. Existing code\s*$/m.test(design)) warnings.push('design.md: no "## 14. Existing code": say what the slice reuses, extends or writes new, and why');
+    else (approvedDesign ? errors : warnings).push(...checkReuse(design.replace(/<!--[\s\S]*?-->/g, ''), 'Existing code', 'design.md: §14'));
+  }
   const ticketsText = read('tickets.md');
   const reviews = evidence?.reviews ?? [];
   // Freshness inside the feature: each layer is approved after what it builds on was last approved.

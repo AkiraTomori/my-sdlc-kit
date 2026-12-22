@@ -22,13 +22,13 @@ Deliver the approved behavior through the layers it needs, with the smallest rea
 
 ## 2. Read
 
-- `design.md` §1–§12, and the spec set it links: `spec.md` (the ACs in scope), `api.md` + contract, `data-impact.md`, `ui.md`.
+- `design.md` §1–§14, and the spec set it links: `spec.md` (the ACs in scope), `api.md` + contract, `data-impact.md`, `ui.md`.
 - `docs/conventions/*.md` rules for the touched paths, `test-strategy.md`, the scoped `AGENTS.md` of every folder you will touch.
-- The code and tests named in `design.md` §7, §8, §10.
+- The code and tests named in `design.md` §7, §8, §10, §14.
 
 ## 3. Reuse inventory
 
-Apply [clean-code](../clean-code/SKILL.md) §1 ([reuse-first](../clean-code/references/reuse-first.md)) and write the **reuse inventory** in the response before the first edit: each need → existing code used or extended → new code and why nothing existing fits.
+Apply [clean-code](../clean-code/SKILL.md) §1 ([reuse-first](../clean-code/references/reuse-first.md)) and write the **reuse inventory** before the first edit: each need → reuse, extend or new → the existing code → why. Start from `design.md` §14 and check that the code it names still exists; record the result where [reuse-first §4](../clean-code/references/reuse-first.md#4-recording-it) says.
 
 ## 4. Test plan
 

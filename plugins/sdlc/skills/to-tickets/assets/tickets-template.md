@@ -45,6 +45,14 @@ With the github tracker add a last column "Issue" holding each task's sub-issue 
 | Task | Covers | Test first | State |
 |---|---|---|---|
 | FEAT-NNN-T01-K01 | AC-001; design §11 step 1 | `<file>` "<test name>" | TODO |
+
+Also written by prepare and kept true during run: what design §14 left open or what changed since. Decision is
+reuse | extend | new; or one line "None: covered by design §14" instead of the table.
+#### Reuse
+
+| Need | Decision | Existing code | Why |
+|---|---|---|---|
+| <capability> | <reuse / extend / new> | `<path>` `<symbol>` | <how it fits, or what was searched and why it does not> |
 -->
 
 ### FEAT-NNN-T02: <title>

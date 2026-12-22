@@ -35,4 +35,12 @@ Extract when two or more real places need the **same rule or concept** and would
 
 ## 4. Recording it
 
-The reuse inventory (in the response, not in a document) lists each need, the existing code used or extended, and new code with the reason nothing existing fits. Reviewers check it against the diff.
+The reuse inventory has one row per need: `Need | Decision | Existing code | Why`. Decision is `reuse`, `extend` or `new`. `reuse` and `extend` name the code in backticks. `new` says what was searched and why the closest existing code does not fit; "nothing found" without the searches is not a reason.
+
+| Work | Recorded in |
+|---|---|
+| Design of a slice | `design.md` §14, before approval |
+| Lane B ticket | the ticket's `#### Reuse` table in `tickets.md`, written by `build prepare` with its tasks. It holds what §14 left open or what changed since; repeat no row that §14 already settles, and write `None: covered by design §14` when nothing is left |
+| Lane A | the PR body, only when the change adds a helper, type, component or dependency |
+
+Keep it true: when the build finds better code to reuse, or needs something new, change the row in the commit that does it. The review runs in another session and sees only what is recorded, and checks it against the diff.
