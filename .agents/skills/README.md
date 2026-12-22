@@ -31,7 +31,7 @@ A verbatim mirror of [`plugins/sdlc/skills/`](../../plugins/sdlc/skills/) for a 
 | Capability | [simplify](simplify/SKILL.md) | Behavior-preserving simplification of touched code, tests green before and after | Automatic or manual |
 | Capability | [verify](verify/SKILL.md) | Check observable behavior and report what actually ran (read-only) | Automatic or manual |
 | Capability | [diagnose](diagnose/SKILL.md) | Debug hard bugs: build a red reproduction loop first, then hypothesise, measure, fix when allowed | Automatic or manual |
-| Capability | [code-review](code-review/SKILL.md) | Review against the approved spec set: requirement matrix with code and test evidence, layer conformance, then engineering axes (forks Explore, read-only) | Automatic or manual |
+| Capability | [code-review](code-review/SKILL.md) | Review against the approved spec set: requirement matrix with code and test evidence, layer conformance, then engineering axes (read-only) | Automatic or manual |
 | Capability | [security-review](security-review/SKILL.md) | Trace attacker-controlled values through a change's trust boundaries; control list, dependencies, workflows (read-only) | Automatic or manual |
 | Capability | [browser-check](browser-check/SKILL.md) | Run the real application and record rendered evidence per screen state and viewport, with keyboard and accessibility | Automatic or manual |
 | Capability | [pr](pr/SKILL.md) | Prepare a small, reviewable PR; it never merges (merging is `ship merge` or the owner) | **Manual only** |
@@ -52,12 +52,3 @@ Command after installing the plugin: `/sdlc:<skill> <scope>`. For example `/sdlc
 7. **Handoff:** suggest at most **one** next skill with a concrete scope, and do not run it.
 8. Multi-step workflow skills (`product`, `architect`, `scaffold`, `spec`) follow the shared rules in [`../references/`](../references/): step contract, gates, IDs and traceability, artifact layout, and how to write `AGENTS.md`.
 9. Where a project has its own lanes, approval gates or finding classes, follow its `AGENTS.md`; the full template is [`templates/AGENTS.md`](../../templates/AGENTS.md). Progress and outcomes live in the response, PR and issues, not in documents.
-
-## Bundled agents (in `plugins/sdlc/agents/`)
-
-| Agent | Access | Work |
-| --- | --- | --- |
-| `repo_explorer` | Read | Map code, dependencies and the impact of a change |
-| `implementation_worker` | Read, edit, run commands | Deliver one approved result |
-| `test_engineer` | Read, edit, run commands | Write and run behavior tests on disposable data |
-| `code_reviewer` | Read only | Independent review: correctness, security, regressions |

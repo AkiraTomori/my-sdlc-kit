@@ -19,8 +19,6 @@ Follow [reuse-first.md](references/reuse-first.md). Survey the codebase for what
 | validate email | `src/shared/validation.ts` `isEmail` | — |
 | send reset email | `MailService.send` with a new template | template `reset-link` (no reset template exists) |
 
-Delegate a broad search to the `repo_explorer` agent when it spans many folders.
-
 ## 2. While writing
 
 Follow [readability.md](references/readability.md) and the project's conventions (`docs/conventions/*.md`, `CV-` rules) over any general rule. In short:

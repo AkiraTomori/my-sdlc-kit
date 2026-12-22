@@ -172,8 +172,6 @@ Workflow steps run named parts of these skills. Each can also be called on its o
 | `pr` | open or update a PR without merging | ship pr, lane A |
 | `handoff` | carry state to a new session | any time |
 
-Four optional agents can be chosen for delegated work: `repo_explorer` (read-only search), `implementation_worker` (scoped writes), `test_engineer` (approved tests), `code_reviewer` (read-only, spec-based).
-
 ## Traceability and validators
 
 ```
@@ -251,7 +249,6 @@ plugins/sdlc/
                  project content, IDs and traceability, artifact layout, writing AGENTS.md
   schemas/       sdlc.config.schema.json
   scripts/       init-project.mjs, check-setup.mjs, config.mjs (sdlc.config.json), check-foundation.mjs, check-spec.mjs, check-evidence.mjs, check-status.mjs, check-artifacts.mjs (all, for CI), check-baseline.mjs (entry checks on origin/main), check-tracker.mjs (GitHub issues vs tickets.md), check-lane.mjs (stage 0 on the PR: lane A stays lane A)
-  agents/        repo_explorer implementation_worker test_engineer code_reviewer
   hooks/         guard-actions.mjs + hooks.json (PreToolUse for Bash)
 templates/       sdlc.config.json, AGENTS.md, AGENTS.scoped.md, CLAUDE.md, settings.json,
                  pull_request_template.md, test-strategy.md, workflows/ (sdlc-artifacts.yml, security.yml) to copy into a project

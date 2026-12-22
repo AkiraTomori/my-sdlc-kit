@@ -54,7 +54,6 @@ Workflow steps check prerequisites, run named parts of capability skills and sto
 - `references/`: the process: lanes and stages, workflow control, git publication, work items and evidence, project content, IDs and traceability, artifact layout, writing `AGENTS.md`.
 - `scripts/check-foundation.mjs` and `scripts/check-spec.mjs`: validators for the product/architecture documents and for a feature's specification set (Node >= 18, no dependencies).
 - `scripts/init-project.mjs`, `scripts/check-setup.mjs`, `scripts/config.mjs`, `schemas/sdlc.config.schema.json`: copy the templates, verify a setup, and define `sdlc.config.json`.
-- `agents/*.md`: four optional agents — `repo_explorer` (read-only), `implementation_worker` (scoped writes), `test_engineer` (approved tests), `code_reviewer` (read-only). Manual choices, never automatic routes.
 - `hooks/hooks.json` + `hooks/guard-actions.mjs`: a `PreToolUse` guard for Bash, active whenever the plugin is enabled. Needs Node.js. It is a best-effort backstop, not a security boundary.
 
 Installation is required before the namespaced slash commands exist. See the repository root README for the submodule setup.

@@ -90,7 +90,7 @@ Never edit an approved upstream artifact from inside a downstream step to make t
 
 ## 8. Sessions, markers and handoff
 
-A session has **at most one open step**, and a worktree has one coordinating session. Parallel tickets use separate worktrees (`git worktree add`), each with its own session and branch; agree ownership before two sessions write to the same branch. Subagents work inside the open step and its permissions.
+A session has **at most one open step**, and a worktree has one coordinating session. Parallel tickets use separate worktrees (`git worktree add`), each with its own session and branch; agree ownership before two sessions write to the same branch.
 
 | Marker | Who writes it | When |
 |---|---|---|

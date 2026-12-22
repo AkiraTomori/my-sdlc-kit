@@ -4,9 +4,6 @@ description: Review a code change, design or spec artifact against the approved 
 argument-hint: "[branch, PR, range or document]"
 allowed-tools: Read, Glob, Grep
 disallowed-tools: Edit, Write, NotebookEdit
-context: fork
-agent: Explore
-background: false
 ---
 
 # Code Review
@@ -19,8 +16,8 @@ The approved spec set is the yardstick. A review answers, with evidence: **does 
 
 ## 1. Fix the scope and sources
 
-1. Read the project's `AGENTS.md` and the scoped `AGENTS.md` of touched folders (Explore forks do not preload them).
-2. Identify the change: base and head, and the lane. This skill has no shell: the caller passes the full diff as a file (`.sdlc/review/<ID>.diff`) with both SHAs. Without it, ask for it; never review from the changed files' current text alone, because deletions are invisible there.
+1. Read the project's `AGENTS.md` and the scoped `AGENTS.md` of touched folders.
+2. Identify the change: base and head, and the lane. Read the full diff between the two SHAs (`git diff <base> <head>`, or the file `.sdlc/review/<ID>.diff` when `review assess` prepared it); never review from the changed files' current text alone, because deletions are invisible there.
 3. Collect the **sources of truth** for the change, in the authority order of the project's *Project settings*: `spec.md`, `api.md` and the contract, `data-impact.md`, `ui.md`, the approved `design.md` (§2 is the scope boundary, §10 the test budget), ADRs, `docs/conventions/*.md`, `test-strategy.md`. Lane A: the PR's stated intent and the existing behavior.
 4. A source that is Draft, missing or contradicts another: stop that part of the review and report it (naming both sources). Never invent the missing requirement.
 
