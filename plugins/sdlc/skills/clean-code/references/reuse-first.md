@@ -5,17 +5,18 @@ How to find what the codebase already offers before writing anything new.
 ## 1. Where to look, in order
 
 1. **The design.** `design.md` §7/§8 name the modules and components the slice touches; the spec set names contracts and data. Start there.
-2. **The neighbours.** Files in the same module or folder as the change: how they validate, call services, handle errors, log, and test.
-3. **Shared code.** The project's shared or common packages (`shared/`, `common/`, `lib/`, `utils/`, `components/ui/`, `hooks/`, `test/helpers`, `fixtures/`, `factories/`). The scoped `AGENTS.md` and conventions often name them.
-4. **By behavior, not by name.** Search for the *job*: the domain term, the error code, the route, the table, the contract `operationId`, the copy key, a literal that the new code would also use.
+2. **The project's patterns.** When `docs/conventions/patterns.md` has a rule for this kind of work, its *Follow* example wins over the neighbours, and its *Avoid* code is never copied.
+3. **The neighbours.** Files in the same module or folder as the change: how they validate, call services, handle errors, log, and test.
+4. **Shared code.** The project's shared or common packages (`shared/`, `common/`, `lib/`, `utils/`, `components/ui/`, `hooks/`, `test/helpers`, `fixtures/`, `factories/`). The scoped `AGENTS.md` and conventions often name them.
+5. **By behavior, not by name.** Search for the *job*: the domain term, the error code, the route, the table, the contract `operationId`, the copy key, a literal that the new code would also use.
    ```bash
    rg -n "reset" src/ --type ts           # domain term
    rg -n "reset-link-used|RESET_LINK" .    # error type or constant
    rg -n "operationId: completePasswordReset" docs/contracts
    rg -ln "describe\(.*[Rr]eset" test/     # existing tests of the behavior
    ```
-5. **The tests.** Existing fixtures, factories, builders and helpers; table-driven tests that a new case can join.
-6. **Dependencies already installed.** Check the manifest before adding a library; a new dependency needs a reason and, when significant, an ADR.
+6. **The tests.** Existing fixtures, factories, builders and helpers; table-driven tests that a new case can join.
+7. **Dependencies already installed.** Check the manifest before adding a library; a new dependency needs a reason and, when significant, an ADR.
 
 ## 2. The reuse ladder
 

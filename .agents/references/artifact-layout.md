@@ -19,6 +19,7 @@ docs/
     decisions/ADR-NNN-<slug>.md   one decision each                                (owner: the step that made it)
   conventions/
     <concern>.md                  CV- rules and their enforcement                  (owner: architect conventions)
+    patterns.md                   CV-PAT- rules: which code to imitate, optional   (owner: architect conventions)
     test-strategy.md              test policy and CHK- catalogue                   (owner: architect tests)
   environment.md                  verified commands, harnesses, required CI, proof (owner: scaffold)
   contracts/

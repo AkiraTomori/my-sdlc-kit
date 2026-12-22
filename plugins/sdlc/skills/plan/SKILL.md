@@ -28,7 +28,7 @@ Order: **strategy → review → tickets**. The strategy is written in `design.m
 ### strategy
 
 1. **Entry check:** the spec set is complete (`/sdlc:spec <FEAT> check` result, or run `check-spec.mjs --complete` and report it). Missing → stop; `Next` is the spec step that owns the gap.
-2. **Read:** `spec.md` (ACs in scope), `api.md`, `data-impact.md`, `ui.md`, the blueprint documents and ADRs they cite, `test-strategy.md`, and the code in the modules the slice touches.
+2. **Read:** `spec.md` (ACs in scope), `api.md`, `data-impact.md`, `ui.md`, the blueprint documents and ADRs they cite, `test-strategy.md`, `docs/conventions/patterns.md` when it exists, and the code in the modules the slice touches.
 3. **Work:** follow [design](../design/SKILL.md) steps 1–8 with the project's layout. Link the spec set; never restate it. The test budget (§10) follows `test-strategy.md` and names existing tests to extend.
 4. **Self-check:** every AC in scope is mapped (§2); every need is reuse, extend or new with evidence (§14); non-goals stated; owner decisions listed with recommendations; slice-size check done.
 5. **Close:** present the design as **Proposed**. No approval is requested yet.

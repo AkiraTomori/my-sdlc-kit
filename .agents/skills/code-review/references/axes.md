@@ -44,6 +44,8 @@ The method and the full control list are in [security-review](../../security-rev
 
 Each `CV-` rule that applies to the touched paths, and module dependency rules from the system design. Cite the rule ID.
 
+`CV-PAT-` rules (`patterns.md`): open the *Follow* example and compare. When a change copied an older way that no rule covers, report the finding and suggest a pattern rule to the owner (`/sdlc:architect conventions`); do not write it during the review.
+
 ## Performance
 
 Only where a `QR-`/`QS-`/`FF-` applies or the change obviously harms it: N+1 queries, unbounded lists, missing index for a new access pattern, large client bundles, work on the hot path.
