@@ -4,14 +4,14 @@
   "description": "sdlc.config.json at the project root: the settings the sdlc scripts and CI read. Rules in prose stay in AGENTS.md.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["version", "owner", "defaultBranch", "mergeMethod", "kitPath", "tracker", "codeFolders"],
+  "required": ["version", "owner", "defaultBranch", "mergeMethod", "tracker", "codeFolders"],
   "properties": {
     "$schema": { "type": "string" },
     "version": { "const": 1 },
     "owner": { "type": "string", "pattern": "^[^<>]+$", "description": "Person or role who approves gates, merges and releases." },
     "defaultBranch": { "type": "string", "pattern": "^[^<>\\s]+$" },
     "mergeMethod": { "enum": ["merge", "squash", "rebase"], "description": "merge keeps the reviewed SHAs on the default branch." },
-    "kitPath": { "type": "string", "pattern": "^(?!/)(?!.*\\.\\.)[^<>\\s]+$", "description": "Submodule path of sdlc-kit." },
+    "kitPath": { "type": "string", "pattern": "^(?!/)(?!.*\\.\\.)[^<>\\s]+$", "description": "Optional and unused by the kit: sdlc-kit is installed as a Claude Code plugin. Kept so configs from the submodule era stay valid; a project workflow may use it as the folder it downloads the kit to." },
     "featuresRoot": { "type": "string", "pattern": "^(?!/)(?!.*\\.\\.)[^<>\\s]+$", "default": "docs/features" },
     "tracker": {
       "type": "object",

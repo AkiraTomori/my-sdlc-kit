@@ -181,7 +181,7 @@ test('binding: code committed after the review needs a delta review', () => {
     r.commit('review record');
     r.write('src/reset.ts', 'export const reset = 2;\n');
     const fixed = r.commit('more code');
-    assert.ok(has(r.check().errors, /commits after the reviewed SHA .* change src\/reset\.ts/));
+    assert.ok(has(r.check().errors, /commits after the reviewed SHA .* change code: src\/reset\.ts/));
     r.review(fixed, 'ready for PR', 'delta');
     assert.ok(has(r.check().errors, /which no earlier review record covers/), 'a delta starts where the last review ended');
     r.review(fixed, 'ready for PR', 'delta', '', r.built);
@@ -282,20 +282,20 @@ test('binding: a commit after the review that changes only ticket states is allo
     r.commit('edit the ticket definition');
     const { errors, warnings } = r.check();
     assert.deepEqual(errors, [], 'a document change after the review does not block');
-    assert.ok(has(warnings, /Markdown changed after the reviewed SHA .*tickets\.md/));
+    assert.ok(has(warnings, /changed after the reviewed SHA .*tickets\.md/));
     r.write('src/reset.ts', 'export const reset = 9;\n');
     r.commit('code with it');
-    assert.ok(has(r.check().errors, /change src\/reset\.ts/), 'code still does');
+    assert.ok(has(r.check().errors, /change code: src\/reset\.ts/), 'code still does');
   } finally {
     r.done();
   }
 });
 
-test('binding: docs branches (spec/plan, acceptance) need no review record but may change only docs/', () => {
+test('binding: docs branches (spec/plan, acceptance) need no review record and may change no code', () => {
   const r = repo();
   try {
     // repo() commits src/reset.ts on the branch; a docs branch carries documents only.
-    assert.ok(has(r.check('docs/FEAT-001-password-reset').errors, /docs branch .* changes files outside docs\/: src\/reset\.ts/));
+    assert.ok(has(r.check('docs/FEAT-001-password-reset').errors, /docs branch .* changes code: src\/reset\.ts/));
   } finally {
     r.done();
   }
@@ -307,6 +307,11 @@ test('binding: docs branches (spec/plan, acceptance) need no review record but m
     d.write('docs/features/FEAT-001-password-reset/acceptance.md', '# Acceptance\n');
     d.commit('acceptance');
     assert.deepEqual(d.check('docs/accept-FEAT-001').errors, []);
+    d.write('AGENTS.md', '# Agents\n');
+    d.commit('instructions');
+    const { errors, warnings } = d.check('docs/accept-FEAT-001');
+    assert.deepEqual(errors, [], 'a document outside docs/ does not block a docs branch');
+    assert.ok(has(warnings, /also changes AGENTS\.md outside docs\//));
   } finally {
     d.done();
   }

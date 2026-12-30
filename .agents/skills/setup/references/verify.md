@@ -11,8 +11,8 @@
 
 ## 2. Procedure
 
-1. **Machine.** `node --version` (18 or later), `git --version`, `gh auth status`; `git submodule update --init` when the kit is not checked out; `claude plugin list` shows `sdlc@sdlc-kit` enabled once, and no second `sdlc` plugin from an older copy.
-2. **Project and GitHub.** `node <sdlc-kit>/plugins/sdlc/scripts/check-setup.mjs --remote .`. Report its output as it is. Exit 3 means GitHub could not be read: the step is *blocked*, never passed.
+1. **Machine.** `node --version` (18 or later), `git --version`, `gh auth status`; `claude plugin list` shows `sdlc@sdlc-kit` enabled once, from the GitHub marketplace, and no second `sdlc` plugin from an older copy or a local folder.
+2. **Project and GitHub.** `node <plugin>/scripts/check-setup.mjs --remote .`. Report its output as it is. Exit 3 means GitHub could not be read: say it was not checked, never that it passed.
 3. **Tracker.** With the github tracker, create the missing labels only when the owner authorizes it ([GitHub tracker](../../../references/trackers/github.md)).
 4. **Documents.** Run `check-artifacts.mjs .` and report it.
 

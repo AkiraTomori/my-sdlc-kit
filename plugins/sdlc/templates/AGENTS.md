@@ -1,8 +1,8 @@
 # <Project name> — Agent Instructions
 
 <!--
-Copied from sdlc-kit templates/AGENTS.md. This file says what the project is and where its records are; it does not
-restate the workflow. The process lives in the sdlc plugin's references and changes when the submodule is updated.
+Copied from sdlc-kit plugins/sdlc/templates/AGENTS.md. This file says what the project is and where its records are; it does not
+restate the workflow. The process lives in the sdlc plugin's references and changes when the plugin is updated.
 Only the region between the sdlc markers is managed by sdlc-kit: merge it by hand on upgrade; everything else is the
 project's. Replace every <...>; delete a row or bullet that does not apply. Aim for under 120 lines.
 Guide: sdlc-kit plugins/sdlc/references/instructions-authoring.md. Remove these comments.
@@ -15,15 +15,15 @@ Guide: sdlc-kit plugins/sdlc/references/instructions-authoring.md. Remove these 
 <!-- sdlc:begin -->
 ## Project workflow
 
-This project is delivered with the **sdlc** workflow (Claude Code plugin `sdlc`, submodule `<tools/sdlc-kit>`). Ask `/sdlc:guide` how it works or what to run next. The human selects every step and closes it with `END`; the agent runs one step per invocation (`BEGIN` / `DURING` markers), stops at its gate and suggests one next command without running it. Session state for a handoff lives in `.sdlc/` (ignored).
+This project is delivered with the **sdlc** workflow (Claude Code plugin `sdlc@sdlc-kit`, installed from [my-sdlc-kit](https://github.com/AkiraTomori/my-sdlc-kit) through `.claude/settings.json`; the kit is not part of this repository). Ask `/sdlc:guide` how it works or what to run next. The human selects every step and closes it with `END`; the agent runs one step per invocation (`BEGIN` / `DURING` markers), stops at its gate and suggests one next command without running it. Session state for a handoff lives in `.sdlc/` (ignored).
 
-Pick a lane before any change; if unsure, lane B. Lane B work goes through the gated stages, and application code is written only for a slice whose design is approved and merged. The rules are in the plugin's references; read the one a task needs, never restate them here:
+Pick a lane before any change; if unsure, lane B. Lane B work goes through the gated stages, and application code is written only for a slice whose design is approved and merged. The rules are in the plugin's `references/` folder; read the one a task needs, never restate them here. Read the copy in the installed plugin (`claude plugin list` shows where `sdlc@sdlc-kit` is read from); the links below are the same files on GitHub:
 
-- [Lanes and Stages](<tools/sdlc-kit>/plugins/sdlc/references/lanes-and-stages.md) — lanes, stages and their exit criteria, finding classes, slice size, always-on rules.
-- [Workflow Control](<tools/sdlc-kit>/plugins/sdlc/references/workflow-control.md) — how a step runs: entry check, gate, approval, exit report, amendments, sessions.
-- [Git Publication](<tools/sdlc-kit>/plugins/sdlc/references/git-publication.md) — branches, the merged baseline, commits, PRs, merge, release.
-- [Work Items and Evidence](<tools/sdlc-kit>/plugins/sdlc/references/work-items-and-evidence.md) — ticket states, evidence records, overrides, waivers, cancellation.
-- [Project Content](<tools/sdlc-kit>/plugins/sdlc/references/project-content.md) — what documents may hold, and what to read for which task.
+- [Lanes and Stages](https://github.com/AkiraTomori/my-sdlc-kit/blob/main/plugins/sdlc/references/lanes-and-stages.md) — lanes, stages and their exit criteria, finding classes, slice size, always-on rules.
+- [Workflow Control](https://github.com/AkiraTomori/my-sdlc-kit/blob/main/plugins/sdlc/references/workflow-control.md) — how a step runs: entry check, gate, approval, exit report, amendments, sessions.
+- [Git Publication](https://github.com/AkiraTomori/my-sdlc-kit/blob/main/plugins/sdlc/references/git-publication.md) — branches, the merged baseline, commits, PRs, merge, release.
+- [Work Items and Evidence](https://github.com/AkiraTomori/my-sdlc-kit/blob/main/plugins/sdlc/references/work-items-and-evidence.md) — ticket states, evidence records, overrides, waivers, cancellation.
+- [Project Content](https://github.com/AkiraTomori/my-sdlc-kit/blob/main/plugins/sdlc/references/project-content.md) — what documents may hold, and what to read for which task.
 
 Approval of an artifact authorizes only the writes stated at its gate. A push, a PR, a merge, a migration on real data and a release each need their own authorization. Report only checks that actually ran.
 <!-- sdlc:end -->
@@ -56,7 +56,7 @@ catalog, not individual feature folders. -->
 
 ## Instruction scope
 
-<!-- One line per real scoped AGENTS.md (template: sdlc-kit templates/AGENTS.scoped.md). Delete the section if none. -->
+<!-- One line per real scoped AGENTS.md (template: sdlc-kit plugins/sdlc/templates/AGENTS.scoped.md). Delete the section if none. -->
 
 - `<apps/api>/` — <responsibility> — [AGENTS.md](<apps/api/AGENTS.md>)
 

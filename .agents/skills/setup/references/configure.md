@@ -5,7 +5,7 @@
 ## 1. Entry check
 
 - [ ] The project is a git repository with a first commit on its default branch, and unrelated changes in the worktree are left alone.
-- [ ] sdlc-kit is a submodule inside the project (`git submodule status`).
+- [ ] The `sdlc@sdlc-kit` plugin is installed (`claude plugin list`). The kit is not added to the project: no submodule, no copy.
 - [ ] `sdlc.config.json` does not exist on the default branch. If it does, this is an **amendment**: change only what the owner named, then go to §4.
 
 ## 2. Read set
@@ -15,7 +15,7 @@
 ## 3. Procedure
 
 1. Create `chore/setup` from the refreshed default branch (or reuse it).
-2. Preview, then copy: `node <sdlc-kit>/plugins/sdlc/scripts/init-project.mjs --dry-run .`, then without `--dry-run`. It fills in the submodule path and the default branch, and never overwrites. Merge every file it reports as `KEPT` by hand.
+2. Preview, then copy: `node <plugin>/scripts/init-project.mjs --dry-run .`, then without `--dry-run`. It copies the templates that ship with the plugin, fills in the default branch, and never overwrites. Merge every file it reports as `KEPT` by hand.
 3. Fill `sdlc.config.json` ([schema](../../../schemas/sdlc.config.schema.json)):
 
    | Setting | How to decide |
@@ -29,7 +29,7 @@
    | `uiPaths` | leave out for a web UI in the usual file types; list globs for another UI technology; `[]` when there is no UI |
 
 4. Fill `AGENTS.md`: what the project is, the remaining settings, invariants. Delete rows and links that do not apply yet. A value held in `sdlc.config.json` is not repeated.
-5. Run `node <sdlc-kit>/plugins/sdlc/scripts/check-setup.mjs .` until it reports no error.
+5. Run `node <plugin>/scripts/check-setup.mjs .` and fix what it reports that the owner wants fixed now; the rest goes in the gate as open warnings.
 
 ## 4. Gate
 

@@ -27,7 +27,7 @@ Read these shared rules first. They are part of every step:
 | `/sdlc:product catalog` | `docs/features/catalog.md` | `PRD.md` | [catalog.md](references/catalog.md) |
 | `/sdlc:product check` | no artifact; consistency report | all three | run `check-foundation.mjs` and review its findings |
 
-Order is fixed: **proposal → prd → catalog**. An amendment returns to the owning step ([Workflow Control §7](../../references/workflow-control.md#7-amending-an-approved-artifact)): for a changed `REQ-` or `UJ-`, list the catalog entries and feature specs that cite it; they keep their status and the owner decides which to amend.
+Order is fixed: **proposal → prd → catalog**. An amendment is made on the branch at hand ([Workflow Control §7](../../references/workflow-control.md#7-amending-an-approved-artifact)): for a changed `REQ-` or `UJ-`, list the catalog entries and feature specs that cite it; they keep their status and the owner decides which to amend.
 
 ## Capability skills used by the steps
 
@@ -43,7 +43,7 @@ Order is fixed: **proposal → prd → catalog**. An amendment returns to the ow
 2. **No technology.** Name outcomes, users, rules and constraints. A technology appears only as an imposed constraint (`CON-`) with its authority.
 3. **Nothing invented.** No made-up metrics, baselines, user numbers, legal obligations, owners or deadlines. An unknown that matters is an open decision (`OD-`) or an assumption (`A-`) with a validation plan.
 4. **Facts from the repository and the owner's material, decisions from the owner.**
-5. **Validate before the gate.** Run `node <sdlc-kit>/plugins/sdlc/scripts/check-foundation.mjs <project-root>` and report its real output.
+5. **Validate before the gate.** Run `node <plugin>/scripts/check-foundation.mjs <project-root>` and report its real output.
 6. **No progress in documents.** Status lines only.
 
 Defining the product does not authorize architecture, code, repositories, services or spending. All three steps commit on the branch `docs/product`; its PR is opened after `catalog` is approved and must be merged before `/sdlc:architect domain` ([Git Publication §1](../../references/git-publication.md#1-branches-and-the-merged-baseline)). Committing and opening the PR follow `AGENTS.md`.

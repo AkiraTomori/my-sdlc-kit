@@ -79,10 +79,12 @@ test('a mistake in a foundation document warns and does not fail the gate', () =
   });
 });
 
-test('a broken configuration still fails the gate', () => {
+test('a broken configuration is reported, not a failure', () => {
   withProject((root) => {
     writeFileSync(join(root, 'sdlc.config.json'), '{');
-    assert.equal(run([root]).code, 1);
+    const r = run([root]);
+    assert.equal(r.code, 0);
+    assert.match(r.out, /^WARN  sdlc\.config\.json: .*not valid JSON/m);
   });
 });
 
@@ -95,10 +97,10 @@ test('a feature folder without spec.md is reported instead of being skipped', ()
   });
 });
 
-test('an explicit features root that does not exist is an error', () => {
+test('an explicit features root that does not exist is reported', () => {
   withProject((root) => {
-    assert.equal(run(['--features', 'specs', root]).code, 1);
-    assert.equal(run([root], { SDLC_FEATURES_ROOT: 'specs' }).code, 1);
+    assert.match(run(['--features', 'specs', root]).out, /^WARN  specs: features root specs not found/m);
+    assert.equal(run([root], { SDLC_FEATURES_ROOT: 'specs' }).code, 0);
     assert.equal(run([root], { SDLC_FEATURES_ROOT: 'docs/features' }).code, 0);
   });
 });
@@ -132,10 +134,10 @@ test('evidence records are checked, and --head turns on review binding', () => {
     assert.equal(r.code, 0);
     assert.match(r.out, /WARN .*AC-002 is missing from the acceptance matrix/);
     assert.match(r.out, /review binding not checked/);
-    // Not a git repository: binding cannot be established, which fails rather than passes.
+    // Not a git repository: binding cannot be established; it is reported, never passed silently.
     const b = run(['--head', 'HEAD', root]);
-    assert.equal(b.code, 1);
-    assert.match(b.out, /ERROR review binding: head HEAD is not a commit/);
+    assert.equal(b.code, 0);
+    assert.match(b.out, /WARN  review binding: head HEAD is not a commit/);
     const ci = run(['--head', 'HEAD', root], { GITHUB_ACTIONS: 'true' });
     assert.equal(ci.code, 0, 'in CI it reports and never fails');
     assert.match(ci.out, /^::warning .*head HEAD is not a commit/m);

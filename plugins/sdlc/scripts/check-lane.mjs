@@ -16,10 +16,10 @@
 //      non-Markdown file outside docs/) names "Reviewed: <full SHA>", an ancestor of head with no code
 //      change after it, and "Verdict: ready for PR"; one that touches a security path also names
 //      "Security: checked — <what was checked>".
-// chore/setup may change only the files /sdlc:setup owns.
-// chore/scaffold may change anything while docs/environment.md is not Approved on the base, and later only
-// together with docs/environment.md (a scaffold amendment).
-// Exit code 1 when any error is found, 2 on bad usage. No dependencies; Node >= 18 and git.
+// chore/setup may change no code beyond the files /sdlc:setup owns; other non-code files only warn.
+// chore/scaffold may change anything; after docs/environment.md is Approved on the base, a scaffold amendment that
+// leaves docs/environment.md untouched warns.
+// Findings are printed as warnings and never fail (exit 0); 2 on bad usage. No dependencies; Node >= 18 and git.
 
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -88,6 +88,17 @@ export function settingPaths(agentsText, name) {
   return values.length ? values : null;
 }
 
+/**
+ * Whether a path is code: a codeFolders entry of sdlc.config.json (else the AGENTS.md "Code folders" row), else any
+ * non-Markdown file outside docs/. Everything else (documents, instructions, editor and agent settings) only informs.
+ */
+export function codeMatcher(config, agentsText = '') {
+  const folders = config ? (config.codeFolders.length ? config.codeFolders : null) : settingPaths(agentsText, 'Code folders');
+  if (!folders) return (p) => !p.startsWith('docs/') && !/\.md$/i.test(p);
+  const res = folders.map((f) => globToRegExp(f.endsWith('/') || f.includes('*') ? f : `${f}/`));
+  return (p) => res.some((re) => re.test(p));
+}
+
 function makeGit(root) {
   return (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 }
@@ -116,7 +127,7 @@ export function checkLane({ root, base, head, branch, body, git = makeGit(root) 
   const warnings = [];
   const info = [];
   const name = branch ?? '';
-  if (/^docs\//.test(name)) return { errors, warnings, info: [`docs branch ${name}: may change only docs/ (checked by review binding)`] };
+  if (/^docs\//.test(name)) return { errors, warnings, info: [`docs branch ${name}: may change no code (checked by review binding)`] };
   if (/FEAT-\d{3,}-T\d{2,}/.test(name)) return { errors, warnings, info: [`ticket branch ${name}: lane B`] };
   if (/FEAT-\d{3,}/.test(name)) return { errors, warnings: [`branch ${name} names a feature but no ticket: every feature is built as tickets, on <type>/FEAT-NNN-TNN-<slug>`], info };
   if (!base) return { errors, warnings, info: ['no base SHA: lane not checked'] };
@@ -128,16 +139,20 @@ export function checkLane({ root, base, head, branch, body, git = makeGit(root) 
   if (name === 'chore/scaffold') {
     const env = tryGit(git, 'show', `${mb}:docs/environment.md`);
     const approved = env !== null && /^>\s*\*\*Status:\*\*\s*Approved /m.test(env);
-    if (approved && !changed.includes('docs/environment.md')) errors.push('chore/scaffold after the scaffold was approved is an amendment: it must update docs/environment.md');
+    if (approved && !changed.includes('docs/environment.md')) warnings.push('chore/scaffold after the scaffold was approved is an amendment: update docs/environment.md if a command, service or check changed');
     else info.push('chore/scaffold: the scaffold phase may change any path');
     return { errors, warnings, info };
   }
 
   if (name === 'chore/setup') {
-    const kit = configAt(git, headSha)?.kitPath;
+    const config = configAt(git, headSha);
+    const kit = config?.kitPath;
     const other = changed.filter((p) => !SETUP_FILES.some((re) => re.test(p)) && p !== kit);
-    if (other.length) errors.push(`chore/setup changes files setup does not own: ${show(other)}; put them on another branch`);
-    else info.push('chore/setup: only setup files changed');
+    const isCode = codeMatcher(config, tryGit(git, 'show', `${headSha}:AGENTS.md`) ?? '');
+    const code = other.filter(isCode);
+    if (code.length) errors.push(`chore/setup changes code setup does not own: ${show(code)}; put it on another branch`);
+    if (other.length > code.length) warnings.push(`chore/setup also changes ${show(other.filter((p) => !isCode(p)))}; fine for a small fix, otherwise use another branch`);
+    if (!other.length) info.push('chore/setup: only setup files changed');
     return { errors, warnings, info };
   }
 
@@ -171,8 +186,7 @@ export function checkLane({ root, base, head, branch, body, git = makeGit(root) 
     else if (!/^no\b/.test(answer ?? '')) errors.push(`PR body answers "${label}" with "${answer}": any trigger other than "no" makes the change lane B`);
   }
 
-  const folders = config ? (config.codeFolders.length ? config.codeFolders : null) : settingPaths(agents, 'Code folders');
-  const isCode = folders ? (p) => folders.some((f) => globToRegExp(f.endsWith('/') || f.includes('*') ? f : `${f}/`).test(p)) : (p) => !p.startsWith('docs/') && !/\.md$/i.test(p);
+  const isCode = codeMatcher(config, agents);
   const code = changed.filter(isCode);
   if (code.length) {
     const reviewed = field(text, 'Reviewed') ?? '';
@@ -208,11 +222,11 @@ function main(argv, env = process.env) {
   }
   if (!root || !opts.head) return usage();
   const { errors, warnings, info } = checkLane({ root, ...opts });
-  for (const e of errors) console.log(`ERROR ${e}`);
+  for (const e of errors) console.log(`WARN  ${e}`);
   for (const w of warnings) console.log(`WARN  ${w}`);
   for (const i of info) console.log(`INFO  ${i}`);
   if (!errors.length) console.log('OK    lane');
-  return errors.length ? 1 : 0;
+  return 0;
 }
 
 function usage() {

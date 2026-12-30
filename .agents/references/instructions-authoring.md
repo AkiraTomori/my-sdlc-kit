@@ -1,6 +1,6 @@
 # Writing AGENTS.md and Related Instruction Files
 
-How to write and maintain the instruction files every agent session reads first. Templates: [`templates/AGENTS.md`](../../../templates/AGENTS.md) (root) and [`templates/AGENTS.scoped.md`](../../../templates/AGENTS.scoped.md) (a module or package).
+How to write and maintain the instruction files every agent session reads first. Templates: [`templates/AGENTS.md`](../templates/AGENTS.md) (root) and [`templates/AGENTS.scoped.md`](../templates/AGENTS.scoped.md) (a module or package).
 
 ## 1. The files and their jobs
 
@@ -10,7 +10,7 @@ How to write and maintain the instruction files every agent session reads first.
 | Root `CLAUDE.md` | Adapter for Claude Code | Exactly `@AGENTS.md`. Claude-only notes, if unavoidable, go **below** the import line. |
 | Scoped `AGENTS.md` (e.g. `apps/api/AGENTS.md`) | What one unit is: responsibility, public boundary, its designs and verified commands, its own guardrails | Created only for a real difference. Never a copy of root rules. |
 | Scoped `CLAUDE.md` | Adapter next to each scoped `AGENTS.md` | Exactly `@AGENTS.md`. |
-| Plugin references (this folder) | The process: lanes, stages, gates, publication, evidence, documentation rules | Linked from `AGENTS.md`; updated with the submodule. |
+| Plugin references (this folder) | The process: lanes, stages, gates, publication, evidence, documentation rules | Linked from `AGENTS.md`; updated with the plugin. |
 | `docs/environment.md` | Verified commands, services and CI checks | Written by `/sdlc:scaffold`; `AGENTS.md` links it instead of listing commands. |
 
 ## 2. What goes in AGENTS.md, and what does not

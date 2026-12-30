@@ -3,7 +3,7 @@
 // /sdlc:review) and acceptance records (acceptance.md, written by /sdlc:ship accept), and bind the
 // latest review of a branch's item to the branch head.
 // Usage: node check-evidence.mjs [--base <rev>] [--head <rev>] [--branch <name>] <project-root> [features-root]
-// Exit code 1 when any error is found. No dependencies; Node >= 18 (git for --head).
+// Findings are printed as warnings and never fail (exit 0). No dependencies; Node >= 18 (git for --head).
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -11,7 +11,7 @@ import { basename, join, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { checkFeature, featureDirs } from './check-spec.mjs';
 import { configAt, DEFAULT_SECURITY_PATHS, DEFAULT_UI_PATHS, featuresRoot } from './config.mjs';
-import { globToRegExp } from './check-lane.mjs';
+import { codeMatcher, globToRegExp } from './check-lane.mjs';
 
 export const SHA_RE = /^[0-9a-f]{40}$/;
 const CONFIRMED_RE = /^(\d{4}-\d{2}-\d{2}) \((.+)\)$/;
@@ -471,8 +471,8 @@ function checkChain({ item, latest, records, git, mergeBase, config }) {
 
 /**
  * The latest review of every item the branch carries must say "ready for PR" and be bound to the head:
- * its Reviewed SHA is an ancestor of head, nothing in it contradicts that verdict, and commits since then touch only
- * evidence records. Markdown changed after the review (a typo, a document fix) only warns.
+ * its Reviewed SHA is an ancestor of head, nothing in it contradicts that verdict, and commits since then change no
+ * code (codeFolders). Anything else changed after the review (a typo, a document fix, a setting) only warns.
  * Items come from the branch name and from review records the branch adds or changes.
  */
 export function checkReviewBinding({ root, featuresRel, head, base, branch, git = makeGit(root) }) {
@@ -487,22 +487,23 @@ export function checkReviewBinding({ root, featuresRel, head, base, branch, git 
   const folderOf = new Map(folders.map((d) => [basename(d).match(/^FEAT-\d{3,}/)?.[0], d]));
 
   // Documentation branches (docs/product, docs/architecture, docs/FEAT-NNN-<slug>, docs/accept-FEAT-NNN) carry no built
-  // item, so their names select no review; in exchange they may change nothing outside docs/.
+  // item, so their names select no review; in exchange they may change no code. Other files outside docs/ only warn.
   const docsBranch = /^docs\//.test(branch ?? '');
   const items = new Set(docsBranch ? [] : itemsInBranch(branch));
   const mergeBase = base ? tryGit(git, 'merge-base', base, headSha) : null;
   // Read at the merge base: a PR cannot loosen the rules it is checked against.
   const config = configAt(git, mergeBase ?? headSha);
+  const isCode = codeMatcher(config, tryGit(git, 'show', `${mergeBase ?? headSha}:AGENTS.md`) ?? '');
+  const list = (files) => files.slice(0, 5).join(', ') + (files.length > 5 ? `, … (${files.length})` : '');
   if (base) {
     const mb = mergeBase;
     if (!mb) errors.push(`cannot find a merge base of ${base} and head; fetch full history (fetch-depth: 0)`);
     else {
       if (docsBranch) {
         const outside = git('diff', '--name-only', mb, headSha).split('\n').filter((p) => p && !p.startsWith('docs/') && !p.startsWith(`${featuresRel.replace(/\/$/, '')}/`));
-        if (outside.length) {
-          const shown = outside.slice(0, 5).join(', ') + (outside.length > 5 ? `, … (${outside.length})` : '');
-          errors.push(`docs branch ${branch} changes files outside docs/: ${shown}; code goes on an item branch <type>/<ITEM-ID>-<slug> with a review`);
-        }
+        const code = outside.filter(isCode);
+        if (code.length) errors.push(`docs branch ${branch} changes code: ${list(code)}; code goes on an item branch <type>/<ITEM-ID>-<slug> with a review`);
+        if (outside.length > code.length) warnings.push(`docs branch ${branch} also changes ${list(outside.filter((p) => !isCode(p)))} outside docs/`);
       }
       const changed = git('diff', '--name-only', mb, headSha, '--', featuresRel).split('\n').filter(Boolean);
       for (const path of changed) {
@@ -559,13 +560,12 @@ export function checkReviewBinding({ root, featuresRel, head, base, branch, git 
       return before !== null && now !== null && withoutStates(before) === withoutStates(now);
     };
     const unreviewed = after.filter((p) => !isEvidencePath(p, featuresRel) && !stateOnly(p));
-    const isDoc = (p) => /\.md$/i.test(p);
-    const list = (files) => files.slice(0, 5).join(', ') + (files.length > 5 ? `, … (${files.length})` : '');
-    if (unreviewed.length && unreviewed.every(isDoc)) {
-      warnings.push(`${item}: Markdown changed after the reviewed SHA ${latest.h.reviewed.slice(0, 7)}: ${list(unreviewed)}; review it again if it changes what was agreed`);
-    } else if (unreviewed.length) {
-      const shown = list(unreviewed.filter((p) => !isDoc(p)));
-      errors.push(`${item}: commits after the reviewed SHA ${latest.h.reviewed.slice(0, 7)} change ${shown}; run a delta review or record an owner waiver`);
+    const code = unreviewed.filter(isCode);
+    if (unreviewed.length > code.length) {
+      warnings.push(`${item}: changed after the reviewed SHA ${latest.h.reviewed.slice(0, 7)}: ${list(unreviewed.filter((p) => !isCode(p)))}; review it again if it changes what was agreed`);
+    }
+    if (code.length) {
+      errors.push(`${item}: commits after the reviewed SHA ${latest.h.reviewed.slice(0, 7)} change code: ${list(code)}; run a delta review or record an owner waiver`);
       continue;
     }
     const chain = [...latest.rec.contradictions, ...checkChain({ item, latest, records: candidates, git, mergeBase, config })];
@@ -615,24 +615,21 @@ export function main(argv, env = process.env) {
   }
   if (pos.length < 1 || pos.length > 2) return usage();
   const [root, featuresRel = featuresRoot(root, env).path] = pos;
-  let failed = false;
   const featuresAbs = join(root, featuresRel);
   for (const dir of existsSync(featuresAbs) ? featureDirs(featuresAbs) : []) {
     const { model } = checkFeature(dir);
     const { errors, warnings } = checkFeatureEvidence(dir, model);
-    for (const e of errors) console.log(`ERROR ${basename(dir)}: ${e}`);
+    for (const e of errors) console.log(`WARN  ${basename(dir)}: ${e}`);
     for (const w of warnings) console.log(`WARN  ${basename(dir)}: ${w}`);
-    failed ||= errors.length > 0;
   }
   if (opts.head) {
     const { errors, warnings, info } = checkReviewBinding({ root, featuresRel, ...opts });
-    for (const e of errors) console.log(`ERROR review binding: ${e}`);
+    for (const e of errors) console.log(`WARN  review binding: ${e}`);
     for (const w of warnings) console.log(`WARN  review binding: ${w}`);
     for (const i of info) console.log(`INFO  review binding: ${i}`);
-    failed ||= errors.length > 0;
   }
-  if (!failed) console.log('OK    evidence');
-  return failed ? 1 : 0;
+  console.log('OK    evidence checked');
+  return 0;
 }
 
 function usage() {

@@ -1,6 +1,6 @@
 {
   "name": "sdlc-kit",
-  "description": "Reusable SDLC workflow plugin for Claude Code, meant to be vendored as a git submodule",
+  "description": "Reusable SDLC workflow plugin for Claude Code, installed from this marketplace; nothing of it is copied into a project",
   "owner": {
     "name": "AkiraTomori"
   },

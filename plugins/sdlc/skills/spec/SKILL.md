@@ -47,10 +47,10 @@ Steps load these skills for their part of the work. Load only the parts named by
 ## Rules for every step
 
 1. **One feature, one step, one artifact.** Do not draft a later step's artifact "while you are there".
-2. **Upstream is read-only.** A step never edits an approved upstream artifact. If it must change, stop and follow [Amending an approved artifact](../../references/workflow-control.md#7-amending-an-approved-artifact).
-3. **Cover exactly what behavior declared.** The layer tags on each AC (`@api`, `@data`, `@ui`) are the contract between steps. A downstream step covers every AC with its tag. If it finds an AC that needs its layer but has no tag, that is an amendment to `spec.md`, not a silent addition.
+2. **Upstream changes are named.** A step may fix an approved upstream artifact on the branch at hand; it names the change at its gate ([Amending an approved artifact](../../references/workflow-control.md#7-amending-an-approved-artifact)), never silently.
+3. **Cover exactly what behavior declared.** The layer tags on each AC (`@api`, `@data`, `@ui`) are the contract between steps. A downstream step covers every AC with its tag. If it finds an AC that needs its layer but has no tag, add the tag to `spec.md` and name it at the gate as an amendment, never a silent addition.
 4. **Facts from the repository, decisions from the owner.** Never invent a requirement, provider guarantee, command or approval.
-5. **Validate before the gate.** Run `node <sdlc-kit>/plugins/sdlc/scripts/check-spec.mjs <feature-folder>` when Node is available (`<sdlc-kit>` is where the kit is checked out, e.g. the submodule path in `AGENTS.md`). Report its real output. If it cannot run, say so and do its checks by hand.
+5. **Validate before the gate.** Run `node <plugin>/scripts/check-spec.mjs <feature-folder>` when Node is available. Report its real output. If it cannot run, say so and do its checks by hand.
 6. **No progress in documents.** Artifacts hold durable behavior and decisions. Progress, results and findings go in the response and the PR.
 
 Specification is not authorization to write code, change persistent data or publish. Committing the artifacts and opening a PR need the owner's request. They go on the branch `docs/FEAT-NNN-<slug>`, with commit subjects `docs(spec): <summary> [FEAT-NNN]` ([Git Publication §2](../../references/git-publication.md#2-commits-and-pull-requests)). Before the first push, run `check-artifacts.mjs --base origin/<default> --head HEAD --branch <branch> .`: fix its warnings about this feature now, while it is cheap.

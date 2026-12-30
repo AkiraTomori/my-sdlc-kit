@@ -5,8 +5,10 @@
 # fix it with the next change to that document. It need not be a required check; the project's build and tests are.
 # /sdlc:ship pr runs the same checks locally before the PR is opened.
 #
-# The validators come from the sdlc-kit submodule at the commit this project pins.
-# /sdlc:setup configure copies this file. The submodule path and the features root come from sdlc.config.json. Adapt:
+# The validators come from sdlc-kit, which the project installs as a Claude Code plugin; nothing of the kit is in
+# the repository. Each run downloads the latest commit of the kit's main branch, the branch the plugin is installed
+# from (.claude/settings.json), so a kit change reaches CI without a PR in the project. The run prints the commit.
+# /sdlc:setup configure copies this file. The features root comes from sdlc.config.json. Adapt:
 #   - push.branches to the project's default branch (GitHub cannot read it from a file).
 #   - If the sdlc-kit repository is private, give the job read access to it (see the step below).
 
@@ -40,15 +42,19 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # Fetches exactly the commit recorded in the project's gitlink. For a private sdlc-kit repository,
-      # replace this step with `submodules: true` and `token: ${{ secrets.SDLC_KIT_TOKEN }}` on the
-      # checkout above, where SDLC_KIT_TOKEN is a fine-grained token with read access to sdlc-kit.
-      - name: Fetch the pinned sdlc-kit
+      # Downloads the kit outside the project. For a private sdlc-kit repository, fetch with a fine-grained token
+      # that can read it (secrets.SDLC_KIT_TOKEN), passed through env, never interpolated into the script.
+      - name: Fetch sdlc-kit
         continue-on-error: true
+        env:
+          SDLC_KIT_REPO: AkiraTomori/my-sdlc-kit
+          SDLC_KIT_REF: main
         run: |
-          kit="$(jq -er .kitPath sdlc.config.json)"
-          git submodule update --init -- "$kit"
-          echo "sdlc-kit $(git -C "$kit" rev-parse HEAD)"
+          kit="$RUNNER_TEMP/sdlc-kit"
+          git init -q "$kit"
+          git -C "$kit" fetch -q --depth 1 "https://github.com/$SDLC_KIT_REPO.git" "$SDLC_KIT_REF"
+          git -C "$kit" -c advice.detachedHead=false checkout -q FETCH_HEAD
+          echo "sdlc-kit $SDLC_KIT_REF at $(git -C "$kit" rev-parse HEAD)"
           node --version
 
       # The SHAs and branch name are empty outside pull requests: after a squash merge the reviewed SHAs
@@ -61,4 +67,4 @@ jobs:
           SDLC_HEAD_REF: ${{ github.head_ref }}
           # Passed through the environment, never interpolated into the script.
           SDLC_PR_BODY: ${{ github.event.pull_request.body }}
-        run: node "$(jq -er .kitPath sdlc.config.json)/plugins/sdlc/scripts/check-artifacts.mjs" .
+        run: node "$RUNNER_TEMP/sdlc-kit/plugins/sdlc/scripts/check-artifacts.mjs" .

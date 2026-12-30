@@ -160,7 +160,7 @@ test('without a Code folders setting, any non-Markdown file outside docs/ is cod
   );
 });
 
-test('chore/scaffold is free before approval, an amendment after', () => {
+test('chore/scaffold is free before approval; after it, leaving docs/environment.md untouched only warns', () => {
   withRepo(({ write, commit, run }) => {
     write('package-lock.json', '{}\n');
     const head = commit('scaffold');
@@ -170,7 +170,9 @@ test('chore/scaffold is free before approval, an amendment after', () => {
     ({ write, commit, run }) => {
       write('package-lock.json', '{}\n');
       const head = commit('scaffold change');
-      assert.ok(has(run(head, undefined, 'chore/scaffold'), /must update docs\/environment\.md/));
+      const r = run(head, undefined, 'chore/scaffold');
+      assert.deepEqual(r.errors, []);
+      assert.ok(r.warnings.some((w) => /update docs\/environment\.md/.test(w)));
       write('docs/environment.md', '# Env\n\n> **Status:** Draft\n');
       assert.deepEqual(run(commit('amend env'), undefined, 'chore/scaffold').errors, []);
     },
@@ -210,11 +212,15 @@ test('lane A code in a security-relevant file needs a security line', () => {
   });
 });
 
-test('chore/setup may change only setup files', () => {
+test('chore/setup may change no code beyond setup files; other files only warn', () => {
   withRepo(({ write, commit, run }) => {
     write('sdlc.config.json', '{}\n');
     write('.github/workflows/sdlc-artifacts.yml', 'name: x\n');
     assert.deepEqual(run(commit('setup'), undefined, 'chore/setup').errors, []);
+    write('docs/notes.md', '# Notes\n');
+    const doc = run(commit('a note'), undefined, 'chore/setup');
+    assert.deepEqual(doc.errors, []);
+    assert.ok(doc.warnings.some((w) => /also changes docs\/notes\.md/.test(w)));
     write('src/app.js', 'export const a = 7;\n');
     assert.ok(has(run(commit('ride along'), undefined, 'chore/setup'), /setup does not own: src\/app\.js/));
   });

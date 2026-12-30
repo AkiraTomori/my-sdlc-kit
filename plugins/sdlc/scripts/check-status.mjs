@@ -4,7 +4,7 @@
 // ticket needs an approved design, approved tickets and DONE dependencies, an accepted feature needs
 // every ticket DONE or CANCELLED.
 // Usage: node check-status.mjs <project-root> [features-root]
-// Exit code 1 when any error is found. No dependencies; Node >= 18.
+// Findings are printed as warnings and never fail (exit 0). No dependencies; Node >= 18.
 
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
@@ -376,18 +376,16 @@ export function main(argv, env = process.env) {
   const [root, featuresRel = featuresRoot(root, env).path] = argv;
   const featuresAbs = join(root, featuresRel);
   const environmentPresent = environmentState(root);
-  let failed = false;
   for (const dir of existsSync(featuresAbs) ? featureDirs(featuresAbs) : []) {
     const { model } = checkFeature(dir);
     const evidence = model ? checkFeatureEvidence(dir, model) : undefined;
     const r = checkFeatureStatus(dir, model, evidence, { environmentPresent });
     const name = basename(dir);
-    for (const e of r.errors) console.log(`ERROR ${name}: ${e}`);
+    for (const e of r.errors) console.log(`WARN  ${name}: ${e}`);
     for (const w of r.warnings) console.log(`WARN  ${name}: ${w}`);
     console.log(`INFO  ${name}: stage ${r.stage}${r.tickets.length ? ` · ${r.tickets.map((t) => `${t.id} ${t.state}`).join(', ')}` : ''}`);
-    failed ||= r.errors.length > 0;
   }
-  return failed ? 1 : 0;
+  return 0;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {

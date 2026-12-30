@@ -1,6 +1,6 @@
 # Step: tests
 
-**Produces:** `docs/conventions/test-strategy.md`, starting from the sdlc-kit template `templates/test-strategy.md` (copy it into the project if it is not there yet) and filling its §8 *Risk and check catalogue*. Then the **final blueprint check**.
+**Produces:** `docs/conventions/test-strategy.md`, starting from the template `<plugin>/templates/test-strategy.md` (copy it into the project if it is not there yet) and filling its §8 *Risk and check catalogue*. Then the **final blueprint check**.
 **Owns:** which risks are tested, at which layer, with which tools, where tests live, when each check runs (local, PR, nightly, release), which `QS-`/`FF-` become which checks (`CHK-NNN`), and what scaffold must set up.
 **Does not own:** individual feature test cases (each feature's design), harness code or CI files (scaffold).
 
@@ -36,7 +36,7 @@ Always applies.
    - terms match the glossary everywhere;
    - no approved document contradicts another;
    - every document is Approved, in order.
-   Run `check-foundation.mjs --complete`. Classify problems as Blocker / Should fix / Deferred. A Blocker returns to its owning step.
+   Run `check-foundation.mjs --complete`. Classify problems as Blocker / Should fix / Deferred. A Blocker is fixed on `docs/architecture` before the gate, named as an amendment when it changes an approved document.
 
 ## 5. Self-check
 

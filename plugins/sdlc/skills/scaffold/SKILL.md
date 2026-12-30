@@ -30,11 +30,11 @@ Order is fixed and every step applies. On an existing codebase the steps **inspe
 ## Rules for every step
 
 1. **One branch, one PR.** All scaffold work happens on `chore/scaffold` (reuse it when it exists). The PR is opened as a draft at the `ci` step and merged by the owner after the final gate. Nothing is committed to the default branch.
-2. **Only what the blueprint decided.** Every tool, version, folder and service comes from `tech-stack.md`, `system-design.md`, the conventions or the test strategy. A new choice is an amendment at the owning architect step, not a scaffold decision.
+2. **Only what the blueprint decided.** Every tool, version, folder and service comes from `tech-stack.md`, `system-design.md`, the conventions or the test strategy. A new choice is an amendment to those documents, made on `chore/scaffold` and named at the gate ([Workflow Control §7](../../references/workflow-control.md#7-amending-an-approved-artifact)).
 3. **Verified, not written.** A command goes into `environment.md` only after it ran on a clean checkout, with the SHA and the result. A harness counts only after its proof: discovered, a deliberate failing assertion fails the run, restoring it passes. A syntax error, a skipped job or a missing service is not a deliberate failure.
 4. **No product behavior.** Scaffold adds the smallest code that proves the runtime and harnesses work (a health endpoint, a smoke test). Feature behavior waits for its spec and design.
 5. **Separate approvals.** Installing dependencies, starting local services and committing on `chore/scaffold` follow `AGENTS.md`. Creating external resources (repositories, cloud services, paid accounts, secrets), pushing, changing repository rules and merging each need the owner's explicit approval.
-6. **Validate before the gate.** Run `node <sdlc-kit>/plugins/sdlc/scripts/check-foundation.mjs <project-root>` and report its real output.
+6. **Validate before the gate.** Run `node <plugin>/scripts/check-foundation.mjs <project-root>` and report its real output.
 
 ## Capability skills used by the steps
 

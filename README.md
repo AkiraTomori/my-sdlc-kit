@@ -1,16 +1,16 @@
 # sdlc-kit
 
-A gated, traceable software-delivery workflow for **Claude Code**, packaged as a plugin you attach to any project as a **git submodule**. It takes a product from a first proposal to accepted features: decide the direction, write the PRD and feature catalog, establish the architecture, scaffold a codebase whose CI provably enforces its checks, then specify, plan, build, review and ship each feature, with a human gate at every decision.
+A gated, traceable software-delivery workflow for **Claude Code**, packaged as a **plugin** you install in any project; nothing of it is copied into the project. It takes a product from a first proposal to accepted features: decide the direction, write the PRD and feature catalog, establish the architecture, scaffold a codebase whose CI provably enforces its checks, then specify, plan, build, review and ship each feature, with a human gate at every decision.
 
 The plugin contains no business logic, stack or deadline from any project. What is specific to a project lives in that project's own short `AGENTS.md` (what the project is, its settings and where its records are; a template is provided); the process itself lives in the plugin's [references](plugins/sdlc/references/). Distilled from the way of working in Fablewelf, AskPay, DataMate and G-Scores.
 
 ## Why sdlc-kit?
 
 - **One command grammar.** Nine workflow phases, each run one step at a time: `/sdlc:<phase> [<ID>] <step>`.
-- **Gated, not automatic.** Every step checks its prerequisites, does one job, self-checks, and stops for the owner. It suggests exactly one next command and never runs it.
+- **Gated, not automatic.** Every step checks its prerequisites, does one job, self-checks, and stops for the owner. The checks only warn; the owner decides. It suggests exactly one next command and never runs it.
 - **Traceable.** Stable IDs link the chosen option to goals, requirements, features, drivers, ADRs, acceptance criteria, contracts, data changes, screens, tests and review findings. Validators check the links while the documents are written.
-- **Reviews that are checked themselves.** A review accounts for every axis, tries to disprove its own findings, and needs a security pass or rendered browser evidence when the diff touches those files. A record that skips one is rejected before the PR.
-- **Evidence, not claims.** Each confirmed review is recorded against the exact SHA it reviewed, and `/sdlc:ship` stops when the code drifted from it; a feature is accepted only when its acceptance record (every AC → merged PR → passing test) is merged.
+- **Reviews that are checked themselves.** A review accounts for every axis, tries to disprove its own findings, and needs a security pass or rendered browser evidence when the diff touches those files. A record that skips one is flagged before the PR.
+- **Evidence, not claims.** Each confirmed review is recorded against the exact SHA it reviewed, and `/sdlc:ship` warns when the code drifted from it; a feature is accepted only when its acceptance record (every AC → merged PR → passing test) is merged.
 - **Spec-driven to the end.** Code is planned test-first from the spec, written reuse-first, and reviewed against the spec with a requirement matrix.
 - **Methods stay reusable.** Workflow steps run named parts of focused capability skills (`tdd`, `code-review`, `api-contract-design`…), which you can also call on their own.
 - **Safe by default.** A shell guard asks before protected pushes, merges, destructive database commands and deploys.
@@ -24,16 +24,15 @@ The plugin contains no business logic, stack or deadline from any project. What 
 - Git, with the project as a repository.
 - Python 3 only if you use the imported UI research and styling scripts.
 
-### Attach to a project
+### Install
 
-From the project root (the sample path is `tools/sdlc-kit`):
+sdlc-kit is a Claude Code plugin. Nothing of it is copied into a project: no submodule, no vendored folder.
 
 ```bash
-# 1. Add the submodule. Do not put it in a folder ignored by .gitignore (vendor/, node_modules/...).
-git submodule add <sdlc-kit-repo-url> tools/sdlc-kit
+# Once per machine: register the marketplace
+claude plugin marketplace add AkiraTomori/my-sdlc-kit
 
-# 2. Register the marketplace and install the plugin (once per machine)
-claude plugin marketplace add ./tools/sdlc-kit
+# In the project: install the plugin for this project
 claude plugin install sdlc@sdlc-kit --scope project
 claude plugin list
 ```
@@ -41,36 +40,33 @@ claude plugin list
 Restart Claude Code, then let the setup phase do the rest:
 
 ```
-/sdlc:setup configure     copies the templates (never overwriting), asks for the decisions, opens the setup PR
-/sdlc:setup verify        checks the files, the submodule and GitHub: permission, merge method, required check
+/sdlc:setup configure     copies the templates that ship with the plugin (never overwriting), asks for the decisions, opens the setup PR
+/sdlc:setup verify        checks the files, the plugin settings and GitHub: permission, merge method, tracker labels
 /sdlc:guide               how the workflow works and what to run next
 ```
 
-`configure` runs `node tools/sdlc-kit/plugins/sdlc/scripts/init-project.mjs .`, which you can also run by hand; `verify` runs `check-setup.mjs --remote .`. Someone who joins a project later runs only `verify`.
+`configure` runs `node <plugin>/scripts/init-project.mjs .`, where `<plugin>` is the installed plugin's folder (`claude plugin list` shows it); `verify` runs `check-setup.mjs --remote .`. The project's `.claude/settings.json` names the marketplace (GitHub, branch `main`) and enables the plugin, so someone who clones the project gets the same plugin after trusting the folder, and runs only `verify`.
 
-**Project configuration.** [`sdlc.config.json`](templates/sdlc.config.json) at the project root holds what the scripts read: owner, default branch, merge method, submodule path, features root, tracker, code folders, lane B, security and UI paths, languages ([schema](plugins/sdlc/schemas/sdlc.config.schema.json)). Gates read it at the merge base, so a PR cannot loosen the rules it is checked against. A project without the file keeps working from its `AGENTS.md` table.
+**Project configuration.** [`sdlc.config.json`](plugins/sdlc/templates/sdlc.config.json) at the project root holds what the scripts read: owner, default branch, merge method, features root, tracker, code folders, lane B, security and UI paths, languages ([schema](plugins/sdlc/schemas/sdlc.config.schema.json)). A project without the file keeps working from its `AGENTS.md` table.
 
 For a new product, the first step is `/sdlc:product proposal`. An existing codebase still runs `/sdlc:scaffold` once: it records what already works and proves that CI catches a failure. For an existing codebase with a PRD and features already decided, start where your documents stop: `/sdlc:guide where are we?` reads their status lines and suggests the next step.
 
-**Cloning a project that already has the submodule:** `git clone --recurse-submodules <project-url>` (or `git submodule update --init`).
+**Updating the workflow:** `claude plugin marketplace update sdlc-kit`, then restart Claude Code. The *SDLC Artifacts Gate* downloads the kit's latest `main` on every run, so CI and the plugin follow the same branch and a kit change needs no PR in the project. Process rules live in the plugin's references, so most upgrades need no change in the project. Templates already copied into a project do not change: merge the managed region of `AGENTS.md` (`<!-- sdlc:begin -->` … `<!-- sdlc:end -->`, a short pointer to the plugin), and the PR template by hand.
 
-**Updating the workflow:**
+**Upgrading to 1.9.0:** the kit is a plugin only, and every check only warns.
 
-```bash
-git submodule update --remote tools/sdlc-kit
-git add tools/sdlc-kit && git commit -m "chore: update sdlc-kit"
-```
-
-Each project pins a commit, so updating this repository breaks no project until it upgrades on purpose. Process rules live in the plugin's references, so most upgrades need no change in the project. Templates already copied into a project do not change: merge the managed region of `AGENTS.md` (`<!-- sdlc:begin -->` … `<!-- sdlc:end -->`, a short pointer to the plugin), and the PR template by hand.
+- Moving off the submodule: `git rm <kit path>` (this also drops its entry in `.gitmodules`), point `extraKnownMarketplaces.sdlc-kit` in `.claude/settings.json` at `{ "source": "github", "repo": "AkiraTomori/my-sdlc-kit", "ref": "main" }`, replace the kit fetch step of `.github/workflows/sdlc-artifacts.yml` with the one in [the template](plugins/sdlc/templates/workflows/sdlc-artifacts.yml), and point links to the kit's references at GitHub. Then `claude plugin marketplace remove sdlc-kit`, `claude plugin marketplace add AkiraTomori/my-sdlc-kit` and reinstall `sdlc@sdlc-kit` in each project. `kitPath` in `sdlc.config.json` is now optional and unused.
+- Validators print every finding as `WARN` and exit 0; a non-zero exit only means a check could not run. `/sdlc:ship pr` reports the warnings in the PR body and goes on.
+- A needed change to an approved document, or something new, is made on the branch at hand and named at the gate or in the PR body ([Workflow Control §7](plugins/sdlc/references/workflow-control.md#7-amending-an-approved-artifact)): no going back to an earlier step, no PR only for it.
 
 **Upgrading to 1.8.0:** designs gain *§14 Existing code* and started tickets a `#### Reuse` table. Approved designs and tickets without them only get a warning; nothing has to be rewritten. A codebase with several ways to do the same work can name the one to follow in the optional `docs/conventions/patterns.md` (`/sdlc:architect conventions`).
 
-**Upgrading to 1.7.0:** reviews are stricter. Records already merged stay valid, but a PR open during the upgrade needs a new `/sdlc:review <ID> assess`, because only `Format: 2` records can bind a PR. Run `/sdlc:setup configure` to move the machine-read settings out of the `AGENTS.md` table into `sdlc.config.json`, and add `templates/workflows/security.yml` through `/sdlc:scaffold ci` (until then `check-foundation.mjs` warns).
+**Upgrading to 1.7.0:** reviews are stricter. Records already merged stay valid, but a PR open during the upgrade needs a new `/sdlc:review <ID> assess`, because only `Format: 2` records can bind a PR. Run `/sdlc:setup configure` to move the machine-read settings out of the `AGENTS.md` table into `sdlc.config.json`, and add `plugins/sdlc/templates/workflows/security.yml` through `/sdlc:scaffold ci` (until then `check-foundation.mjs` warns).
 
 <details>
 <summary>Migrating a project that used to copy the skills into its repo</summary>
 
-Older repos (Fablewelf, AskPay, DataMate, G-Scores) have `plugins/sdlc/`, `.agents/`, `.codex/`, the hook `.claude/hooks/guard-actions.cjs` and their own marketplace named like `<name>-sdlc`. Remove those when moving to the submodule, or you will have **two guards running** and **two `sdlc` plugins registering** the `/sdlc:*` commands:
+Older repos (Fablewelf, AskPay, DataMate, G-Scores) have `plugins/sdlc/`, `.agents/`, `.codex/`, the hook `.claude/hooks/guard-actions.cjs` and their own marketplace named like `<name>-sdlc`. Remove those when moving to the plugin, or you will have **two guards running** and **two `sdlc` plugins registering** the `/sdlc:*` commands:
 
 1. Delete the old `plugins/sdlc/`, `.agents/skills/`, `.claude-plugin/marketplace.json` (and `.codex/` if you do not use Codex).
 2. Remove the `hooks.PreToolUse` block pointing at `guard-actions.cjs` and the `ask` entries for push/migrate/deploy in `.claude/settings.json`. The plugin hook covers them.
@@ -116,7 +112,7 @@ These are skill invocations in Claude Code, not shell commands. A feature ID loo
 
 | Phase | Steps |
 |---|---|
-| Setup | `configure`: `sdlc.config.json`, `AGENTS.md`, ignore rules on `chore/setup` · `verify`: files, submodule pin, permission, merge method, tracker labels |
+| Setup | `configure`: `sdlc.config.json`, `AGENTS.md`, ignore rules on `chore/setup` · `verify`: files, plugin settings, permission, merge method, tracker labels |
 | Product | `proposal`: problem with evidence, 2–4 options (`OPT-`) screened and compared, one chosen · `prd`: goals `G-`, journeys `UJ-`, requirements `REQ-`, quality `QR-`, constraints `CON-`, metrics `SC-` · `catalog`: outcome-shaped features `FEAT-`, coverage, dependencies, order · `check` |
 | Architect | `domain`: language, invariants `INV-`, Blueprint set · `system`: drivers `DRV-`, ADRs, quality scenarios `QS-`, fitness functions `FF-` · `stack`: choices `STK-` with ≥ 2 candidates · `data` · `ui`: tokens, component states, prototype · `conventions`: rules `CV-` · `tests`: checks `CHK-`, final blueprint check |
 | Scaffold | `runtime`: layout, toolchain, services, verified commands · `tests`: harness per scaffold obligation, deliberate failure fails, restore passes · `ci`: verify job and PR-time `CHK-`s in CI, secret and dependency scans, required checks read back, enforcement proof on the draft PR, **owner approves and merges** |
@@ -182,32 +178,31 @@ REQ / UJ ─► FR / BR / NFR ─► AC ─► operation / data change / screen 
 ```
 
 ```bash
-node tools/sdlc-kit/plugins/sdlc/scripts/check-foundation.mjs .                       # before each product/architect/scaffold gate
-node tools/sdlc-kit/plugins/sdlc/scripts/check-foundation.mjs --complete .            # at /sdlc:architect tests
-node tools/sdlc-kit/plugins/sdlc/scripts/check-spec.mjs docs/features                 # before each spec gate
-node tools/sdlc-kit/plugins/sdlc/scripts/check-spec.mjs --complete docs/features/FEAT-003-x   # at /sdlc:spec FEAT-003 check
-node tools/sdlc-kit/plugins/sdlc/scripts/check-evidence.mjs .                         # review and acceptance records
-node tools/sdlc-kit/plugins/sdlc/scripts/check-status.mjs .                           # ticket states vs evidence; each feature's stage
-node tools/sdlc-kit/plugins/sdlc/scripts/check-baseline.mjs --item FEAT-003-T02 .     # entry check on origin/main (also --blueprint, or none for spec)
-node tools/sdlc-kit/plugins/sdlc/scripts/check-tracker.mjs .                          # github tracker: issues match tickets.md (needs gh)
-node tools/sdlc-kit/plugins/sdlc/scripts/check-lane.mjs --base origin/main --head HEAD --branch fix/x --body-file pr.md .   # lane A stays lane A (ship pr runs it)
-node tools/sdlc-kit/plugins/sdlc/scripts/check-setup.mjs --remote .                   # config, templates, submodule, GitHub settings (needs gh)
-node tools/sdlc-kit/plugins/sdlc/scripts/check-artifacts.mjs .                        # all of them, over every feature
+node <plugin>/scripts/check-foundation.mjs .                       # before each product/architect/scaffold gate
+node <plugin>/scripts/check-foundation.mjs --complete .            # at /sdlc:architect tests
+node <plugin>/scripts/check-spec.mjs docs/features                 # before each spec gate
+node <plugin>/scripts/check-spec.mjs --complete docs/features/FEAT-003-x   # at /sdlc:spec FEAT-003 check
+node <plugin>/scripts/check-evidence.mjs .                         # review and acceptance records
+node <plugin>/scripts/check-status.mjs .                           # ticket states vs evidence; each feature's stage
+node <plugin>/scripts/check-baseline.mjs --item FEAT-003-T02 .     # entry check on origin/main (also --blueprint, or none for spec)
+node <plugin>/scripts/check-tracker.mjs .                          # github tracker: issues match tickets.md (needs gh)
+node <plugin>/scripts/check-lane.mjs --base origin/main --head HEAD --branch fix/x --body-file pr.md .   # lane A stays lane A (ship pr runs it)
+node <plugin>/scripts/check-setup.mjs --remote .                   # config, templates, plugin settings, GitHub settings (needs gh)
+node <plugin>/scripts/check-artifacts.mjs .                        # all of them, over every feature
 ```
 
 Worked examples: a project in [`tests/fixtures/project/`](tests/fixtures/project/) and a feature in [`tests/fixtures/features/FEAT-001-password-reset/`](tests/fixtures/features/FEAT-001-password-reset/).
 
 ### CI
 
-CI does what CI does: build, test and scan. `/sdlc:scaffold ci` sets up the project's verify job and the [secret and dependency scans](templates/workflows/security.yml). The *SDLC Artifacts Gate* ([workflow](templates/workflows/sdlc-artifacts.yml), installed by `/sdlc:setup`) also reads the documents, IDs, approvals, commit subjects, lanes and review records, but it only **reports**: warnings and a job summary, never a red check.
+CI does what CI does: build, test and scan. `/sdlc:scaffold ci` sets up the project's verify job and the [secret and dependency scans](plugins/sdlc/templates/workflows/security.yml). The *SDLC Artifacts Gate* ([workflow](plugins/sdlc/templates/workflows/sdlc-artifacts.yml), installed by `/sdlc:setup`) also reads the documents, IDs, approvals, commit subjects, lanes and review records, but it only **reports**: warnings and a job summary, never a red check.
 
-What can stop you runs on your machine, when a step runs:
+Nothing stops you: every validator only reports, locally and in CI. Findings are printed as `WARN` and the exit code is 0; a non-zero exit only means a check could not run.
 
-- **While writing:** the step that owns a document runs its validator before committing and fixes everything in one pass: one commit, no chain of fix-ups. A warning found later waits for the next change to that document.
-- **Before a PR:** `/sdlc:ship <ID> pr` runs `check-artifacts.mjs --base origin/main --head HEAD --branch "$(git branch --show-current)" .` It stops on code without a bound review, on a lane B path in a lane A branch and on a broken `sdlc.config.json`. Everything about the documents is a warning.
-- **Review binding:** the item's latest review record says *ready for PR*, its reviewed SHA is an ancestor of the head, and later commits add only evidence records (Markdown changes only warn). Other changes need a delta review or an owner waiver record.
-
-**Upgrading a project that already has the workflow:** the pinned kit decides, so after bumping the submodule the check stays green, required or not. Copy the new file when convenient.
+- **While writing:** the step that owns a document runs its validator and fixes what it can in one pass; the rest is listed at the gate. A warning found later waits for the next change to that document.
+- **Before a PR:** `/sdlc:ship <ID> pr` runs `check-artifacts.mjs --base origin/main --head HEAD --branch "$(git branch --show-current)" .` and puts the warnings in the PR body: code without a bound review, a lane B path in a lane A branch, a broken `sdlc.config.json`, document problems.
+- **Review binding:** the item's latest review record says *ready for PR* and its reviewed SHA is an ancestor of the head. Code changed after it warns that a delta review would be worth it; changes outside the code folders (documents, settings) warn more quietly.
+- **Changing things mid-way:** a fix to an approved document, or something new, goes on the branch at hand and is named at the gate or in the PR body ([Workflow Control §7](plugins/sdlc/references/workflow-control.md#7-amending-an-approved-artifact)).
 
 ## Guard (`guard-actions.mjs`)
 
@@ -253,7 +248,7 @@ plugins/sdlc/
   schemas/       sdlc.config.schema.json
   scripts/       init-project.mjs, check-setup.mjs, config.mjs (sdlc.config.json), check-foundation.mjs, check-spec.mjs, check-evidence.mjs, check-status.mjs, check-artifacts.mjs (all, before a PR), check-baseline.mjs (entry checks on origin/main), check-tracker.mjs (GitHub issues vs tickets.md), check-lane.mjs (stage 0 on the PR: lane A stays lane A)
   hooks/         guard-actions.mjs + hooks.json (PreToolUse for Bash)
-templates/       sdlc.config.json, AGENTS.md, AGENTS.scoped.md, CLAUDE.md, settings.json,
+  templates/     sdlc.config.json, AGENTS.md, AGENTS.scoped.md, CLAUDE.md, settings.json,
                  pull_request_template.md, test-strategy.md, workflows/ (sdlc-artifacts.yml, security.yml) to copy into a project
 .github/         this repository's own CI (npm test on Node 18 and 22)
 .agents/         verbatim mirror of the skills (+ index README) and references, to browse the workflow

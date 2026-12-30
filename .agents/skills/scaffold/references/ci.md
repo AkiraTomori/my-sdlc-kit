@@ -14,7 +14,7 @@
 **Must read**
 - `environment.md` §2 and §4; `test-strategy.md` §7–§8 (which checks run on PR, nightly, release).
 - Existing workflows and the default branch's ruleset or branch protection.
-- `templates/workflows/security.yml` from sdlc-kit.
+- `<plugin>/templates/workflows/security.yml`.
 
 ## 3. Applicability
 
@@ -35,7 +35,7 @@ Always applies.
 - [ ] *Secret scan*, *Dependency scan* and the verify job are required on the default branch (read back, not assumed).
 - [ ] §6 shows the deliberate failure failing and the restoration passing, on the same required check, with run links.
 - [ ] The PR head is the restored snapshot, and its required checks passed on that head.
-- [ ] `check-foundation.mjs` reports no error and no missing-scan warning with `environment.md` set to Approved (check before the final write).
+- [ ] `check-foundation.mjs` has run with `environment.md` set to Approved (before the final write); its warnings, a missing scan included, are fixed or listed at the gate.
 
 ## 6. Gate
 
