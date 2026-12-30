@@ -2,8 +2,9 @@
   "extraKnownMarketplaces": {
     "sdlc-kit": {
       "source": {
-        "source": "directory",
-        "path": "./tools/sdlc-kit"
+        "source": "github",
+        "repo": "AkiraTomori/my-sdlc-kit",
+        "ref": "main"
       }
     }
   },

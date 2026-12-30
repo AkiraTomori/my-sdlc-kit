@@ -53,10 +53,12 @@ Workflow steps check prerequisites, run named parts of capability skills and sto
 - `skills/<name>/SKILL.md`: ten workflow skills (`guide`, `setup`, `product`, `architect`, `scaffold`, `spec`, `plan`, `build`, `review`, `ship`), twenty-two capability skills (two imported, with `UPSTREAM.md`); some carry `references/` and `assets/` they load on demand.
 - `references/`: the process: lanes and stages, workflow control, git publication, work items and evidence, project content, IDs and traceability, artifact layout, writing `AGENTS.md`.
 - `scripts/check-foundation.mjs` and `scripts/check-spec.mjs`: validators for the product/architecture documents and for a feature's specification set (Node >= 18, no dependencies).
+- `templates/`: the project files `/sdlc:setup configure` copies (`sdlc.config.json`, `AGENTS.md`, `CLAUDE.md`, Claude settings, PR template, workflows, test strategy).
 - `scripts/init-project.mjs`, `scripts/check-setup.mjs`, `scripts/config.mjs`, `schemas/sdlc.config.schema.json`: copy the templates, verify a setup, and define `sdlc.config.json`.
+- Every validator only reports: findings are warnings and the exit code is 0.
 - `hooks/hooks.json` + `hooks/guard-actions.mjs`: a `PreToolUse` guard for Bash, active whenever the plugin is enabled. Needs Node.js. It is a best-effort backstop, not a security boundary.
 
-Installation is required before the namespaced slash commands exist. See the repository root README for the submodule setup.
+Installation is required before the namespaced slash commands exist. See the repository root README for how to install it.
 
 ## Workflow discipline
 

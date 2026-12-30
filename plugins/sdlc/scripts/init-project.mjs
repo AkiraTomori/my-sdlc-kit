@@ -1,16 +1,17 @@
 #!/usr/bin/env node
 // Copy the project templates of sdlc-kit into a project: the mechanical part of /sdlc:setup configure.
-// Usage: node init-project.mjs [--dry-run] <project-root>     (run it from the submodule: <kit>/plugins/sdlc/scripts/)
+// Usage: node <plugin>/scripts/init-project.mjs [--dry-run] <project-root>   (<plugin>: the installed sdlc plugin's folder)
 // It never overwrites: an existing file is reported as "kept" and merged by hand. .gitignore only gains missing lines.
-// The submodule path and the default branch are filled in; every other <...> is a decision left to the owner.
+// The default branch is filled in; every other <...> is a decision left to the owner.
 // Exit code 1 on error, 2 on bad usage. No dependencies; Node >= 18.
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, sep } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const KIT = fileURLToPath(new URL('../../../', import.meta.url));
+// The templates ship inside the plugin, so the installed plugin is enough.
+const PLUGIN = fileURLToPath(new URL('../', import.meta.url));
 
 /** Template → destination. */
 export const FILES = [
@@ -38,16 +39,12 @@ function defaultBranch(root) {
   return 'main';
 }
 
-export function initProject(root, { kit = KIT, dryRun = false } = {}) {
-  const templates = join(kit, 'templates');
-  if (!existsSync(templates)) throw new Error('templates/ not found: run this script from the sdlc-kit submodule, not from the installed plugin');
-  const kitPath = relative(realpathSync(root), realpathSync(kit)).split(sep).join('/');
-  if (!kitPath || kitPath.startsWith('..')) throw new Error('sdlc-kit is not inside the project: add it as a submodule first (git submodule add <url> tools/sdlc-kit)');
+export function initProject(root, { plugin = PLUGIN, dryRun = false } = {}) {
+  const templates = join(plugin, 'templates');
+  if (!existsSync(templates)) throw new Error(`templates/ not found in ${plugin}: reinstall the sdlc plugin`);
   const branch = defaultBranch(root);
   const fill = (text) =>
     text
-      .replaceAll('<tools/sdlc-kit>', kitPath)
-      .replaceAll('tools/sdlc-kit', kitPath)
       .replaceAll('<default-branch>', branch)
       .replace(/^( {4}branches: )\[main\]$/m, `$1[${JSON.stringify(branch)}]`);
   const out = [];
@@ -69,7 +66,7 @@ export function initProject(root, { kit = KIT, dryRun = false } = {}) {
   const missing = IGNORES.filter((l) => !lines.has(l));
   if (missing.length && !dryRun) writeFileSync(ignorePath, `${current}${current && !current.endsWith('\n') ? '\n' : ''}${missing.join('\n')}\n`);
   out.push({ path: '.gitignore', action: missing.length ? `added ${missing.join(' ')}` : 'kept' });
-  return { kitPath, branch, files: out };
+  return { branch, files: out };
 }
 
 function main(argv) {
@@ -80,8 +77,8 @@ function main(argv) {
     return 2;
   }
   try {
-    const { kitPath, branch, files } = initProject(pos[0], { dryRun });
-    console.log(`INFO  sdlc-kit at ${kitPath}, default branch ${branch}${dryRun ? ' (dry run: nothing written)' : ''}`);
+    const { branch, files } = initProject(pos[0], { dryRun });
+    console.log(`INFO  default branch ${branch}${dryRun ? ' (dry run: nothing written)' : ''}`);
     for (const f of files) console.log(`${f.action === 'kept' ? 'KEPT ' : 'WRITE'} ${f.path}${f.action.startsWith('added') ? ` (${f.action})` : ''}`);
     if (files.some((f) => f.action === 'kept')) console.log('INFO  kept files were not changed: compare them with the templates and merge by hand');
     return 0;

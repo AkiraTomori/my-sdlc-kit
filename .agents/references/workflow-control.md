@@ -17,6 +17,8 @@ A workflow step is invoked as:
 - `<step>` is one of the steps listed in the skill's **Steps** table.
 - One invocation runs **one** step. Never run a second step, even when it looks obvious.
 - If the input does not match the accepted form, print the accepted form and the list of steps, change nothing, and stop.
+- `<plugin>` in a command is the folder of the installed `sdlc` plugin, the one holding `skills/`, `references/`, `scripts/` and `templates/` (`claude plugin list` shows where `sdlc@sdlc-kit` is read from). The kit is never part of the project.
+- The validators (`<plugin>/scripts/check-*.mjs`) only report: every finding is a warning and they exit 0. A step reports their output at its gate and goes on; the owner decides what to fix. A non-zero exit means the check could not run (bad usage, a missing folder, GitHub or the remote unreadable): say so; it is never a pass.
 
 ## 2. The step contract
 
@@ -75,7 +77,13 @@ When the result is *blocked*, `Next` is the command that resolves the blocker, o
 
 ## 7. Amending an approved artifact
 
-When later work shows that an approved artifact is wrong or incomplete:
+**Fix it where you are.** When work in progress shows that an approved document needs a change, or that something new must be added, make the change on the branch at hand, inside whatever step is running, and let it ride in that branch's PR. Never go back to an earlier branch or open a PR only for it.
+
+- **Small** (a wording or typo fix, a corrected fact, a clarification, anything that alters no acceptance criterion, rule, contract or scope): edit it and name it in the exit report and the PR body (*file, section, what changed*). No stop, no extra step, no new gate; the approval stands.
+- **Larger** (a new or changed requirement, rule, contract, data change, screen or scope): name it at the current step's gate as an amendment (*file, section, what changed and why*), keep existing IDs, add new IDs for new obligations, and mark withdrawn ones `Withdrawn YYYY-MM-DD: <reason>`. The owner's approval at that gate covers the amendment too; it still lands in the current PR.
+- When unsure which it is, ask the owner in one line and follow the answer.
+
+The owner may instead ask for the full route below, for a change big enough to deserve its own pass:
 
 1. Stop the dependent work. Name the approved artifact, the exact section, and why it must change.
 2. List every downstream artifact that depends on the changed IDs (use the coverage tables).
@@ -86,7 +94,7 @@ Possible staleness is detected, not remembered. These are **warnings**: they blo
 - an Approved `spec.md` records `Basis:`, a fingerprint of its catalog entry and the PRD entries it claims; `check-foundation.mjs` warns when they change. If the spec still holds, set `Basis:` to the new value; its approval stands;
 - a document approved before one it builds on was last approved: foundation documents (`check-foundation.mjs`), the spec set (`check-spec.mjs`), `design.md` and `tickets.md` (`check-status.mjs`).
 
-Never edit an approved upstream artifact from inside a downstream step to make the downstream step fit.
+Never change what an approved upstream artifact requires silently, just to make a downstream step fit: every amendment is named at a gate or in the PR body.
 
 ## 8. Sessions, markers and handoff
 

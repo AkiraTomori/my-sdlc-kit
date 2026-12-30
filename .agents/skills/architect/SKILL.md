@@ -50,8 +50,8 @@ Order is fixed. `domain`, `stack`, `conventions` and `tests` always apply. `syst
 1. **Trace every decision.** A choice that no `DRV-`, `REQ-`, `QR-` or `CON-` needs is not made. A driver that no decision addresses is a gap.
 2. **Compare before choosing.** Every consequential choice compares at least two viable options, or states why only one survives the hard constraints.
 3. **Facts are checked.** Versions, support windows, licences and limits of a technology are looked up when a tool for it exists, with the date checked; otherwise they are marked *unverified* and cannot decide a choice alone.
-4. **Upstream is read-only.** A step that finds a product problem stops and sends it back to `/sdlc:product` as an amendment.
-5. **Validate before the gate.** Run `node <sdlc-kit>/plugins/sdlc/scripts/check-foundation.mjs <project-root>` and report its real output.
+4. **Upstream changes are named.** A step that finds a product problem fixes it on the branch at hand and names it at its gate as an amendment ([Workflow Control §7](../../references/workflow-control.md#7-amending-an-approved-artifact)).
+5. **Validate before the gate.** Run `node <plugin>/scripts/check-foundation.mjs <project-root>` and report its real output.
 6. **One phase, one branch.** Every step commits on `docs/architecture`, branched from the default branch once the product PR is merged (`check-baseline.mjs --product`). Its PR is opened after `tests` is approved and must be merged before `/sdlc:scaffold runtime`.
 7. **Design is not provisioning.** No repositories, cloud resources, accounts, installs or paid services are created. Building the codebase foundation is the next phase, [scaffold](../scaffold/SKILL.md).
 

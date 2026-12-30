@@ -10,7 +10,7 @@ Use when *Project settings* say `Tracker: local`. `tickets.md` in Git is the who
 | A ticket's current State while it is being built | `tickets.md` on the ticket's branch (`IN-PROGRESS`, `IN-REVIEW`, then `DONE` in its PR) |
 | What is delivered | `tickets.md` on the refreshed default branch: `DONE` there means the ticket's PR merged |
 | Review and acceptance evidence | the feature's `reviews/` and `acceptance.md` |
-| Each feature's stage and every ticket's State, checked against evidence | `node <sdlc-kit>/plugins/sdlc/scripts/check-status.mjs .` |
+| Each feature's stage and every ticket's State, checked against evidence | `node <plugin>/scripts/check-status.mjs .` |
 
 ## Working rules
 

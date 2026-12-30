@@ -23,9 +23,9 @@ Load only what the task needs; expand when the last column holds.
 | Task | Read | Inspect | Normally skip | Expand when |
 |---|---|---|---|---|
 | Foundation: product | Everything the owner supplied; earlier approved product documents | Existing product docs and README | Code | A direction or target is undecided: `/sdlc:grill` |
-| Foundation: architect | `PRD.md`, `catalog.md`, every approved earlier blueprint document and ADR | Existing toolchain and code, as *observed* | Feature specs | A product gap: stop, amend via `/sdlc:product` |
+| Foundation: architect | `PRD.md`, `catalog.md`, every approved earlier blueprint document and ADR | Existing toolchain and code, as *observed* | Feature specs | A product gap: amend it on the branch at hand, named at the gate |
 | Spec: behavior | Product requirements claimed; glossary; the project's invariants (`AGENTS.md`, domain model); adjacent features' `spec.md` §4–§6 | Current code path only to record observed behavior | Contracts, schema, UI | A term or lifecycle is unclear: domain model or `/sdlc:grill` |
-| Spec: api / data / ui | Approved upstream artifacts of the feature; `<docs/contracts>/README.md` / schema source / `<docs/ui>/README.md` | Existing operations, schema and screens the feature touches | Unrelated features | An upstream artifact is wrong: stop, amend the owning step |
+| Spec: api / data / ui | Approved upstream artifacts of the feature; `<docs/contracts>/README.md` / schema source / `<docs/ui>/README.md` | Existing operations, schema and screens the feature touches | Unrelated features | An upstream artifact is wrong: amend it on the branch at hand, named at the gate |
 | Bug fix, flaky test | The failing test; the related `design.md` §4, §6; conventions; the issue | Failing code path, log or trace | Product documents, other features | The fix changes behavior, a contract or the schema (then lane B) |
 | UI change | `docs/ui/README.md`; frontend conventions; `design.md` §6, §8 | Feature folder, tests, locales | Backend conventions | New screen or flow: read `spec.md` |
 | Backend change | Backend conventions; `design.md` §4–§7; invariants | Module, contracts, migrations, tests | UI documents | Data semantics change: ADRs and target schema |

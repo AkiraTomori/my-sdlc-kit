@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Validate the product and architecture documents produced by /sdlc:product and /sdlc:architect.
 // Usage: node check-foundation.mjs [--complete] <project-root>
-// Exit code 1 when any error is found. No dependencies; Node >= 18.
+// Findings are printed as warnings and never fail (exit 0); 1 only without a docs/ folder. No dependencies; Node >= 18.
 
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -550,11 +550,11 @@ function main(argv) {
     return 1;
   }
   const { errors, warnings, info } = checkFoundation(root, { complete });
-  for (const e of errors) console.log(`ERROR ${e}`);
+  for (const e of errors) console.log(`WARN  ${e}`);
   for (const w of warnings) console.log(`WARN  ${w}`);
   for (const i of info) console.log(`INFO  ${i}`);
   if (errors.length === 0) console.log('OK    foundation');
-  return errors.length ? 1 : 0;
+  return 0;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {

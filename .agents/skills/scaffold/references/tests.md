@@ -37,7 +37,7 @@ For each scaffold obligation, in the order of §8 risk:
 - [ ] Every proof shows a deliberate assertion failure failing and its restoration passing.
 - [ ] Every `CHK-` that runs on PR is runnable by a §4 harness (or is a CI-only check for the `ci` step).
 - [ ] The deliberate failure is not committed in its failing state.
-- [ ] `check-foundation.mjs` reports no error.
+- [ ] `check-foundation.mjs` has run; its warnings are fixed or listed at the gate.
 
 ## 6. Gate
 

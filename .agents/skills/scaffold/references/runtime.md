@@ -26,7 +26,7 @@ Always applies. On an existing codebase, record what is there and change only wh
 
 ## 4. Procedure
 
-1. **Layout.** One folder per unit from the building blocks, named per the conventions. Add a scoped `AGENTS.md` (from `templates/AGENTS.scoped.md`) only where a unit has rules of its own.
+1. **Layout.** One folder per unit from the building blocks, named per the conventions. Add a scoped `AGENTS.md` (from `<plugin>/templates/AGENTS.scoped.md`) only where a unit has rules of its own.
 2. **Runtime.** Toolchain and dependencies at the versions in `tech-stack.md`, lockfiles committed, the smallest code that proves each unit starts (a health endpoint, an empty page). Environment variables are documented by name in `.env.example`; `.env` stays ignored.
 3. **Services.** Development and test services from the blueprint (database, queue, mail catcher…), each with one start command and an isolation rule for tests. A schema baseline only as `database-design.md` defines it; no feature tables.
 4. **Commands.** Run each command on a clean checkout: setup, run, inner loop (one file), verify (the final gate: build, lint, typecheck and tests as they exist now). Record command, SHA and result in §2. A command that has not run is not recorded.
@@ -39,7 +39,7 @@ Always applies. On an existing codebase, record what is there and change only wh
 - [ ] Every command in §2 ran on a clean checkout at the recorded SHA and passed.
 - [ ] No secret in the repository, the commands or `environment.md`.
 - [ ] No product behavior beyond what proves the runtime.
-- [ ] `check-foundation.mjs` reports no error for `environment.md` (gaps in §4–§6 are reported as INFO until later steps).
+- [ ] `check-foundation.mjs` has run; its warnings for `environment.md` are fixed or listed at the gate (gaps in §4–§6 are reported as INFO until later steps).
 
 ## 6. Gate
 

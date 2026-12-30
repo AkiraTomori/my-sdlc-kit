@@ -7,7 +7,7 @@ A verbatim mirror of [`plugins/sdlc/skills/`](../../plugins/sdlc/skills/) for a 
 | Group | Skill | Purpose | Invocation |
 | --- | --- | --- | --- |
 | Workflow | [guide](guide/SKILL.md) | Explain the workflow, a step, or where the project stands; suggests the next command (read-only) | Automatic or manual |
-| Workflow | [setup](setup/SKILL.md) | `configure` (config file, instructions, CI gate from templates) → `verify` (files, submodule, GitHub settings; also for someone joining) | **Manual only** |
+| Workflow | [setup](setup/SKILL.md) | `configure` (config file, instructions, CI gate from templates) → `verify` (files, plugin settings, GitHub settings; also for someone joining) | **Manual only** |
 | Workflow | [product](product/SKILL.md) | Proposal (options → one direction), PRD and feature catalog, each gated | **Manual only** |
 | Workflow | [architect](architect/SKILL.md) | Domain, system + ADRs, stack, data, global UI + prototype, conventions, test strategy, each gated | **Manual only** |
 | Workflow | [scaffold](scaffold/SKILL.md) | Runtime → test harnesses → required CI with proof that it fails on a deliberate failure; `docs/environment.md` | **Manual only** |

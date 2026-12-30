@@ -12,7 +12,7 @@
 // table's Issue column; that issue is a sub-issue of the ticket's, titled "<TASK-ID>: ", labelled feature:<FEAT-NNN>
 // and status:todo|done|cancelled, open while TODO, closed as completed once DONE, as not planned once CANCELLED.
 // A sub-issue titled "<TICKET-ID>-K…" that no task names is an error.
-// Exit codes: 0 consistent, 1 inconsistent, 2 bad usage, 3 blocked (gh missing, unauthenticated, no access).
+// Exit codes: 0 checked (differences are printed as warnings), 2 bad usage, 3 not checked (gh missing, unauthenticated, no access).
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -177,10 +177,10 @@ export function main(argv, { view, subIssues } = {}) {
   const [root, featuresRel = featuresRoot(root).path] = pos;
   try {
     const { errors, warnings } = checkTracker(join(root, featuresRel), view ?? makeGh(root, repo), subIssues ?? makeSubIssues(root, repo));
-    for (const e of errors) console.log(`ERROR ${e}`);
+    for (const e of errors) console.log(`WARN  ${e}`);
     for (const w of warnings) console.log(`WARN  ${w}`);
     if (!errors.length) console.log('OK    tracker matches tickets.md');
-    return errors.length ? 1 : 0;
+    return 0;
   } catch (err) {
     if (err instanceof Blocked) {
       console.log(`BLOCKED ${err.message}`);

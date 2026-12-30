@@ -11,9 +11,9 @@ function markdown(dir) {
   for (const entry of readdirSync(dir)) {
     const p = join(dir, entry);
     if (statSync(p).isDirectory()) {
-      // Templates in assets/ link to files of the future project, not to the plugin.
+      // Templates in assets/ and templates/ link to files of the future project, not to the plugin.
       // Imported skills (with UPSTREAM.md) keep their upstream text; only UPSTREAM.md itself is checked.
-      if (entry === 'assets') continue;
+      if (entry === 'assets' || entry === 'templates') continue;
       if (existsSync(join(p, 'UPSTREAM.md'))) out.push(join(p, 'UPSTREAM.md'));
       else out.push(...markdown(p));
     } else if (entry.endsWith('.md')) out.push(p);

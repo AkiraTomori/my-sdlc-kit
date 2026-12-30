@@ -14,7 +14,7 @@ Every artifact in the feature folder, the contract operations listed in `api.md`
 
 ## 3. Procedure
 
-1. Run `node <sdlc-kit>/plugins/sdlc/scripts/check-spec.mjs <feature-folder>` and report its full output. If Node is not available, perform its checks by hand and say so.
+1. Run `node <plugin>/scripts/check-spec.mjs <feature-folder>` and report its full output. If Node is not available, perform its checks by hand and say so.
 2. Check what the validator cannot:
    - **Terminology:** each domain term means the same thing in every artifact and matches the glossary.
    - **Outcome agreement:** for each AC with several layer tags, its outcome is the same in every artifact (e.g. the refusal in `spec.md`, the error type in `api.md`, the state in `ui.md`, the invariant in `data-impact.md`).

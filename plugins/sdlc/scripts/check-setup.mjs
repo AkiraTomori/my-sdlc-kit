@@ -1,17 +1,17 @@
 #!/usr/bin/env node
 // Verify that a project is set up for sdlc-kit: the check behind /sdlc:setup verify. Read-only.
 // Usage: node check-setup.mjs [--remote] <project-root>
-//   Local: sdlc.config.json is valid; the kit is a checked-out submodule at kitPath; AGENTS.md, CLAUDE.md, the
-//   Claude settings and the PR template exist and agree with the config; private files are ignored
+//   Local: sdlc.config.json is valid; AGENTS.md, CLAUDE.md, the Claude settings (the sdlc-kit marketplace and the
+//   enabled plugin) and the PR template exist and agree with the config; a leftover sdlc-kit submodule warns; private files are ignored
 //   and untracked.
 //   --remote also reads GitHub with `gh`: the default branch, the merge method, your permission
 //   and, with the github tracker, issues and status labels.
-// Exit codes: 0 ready, 1 not ready, 2 bad usage, 3 blocked (GitHub could not be read; never a pass).
+// Exit codes: 0 checked (problems are printed as warnings), 2 bad usage, 3 GitHub could not be read (not checked).
 // No dependencies; Node >= 18 and git.
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { join, posix } from 'node:path';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { CONFIG_FILE, loadConfig } from './config.mjs';
 
@@ -37,19 +37,15 @@ export function checkLocal(root) {
   errors.push(...bad.map((e) => `${CONFIG_FILE}: ${e}`));
   if (bad.length) return { errors, warnings, config: null };
 
-  // The kit: a submodule, checked out at the commit the project pins.
-  const link = git('ls-files', '-s', '--', config.kitPath);
-  if (!link?.startsWith('160000 ')) errors.push(`${config.kitPath} is not a submodule in the index (git submodule add <url> ${config.kitPath})`);
-  else {
-    const head = existsSync(join(root, config.kitPath, 'plugins')) ? git('-C', config.kitPath, 'rev-parse', 'HEAD') : null;
-    if (!head) errors.push(`${config.kitPath} is not checked out: git submodule update --init -- ${config.kitPath}`);
-    else if (head !== link.split(/\s+/)[1]) errors.push(`${config.kitPath} is at ${head.slice(0, 7)} but the project pins ${link.split(/\s+/)[1].slice(0, 7)}: git submodule update -- ${config.kitPath}, or commit the new pin`);
-  }
+  // The kit is a plugin, not part of the project. A submodule left from an older setup still works but drifts.
+  const gitmodules = read('.gitmodules') ?? '';
+  const vendored = [...gitmodules.matchAll(/^\s*path\s*=\s*(\S+)/gm)].map((m) => m[1]).filter((p) => /sdlc-kit/.test(p) || p === config.kitPath);
+  for (const p of vendored) warnings.push(`${p} is a git submodule: sdlc-kit is installed as a plugin now; remove it (git rm ${p}) and point .claude/settings.json at the GitHub marketplace`);
 
   const agents = read('AGENTS.md');
   if (agents === null) errors.push('AGENTS.md is missing');
   else {
-    if (!agents.includes('<!-- sdlc:begin -->') || !agents.includes('<!-- sdlc:end -->')) errors.push('AGENTS.md has no sdlc:begin/sdlc:end region (templates/AGENTS.md)');
+    if (!agents.includes('<!-- sdlc:begin -->') || !agents.includes('<!-- sdlc:end -->')) warnings.push('AGENTS.md has no sdlc:begin/sdlc:end region (templates/AGENTS.md): upgrades cannot tell the managed part apart');
     const left = [...uncomment(agents).matchAll(/<[A-Za-z][^<>\n]*>/g)].map((m) => m[0]);
     if (left.length) errors.push(`AGENTS.md still has placeholders: ${left.slice(0, 4).join(', ')}${left.length > 4 ? `, … (${left.length})` : ''}`);
     for (const row of ['Code folders', 'Lane B paths', 'Features root', 'Tracker', 'Merge method']) {
@@ -66,8 +62,9 @@ export function checkLocal(root) {
   }
   if (!settings) errors.push('.claude/settings.json is missing or empty');
   else {
-    const path = settings.extraKnownMarketplaces?.['sdlc-kit']?.source?.path;
-    if (!path || posix.normalize(path) !== posix.normalize(config.kitPath)) errors.push(`.claude/settings.json: extraKnownMarketplaces.sdlc-kit must point at ./${config.kitPath}`);
+    const source = settings.extraKnownMarketplaces?.['sdlc-kit']?.source;
+    if (!source?.source) errors.push('.claude/settings.json: extraKnownMarketplaces.sdlc-kit is missing (templates/settings.json)');
+    else if (source.source === 'directory') warnings.push(`.claude/settings.json: the sdlc-kit marketplace is the local folder ${source.path}; a fresh clone does not have it, use the GitHub source (templates/settings.json)`);
     if (settings.enabledPlugins?.['sdlc@sdlc-kit'] !== true) errors.push('.claude/settings.json does not enable sdlc@sdlc-kit');
   }
   if (read('.github/pull_request_template.md') === null) errors.push('.github/pull_request_template.md is missing');
@@ -131,11 +128,14 @@ export function main(argv, gh = ghJson) {
       blocked = err.message;
     }
   }
-  for (const e of errors) console.log(`ERROR ${e}`);
+  for (const e of errors) console.log(`WARN  ${e}`);
   for (const w of warnings) console.log(`WARN  ${w}`);
   if (blocked) console.log(`BLOCKED GitHub could not be checked: ${blocked}`);
   if (!remote) console.log('INFO  GitHub not checked (use --remote)');
-  if (errors.length) return 1;
+  if (errors.length) {
+    console.log(`INFO  ${errors.length} setup problem(s) above: fix them when convenient; nothing is blocked`);
+    return 0;
+  }
   if (blocked) return 3;
   console.log('OK    setup');
   return 0;

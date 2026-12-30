@@ -97,7 +97,7 @@ test('an approved document counts only once it is merged', () => {
     s.write('docs/environment.md', s.envText);
     s.commit('environment approved, on a branch only');
     const r = s.out([]);
-    assert.equal(r.code, 1);
+    assert.equal(r.code, 0);
     assert.match(r.out, /environment.md is not on the baseline: merge the scaffold PR first/);
     s.merge('scaffold PR merged');
     assert.equal(s.out([]).code, 0);
@@ -147,12 +147,12 @@ test('architect starts only from a merged, approved product phase', () => {
     s.write('docs/features/catalog.md', catalog.replace(/^> \*\*Status:.*$/m, '> **Status:** Draft'));
     s.merge('product with a draft catalog');
     let r = s.out(['--product']);
-    assert.equal(r.code, 1);
+    assert.equal(r.code, 0);
     assert.match(r.out, /docs\/features\/catalog\.md \(feature catalog\) is not Approved on the baseline/);
-    assert.match(r.out, /^NOT READY architect/m);
+    assert.match(r.out, /^WARN  architect: 1 entry condition\(s\) not met/m);
     s.write('docs/features/catalog.md', catalog);
     s.commit('catalog approved on the branch only');
-    assert.equal(s.out(['--product']).code, 1, 'an approval on a branch does not count');
+    assert.equal(s.out(['--product']).code, 0, 'an approval on a branch does not count');
     s.merge('product PR merged');
     r = s.out(['--product']);
     assert.equal(r.code, 0, r.out);
@@ -171,12 +171,12 @@ test('build needs the spec set, design and tickets merged, and always takes a ti
     s.write(`${FEAT}/tickets.md`, tickets('READY', 'BLOCKED'));
     s.commit('spec, design and tickets, not merged');
     const r = s.out(['--item', 'FEAT-001-T01']);
-    assert.equal(r.code, 1);
+    assert.equal(r.code, 0);
     assert.match(r.out, /FEAT-001: no feature folder on the baseline/);
     s.merge('spec and plan PR merged');
     assert.equal(s.out(['--item', 'FEAT-001-T01']).code, 0);
     const whole = s.out(['--item', 'FEAT-001']);
-    assert.equal(whole.code, 1);
+    assert.equal(whole.code, 0);
     assert.match(whole.out, /build takes a ticket \(FEAT-NNN-TNN\), never the whole feature; pick one from tickets\.md/);
   } finally {
     s.done();
@@ -192,7 +192,7 @@ test('build of a ticket needs it READY and its dependencies DONE on the baseline
     s.merge('spec, plan and tickets merged');
     assert.equal(s.out(['--item', 'FEAT-001-T01']).code, 0);
     const r = s.out(['--item', 'FEAT-001-T02']);
-    assert.equal(r.code, 1);
+    assert.equal(r.code, 0);
     assert.match(r.out, /State on the baseline is BLOCKED/);
     assert.match(r.out, /dependency FEAT-001-T01 is READY on the baseline, not DONE/);
     assert.match(s.out(['--item', 'FEAT-001']).out, /build takes a ticket/);
@@ -248,14 +248,14 @@ test('a mistake in a merged document warns; a missing or unapproved one blocks',
       const undo = edit(path, /^> \*\*Status:.*$/m, '> **Status:** Draft');
       s.merge('back to draft');
       r = s.out(['--item', 'FEAT-001-T01']);
-      assert.equal(r.code, 1, path);
+      assert.equal(r.code, 0, path);
       assert.match(r.out, re);
       undo();
     }
     edit(`${FEAT}/spec.md`, /^## 11\..*$/m, 'Specification set');
     edit(`${FEAT}/spec.md`, /^> \*\*Status:.*$/m, '> **Status:** Draft');
     s.merge('no specification set and a draft');
-    assert.match(s.out(['--item', 'FEAT-001-T01']).out, /^ERROR .*spec\.md is not Approved/m);
+    assert.match(s.out(['--item', 'FEAT-001-T01']).out, /^WARN .*spec\.md is not Approved/m);
   } finally {
     s.done();
   }
@@ -269,7 +269,7 @@ test('bad usage and an unknown ref', () => {
     assert.equal(s.out(['--blueprint', '--item', 'FEAT-001']).code, 2);
     assert.equal(s.out(['--product', '--blueprint']).code, 2);
     assert.equal(s.out(['--ref', 'origin/nope', '--no-fetch']).code, 3);
-    assert.equal(s.out(['--item', 'FEAT-1']).code, 1);
+    assert.equal(s.out(['--item', 'FEAT-1']).code, 0);
   } finally {
     s.done();
   }

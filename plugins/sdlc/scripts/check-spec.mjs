@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Validate a feature specification set produced by /sdlc:spec.
 // Usage: node check-spec.mjs [--complete] <feature-folder | features-root> [...]
-// Exit code 1 when any error is found. No dependencies; Node >= 18.
+// Findings are printed as warnings and never fail (exit 0). No dependencies; Node >= 18.
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
@@ -332,11 +332,11 @@ function main(argv) {
     console.error('usage: check-spec.mjs [--complete] <feature-folder | features-root> [...]');
     return 2;
   }
-  let failed = false;
+  let missing = false;
   for (const target of targets) {
     if (!existsSync(target)) {
       console.error(`ERROR ${target}: not found`);
-      failed = true;
+      missing = true;
       continue;
     }
     const dirs = featureDirs(target);
@@ -344,14 +344,13 @@ function main(argv) {
     for (const dir of dirs) {
       const { errors, warnings, info } = checkFeature(dir, { complete });
       const name = basename(dir);
-      for (const e of errors) console.log(`ERROR ${name}: ${e}`);
+      for (const e of errors) console.log(`WARN  ${name}: ${e}`);
       for (const w of warnings) console.log(`WARN  ${name}: ${w}`);
       for (const i of info) console.log(`INFO  ${name}: ${i}`);
       if (errors.length === 0) console.log(`OK    ${name}`);
-      else failed = true;
     }
   }
-  return failed ? 1 : 0;
+  return missing ? 1 : 0;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {

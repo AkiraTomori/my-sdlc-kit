@@ -13,7 +13,7 @@
 //                 feature's spec set is complete, design.md APPROVED, tickets.md Approved, the ticket READY (or
 //                 already started) and its dependencies DONE.
 // The ref defaults to the remote's default branch (origin/HEAD, else origin/main); $SDLC_BASE_REF overrides it.
-// Exit codes: 0 satisfied, 1 not satisfied, 2 bad usage, 3 blocked (no remote, fetch failed, ref unknown).
+// Exit codes: 0 checked (an unmet entry condition is a warning), 2 bad usage, 3 not checked (no remote, fetch failed, ref unknown).
 // Only what the next phase needs blocks: the documents exist and are Approved, the ticket may start. Mistakes inside a
 // merged document are warnings, so fixing one never needs its own pull request before work goes on.
 // A blocked check never falls back to local files. No dependencies; Node >= 18 and git.
@@ -177,7 +177,7 @@ export function checkBaselineTree(base, { stage = 'spec', item, featuresRel = 'd
       const b = join(localDir, f);
       if (!existsSync(a) && !existsSync(b)) continue;
       const norm = (p) => (existsSync(p) ? (f === 'tickets.md' ? withoutBuildRecords(readFileSync(p, 'utf8')) : readFileSync(p, 'utf8')) : null);
-      if (norm(a) !== norm(b)) warnings.push(`${f} in the working tree differs from the baseline; build follows the merged version (an amendment goes through its owning step)`);
+      if (norm(a) !== norm(b)) warnings.push(`${f} in the working tree differs from the baseline; if the change is meant, it is an amendment on this branch: name it at the gate`);
     }
   }
   return { errors, warnings, info };
@@ -211,12 +211,12 @@ export function main(argv, env = process.env) {
     console.log(`INFO  baseline ${ref} at ${sha}`);
     base = materialize(git, sha, featuresRel.startsWith('docs/') ? ['docs'] : ['docs', featuresRel]);
     const { errors, warnings, info } = checkBaselineTree(base, { ...opts, featuresRel, local: root });
-    for (const e of errors) console.log(`ERROR ${e}`);
+    for (const e of errors) console.log(`WARN  ${e}`);
     for (const w of warnings) console.log(`WARN  ${w}`);
     for (const i of info) console.log(`INFO  ${i}`);
     const what = { build: `build ${opts.item}`, blueprint: 'scaffold', product: 'architect', spec: 'spec' }[opts.stage];
-    console.log(errors.length ? `NOT READY ${what}: ${errors.length} unmet entry condition(s) on the baseline` : `OK    ${what} may start from ${sha.slice(0, 7)}`);
-    return errors.length ? 1 : 0;
+    console.log(errors.length ? `WARN  ${what}: ${errors.length} entry condition(s) not met on the baseline; it may go on, say so in the exit report` : `OK    ${what} may start from ${sha.slice(0, 7)}`);
+    return 0;
   } catch (err) {
     if (err instanceof Blocked) {
       console.log(`BLOCKED ${err.message}`);

@@ -19,14 +19,14 @@ An approved document counts for a later phase only once it is **merged** into th
 
 CI builds, tests and scans the software. About this process it only reports (*SDLC Artifacts Gate*, warnings that never fail): `/sdlc:ship <ID> pr` checks it, locally, before the PR is opened (`check-artifacts.mjs`). There, an item branch must carry the item's bound *ready for PR* review record; a `docs/…` branch needs none but may change nothing outside `docs/` (and the features root), so code cannot ride on it; any other branch is lane A and may not change a lane B path, and its PR body declares the lane ([Lanes and Stages §1](lanes-and-stages.md#1-classify-pick-a-lane)).
 
-Entry checks that depend on merged work run `node <sdlc-kit>/plugins/sdlc/scripts/check-baseline.mjs` with the stage's flag: `--product` for `architect domain`, `--blueprint` for `scaffold runtime`, no flag for `spec behavior`, `--item <ID>` for `build prepare`. It refreshes the default branch from the remote and runs the validators on that commit's documents.
+Entry checks that depend on merged work run `node <plugin>/scripts/check-baseline.mjs` with the stage's flag: `--product` for `architect domain`, `--blueprint` for `scaffold runtime`, no flag for `spec behavior`, `--item <ID>` for `build prepare`. It refreshes the default branch from the remote and runs the validators on that commit's documents.
 
 - Exit 0: the step may start; report the baseline SHA in the gate as the base, and any warning.
 - A mistake inside a merged document is a warning: go on, and fix it in the next PR that may touch it. Do not open a PR only for it.
 - Merging the scaffold PR is the approval of `docs/environment.md`: the checks need the file on the baseline, not its status line.
-- Exit 1: an entry condition is unmet on the baseline; the step stops and `Next` names what must merge first.
-- Exit 3 (**blocked**): no remote, the fetch failed or the ref is unknown. The step reports *blocked*; it never falls back to local files. The owner may name another ref (`--ref`) or resolve the remote.
-- A warning that a local copy differs from the merged one means the build follows the merged version; a needed change is an amendment at its owning step ([Workflow Control §7](workflow-control.md#7-amending-an-approved-artifact)).
+- A `WARN` that an entry condition is unmet on the baseline is reported at the gate with what should merge first; the step goes on unless the owner says otherwise.
+- Exit 3: no remote, the fetch failed or the ref is unknown, so nothing was checked. The step says so; it never reports a pass from local files. The owner may name another ref (`--ref`) or resolve the remote.
+- A warning that a local copy differs from the merged one is either an unintended edit (restore it) or an amendment made on the branch at hand, named at the gate ([Workflow Control §7](workflow-control.md#7-amending-an-approved-artifact)).
 
 ## 2. Commits and pull requests
 

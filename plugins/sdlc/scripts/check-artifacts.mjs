@@ -7,15 +7,15 @@
 //   is checked with check-spec.mjs, its review and acceptance records with check-evidence.mjs, and its
 //   ticket states against that evidence with check-status.mjs.
 //   Drafts are allowed; --complete gates stay with the workflow steps.
-//   What those document checks find is a WARN here, never a failure. The single validators still report it as ERROR to the step that writes the document.
-//   What fails this check: code without a bound review, a lane B path on a lane A branch, a broken configuration.
+//   What those document checks find is a WARN here, never a failure, as it is in the single validators.
+//   Code without a bound review, a lane B path on a lane A branch and a broken configuration are warnings too: nothing here blocks.
 //   With --head (or $SDLC_HEAD_SHA), the latest review of each item the
 //   branch carries must be "ready for PR" and bound to the head. --base / $SDLC_BASE_SHA is the PR base,
 //   --branch / $SDLC_HEAD_REF the branch name. Needs git and full history. The same run checks the lane
 //   (check-lane.mjs): a branch without an item is lane A and may not change lane B paths; with the PR body
 //   ($SDLC_PR_BODY) it must declare the lane, answer the lane B triggers and, for code, name its review.
-// Exit code 1 when any error is found, 2 on bad usage. CI builds and tests the software; it does not judge the process.
-// There (templates/workflows/sdlc-artifacts.yml) every finding is a warning annotation and the exit code is 0. No dependencies; Node >= 18.
+// Exit code 0 whatever it finds; 1 only when it cannot run (no project root), 2 on bad usage. CI builds and tests the
+// software; it does not judge the process. In CI (templates/workflows/sdlc-artifacts.yml) every finding is also a warning annotation. No dependencies; Node >= 18.
 
 import { appendFileSync, existsSync, statSync } from 'node:fs';
 import { basename, isAbsolute, join, relative } from 'node:path';
@@ -123,7 +123,8 @@ export function main(argv, env = process.env) {
     return 1;
   }
   const gha = env.GITHUB_ACTIONS === 'true';
-  if (gha) result.units = result.units.map((u) => ({ name: u.name, ...advisory(u) }));
+  // Every finding is a warning, locally and in CI: the checks inform, the owner decides.
+  result.units = result.units.map((u) => ({ name: u.name, ...advisory(u) }));
   let errors = 0;
   let warnings = 0;
   for (const note of result.notes) console.log(`INFO  ${note}`);

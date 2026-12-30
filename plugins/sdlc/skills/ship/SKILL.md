@@ -28,7 +28,7 @@ Shared rules: [Workflow Control](../../references/workflow-control.md), [Lanes a
 
 ### pr
 
-- Read the item's review records and confirm the binding before pushing: `node <sdlc-kit>/plugins/sdlc/scripts/check-artifacts.mjs --base <base> --head HEAD --branch <branch> .` Commits after the reviewed SHA need a delta review (`/sdlc:review <ID> assess` again) or a waiver record, except Markdown changes, which only warn. CI only reports this check, so an `ERROR` here stops the step. Report document warnings; they need no extra commit ([Git Publication §2](../../references/git-publication.md#2-commits-and-pull-requests)).
+- Read the item's review records and confirm the binding before pushing: `node <plugin>/scripts/check-artifacts.mjs --base <base> --head HEAD --branch <branch> .` Every finding is a warning. Code changed after the reviewed SHA is worth a delta review (`/sdlc:review <ID> assess` again) or a waiver record; changes outside the code folders, documents included, need neither. Put the warnings in the PR body and go on; they need no extra commit ([Git Publication §2](../../references/git-publication.md#2-commits-and-pull-requests)).
 - The branch name contains the item ID (`<type>/<ITEM-ID>-<slug>`, e.g. `feat/FEAT-003-T02-reset-link`): that is how the check knows which review must be bound.
 - For a ticket, set its State to `DONE` in a commit that changes only that cell, before opening the PR. The default branch shows `DONE` only once the PR is merged; a closed PR never makes it true. The review binding allows this commit.
 - Pushing the slice branch and opening the PR need the owner's request. The guard asks before protected pushes.

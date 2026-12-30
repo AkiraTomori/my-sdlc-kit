@@ -17,7 +17,7 @@ Shared rules: [Workflow Control](../../references/workflow-control.md), [Git Pub
 
 | Invocation | Produces | Requires | Procedure |
 |---|---|---|---|
-| `/sdlc:setup configure` | the setup files on `chore/setup`, filled in; approved by the owner; the setup PR | sdlc-kit added as a submodule | [configure.md](references/configure.md) |
+| `/sdlc:setup configure` | the setup files on `chore/setup`, filled in; approved by the owner; the setup PR | the `sdlc@sdlc-kit` plugin installed (`claude plugin marketplace add AkiraTomori/my-sdlc-kit`, then `claude plugin install sdlc@sdlc-kit`) | [configure.md](references/configure.md) |
 | `/sdlc:setup verify` | a readiness report; changes nothing in the repository | the setup PR open or merged | [verify.md](references/verify.md) |
 
 **Joining a project** that is already configured: run only `/sdlc:setup verify`.
